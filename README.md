@@ -41,7 +41,9 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 ## Özellikler
 
 - **Editör:** CodeMirror 6, Markdown renklendirme, otomatik kaydetme, bul/değiştir (Ctrl+F)
-- **Görünümler:** yalnız editör, yan yana, yalnız okuma (Ctrl+E ile sırayla)
+- **Görünümler:** yalnız editör, yan yana (önizleme editörü izler), yalnız okuma (Ctrl+E ile sırayla)
+- **Arayüz:** açık/koyu tema, genişliği ayarlanabilen ve gizlenebilen yan paneller, ileri/geri gezinme,
+  kelime sayacı, dosya ağacında sürükle-bırak ile taşıma
 - **Bağlantılar:** `[[Not]]`, `[[Not|takma ad]]`, `[[Not#Başlık]]`, `[[klasör/Not]]`;
   `[[` yazınca otomatik tamamlama; olmayan nota tıklayınca not oluşturulur
 - **Geri bağlantılar** ve giden bağlantılar paneli
@@ -51,7 +53,7 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Graf görünümü** (Ctrl+Shift+G): sürükle, tekerlekle yakınlaştır, düğüme tıklayıp notu aç
 - **Günlük not** (Ctrl+Shift+D): `Günlük/YYYY-AA-GG.md`
 - **Görseller:** `![[resim.png]]` ve `![](göreli/yol.png)`
-- **Görev listeleri:** `- [ ]` / `- [x]`
+- **Görev listeleri:** `- [ ]` / `- [x]`; önizlemede kutuya tıklayınca dosyada işaretlenir
 - Dosyalar dışarıdan değişirse (başka editör, eşitleme) uygulama kendini günceller
 - Silinen dosyalar işletim sisteminin çöp kutusuna gider
 
@@ -65,6 +67,7 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 | Ctrl+Shift+F | Notlarda ara |
 | Ctrl+Shift+G | Graf |
 | Ctrl+Shift+D | Bugünün notu |
+| Alt+← / Alt+→ | Geri / ileri |
 | Ctrl+Tıklama / Ctrl+Enter | Editörde imlecin altındaki bağlantıyı aç |
 
 macOS'ta Ctrl yerine Cmd.
@@ -81,6 +84,8 @@ src/main.ts            Arayüz durumu ve bağlama
 src/editor.ts          CodeMirror kurulumu, wikilink süsleme ve tamamlama
 src/preview.ts         markdown-it ile önizleme
 src/graph.ts           d3-force + canvas graf
+src/ui.ts              Pencereler, hızlı geçiş, bağlam menüsü, bildirimler
+src/icons.ts           İkon seti
 ```
 
 Bağlantı çözümleme kuralı: tam yol → kaynak nota göre göreli yol → dosya adı. Aynı adda birden

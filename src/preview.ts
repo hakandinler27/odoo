@@ -77,9 +77,10 @@ export function createRenderer(resolve: Resolve) {
       if (!first || !m) continue;
       first.content = first.content.slice(m[0].length);
       const box = new state.Token('html_inline', '', 0);
-      box.content = `<input type="checkbox" disabled${m[1] === ' ' ? '' : ' checked'}> `;
+      const done = m[1] !== ' ';
+      box.content = `<input type="checkbox" data-line="${tokens[i].map?.[0] ?? -1}"${done ? ' checked' : ''}>`;
       tokens[i].children!.unshift(box);
-      tokens[i - 2].attrJoin('class', 'task');
+      tokens[i - 2].attrJoin('class', done ? 'task done' : 'task');
     }
   });
 

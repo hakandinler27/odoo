@@ -26,7 +26,7 @@ export function showGraph(
   const ctx = canvas.getContext('2d')!;
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
-  const colors = { text: color('--text'), muted: color('--muted'), accent: color('--accent'), border: color('--bg-active') };
+  const colors = { text: color('--text'), muted: color('--muted'), accent: color('--accent'), border: color('--faint') };
 
   const nodes: GNode[] = data.nodes.map((n) => ({ ...n, degree: 0 }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -84,7 +84,7 @@ export function showGraph(
       const t = l.target as GNode;
       const on = hover && (s === hover || t === hover);
       ctx.strokeStyle = on ? colors.accent : colors.border;
-      ctx.globalAlpha = hover && !on ? 0.25 : 1;
+      ctx.globalAlpha = on ? 1 : hover ? 0.2 : 0.55;
       ctx.beginPath();
       ctx.moveTo(s.x!, s.y!);
       ctx.lineTo(t.x!, t.y!);

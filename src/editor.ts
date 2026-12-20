@@ -38,7 +38,7 @@ const highlight = HighlightStyle.define([
   { tag: t.strikethrough, textDecoration: 'line-through' },
   { tag: t.link, color: 'var(--accent)' },
   { tag: t.url, color: 'var(--muted)' },
-  { tag: t.monospace, color: 'var(--muted)' },
+  { tag: t.monospace, fontFamily: 'var(--mono)', fontSize: '0.88em' },
   { tag: t.quote, color: 'var(--muted)' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--muted)' },
 ]);
@@ -156,6 +156,22 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     text: () => view.state.doc.toString(),
     focus: () => view.focus(),
     refreshLinks: () => view.dispatch({ effects: refreshLinks.of(null) }),
+    /** Önizlemedeki görev kutusuna tıklanınca kaynak satırdaki [ ] / [x] işaretini değiştirir. */
+    toggleTask(line: number) {
+      if (line < 0 || line >= view.state.doc.lines) return;
+      const l = view.state.doc.line(line + 1);
+      const m = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]/.exec(l.text);
+      if (!m) return;
+      const at = l.from + m[1].length;
+      view.dispatch({ changes: { from: at, to: at + 1, insert: m[2] === ' ' ? 'x' : ' ' }, userEvent: 'input' });
+    },
+    /** Kaydırma oranını (0-1) bildirir. */
+    onScroll(cb: (ratio: number) => void) {
+      view.scrollDOM.addEventListener('scroll', () => {
+        const max = view.scrollDOM.scrollHeight - view.scrollDOM.clientHeight;
+        cb(max > 0 ? view.scrollDOM.scrollTop / max : 0);
+      });
+    },
     gotoLine(line: number) {
       const l = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines));
       view.dispatch({ selection: { anchor: l.from }, effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });

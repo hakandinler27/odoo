@@ -11,23 +11,23 @@
   </head>
   <body>
     <div id="welcome" hidden>
+      <div id="welcome-logo"></div>
       <h1>Defter</h1>
-      <p>Notlarının duracağı klasörü seç. Her not bu klasörde düz bir <code>.md</code> dosyasıdır.</p>
+      <p>Notlarının duracağı klasörü seç. Her not bu klasörde düz bir <code>.md</code> dosyasıdır; istediğin zaman başka bir programla da açabilirsin.</p>
       <button id="welcome-choose" class="primary">Kasa klasörü seç</button>
     </div>
 
     <div id="app" hidden>
       <aside id="left">
-        <header>
-          <button id="vault-btn" title="Kasayı değiştir"></button>
-        </header>
         <div class="toolbar">
-          <button id="new-note" title="Yeni not (Ctrl+N)">+ Not</button>
-          <button id="new-folder" title="Yeni klasör">+ Klasör</button>
-          <button id="daily" title="Günlük not (Ctrl+Shift+D)">Bugün</button>
-          <button id="graph-btn" title="Graf görünümü (Ctrl+Shift+G)">Graf</button>
+          <button id="new-note" class="icon-btn" data-icon="file-plus" title="Yeni not (Ctrl+N)"></button>
+          <button id="new-folder" class="icon-btn" data-icon="folder-plus" title="Yeni klasör"></button>
+          <button id="daily" class="icon-btn" data-icon="calendar" title="Bugünün notu (Ctrl+Shift+D)"></button>
+          <button id="graph-btn" class="icon-btn" data-icon="graph" title="Graf görünümü (Ctrl+Shift+G)"></button>
+          <span class="spacer"></span>
+          <button id="switch-btn" class="icon-btn" data-icon="search" title="Hızlı geçiş (Ctrl+O)"></button>
         </div>
-        <div class="tabs">
+        <div class="tabs segmented">
           <button data-tab="files" class="active">Dosyalar</button>
           <button data-tab="search">Ara</button>
         </div>
@@ -36,49 +36,71 @@
           <input id="search-input" type="search" placeholder="Notlarda ara…" spellcheck="false" />
           <div id="search-results"></div>
         </div>
+        <footer>
+          <button id="vault-btn" title="Kasayı değiştir"><span data-icon="vault"></span><span id="vault-name"></span></button>
+          <button id="theme-btn" class="icon-btn" title="Açık / koyu tema"></button>
+        </footer>
+        <div class="resizer" data-side="left"></div>
       </aside>
 
       <main>
         <div id="topbar">
-          <span id="note-title"></span>
-          <span id="save-state"></span>
-          <div id="mode-btns">
-            <button data-mode="edit" title="Yalnız editör">Düzenle</button>
+          <button id="toggle-left" class="icon-btn" data-icon="panel-left" title="Sol paneli gizle / göster"></button>
+          <button id="nav-back" class="icon-btn" data-icon="arrow-left" title="Geri (Alt+←)"></button>
+          <button id="nav-fwd" class="icon-btn" data-icon="arrow-right" title="İleri (Alt+→)"></button>
+          <div id="crumbs"><span id="note-dir"></span><span id="note-title" title="Yeniden adlandırmak için tıkla"></span><span id="save-state"></span></div>
+          <div id="mode-btns" class="segmented">
+            <button data-mode="edit" title="Yalnız editör (Ctrl+E ile değiştir)">Düzenle</button>
             <button data-mode="split" title="Yan yana">Bölünmüş</button>
-            <button data-mode="preview" title="Yalnız önizleme">Oku</button>
+            <button data-mode="preview" title="Yalnız okuma">Oku</button>
+          </div>
+          <button id="toggle-right" class="icon-btn" data-icon="panel-right" title="Sağ paneli gizle / göster"></button>
+        </div>
+        <div id="stage">
+          <div id="workspace">
+            <div id="editor"></div>
+            <div id="preview" class="markdown"></div>
+          </div>
+          <div id="empty">
+            <div id="empty-logo"></div>
+            <h2>Açık not yok</h2>
+            <div class="empty-actions">
+              <button data-cmd="new"><span>Yeni not</span><kbd>Ctrl</kbd><kbd>N</kbd></button>
+              <button data-cmd="switch"><span>Nota git</span><kbd>Ctrl</kbd><kbd>O</kbd></button>
+              <button data-cmd="daily"><span>Bugünün notu</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></button>
+              <button data-cmd="graph"><span>Graf görünümü</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></button>
+            </div>
+          </div>
+          <div id="graph" hidden>
+            <canvas></canvas>
+            <div class="graph-hint">Sürükle: kaydır · Tekerlek: yakınlaştır · Tıkla: notu aç · Esc: kapat</div>
+            <button id="graph-close" class="icon-btn" data-icon="x" title="Kapat (Esc)"></button>
           </div>
         </div>
-        <div id="workspace">
-          <div id="editor"></div>
-          <div id="preview" class="markdown"></div>
-        </div>
-        <div id="empty">
-          <p>Bir not seç ya da oluştur.</p>
-          <p class="hint">Ctrl+O hızlı geçiş · Ctrl+N yeni not · Ctrl+Shift+F arama</p>
-        </div>
-        <div id="graph" hidden>
-          <canvas></canvas>
-          <button id="graph-close" title="Kapat (Esc)">×</button>
-        </div>
+        <div id="statusbar"><span id="status-links"></span><span id="status-words"></span></div>
       </main>
 
       <aside id="right">
-        <section>
-          <h3>Geri bağlantılar</h3>
-          <div id="backlinks"></div>
-        </section>
-        <section>
-          <h3>Giden bağlantılar</h3>
-          <div id="outgoing"></div>
-        </section>
-        <section>
-          <h3>Etiketler</h3>
-          <div id="tags"></div>
-        </section>
+        <div class="resizer" data-side="right"></div>
+        <div class="right-scroll">
+          <section>
+            <h3>Geri bağlantılar <span class="count" id="backlinks-count"></span></h3>
+            <div id="backlinks"></div>
+          </section>
+          <section>
+            <h3>Giden bağlantılar <span class="count" id="outgoing-count"></span></h3>
+            <div id="outgoing"></div>
+          </section>
+          <section>
+            <h3>Etiketler</h3>
+            <div id="tags"></div>
+          </section>
+        </div>
       </aside>
     </div>
 
     <div id="modal-root"></div>
+    <div id="toasts"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

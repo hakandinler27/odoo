@@ -86,7 +86,7 @@ export function confirmDialog(message: string, okLabel = 'Tamam'): Promise<boole
         return h(
           'div',
           { className: 'modal' },
-          h('div', { style: 'padding: 6px 4px' } as any, message),
+          h('div', { className: 'message' }, message),
           h('div', { className: 'actions' }, h('button', { onclick: () => done(false) }, 'Vazgeç'), ok),
         );
       },
@@ -176,20 +176,23 @@ export function quickPick(
         });
         render();
         queueMicrotask(() => input.focus());
-        return h('div', { className: 'modal' }, input, list);
+        const hint = (keys: string, text: string) => h('span', {}, h('kbd', {}, keys), ' ' + text);
+        const hints = h('div', { className: 'hints' }, hint('↑↓', 'gezin'), hint('Enter', 'aç'), hint('Shift+Enter', 'oluştur'), hint('Esc', 'kapat'));
+        return h('div', { className: 'modal' }, input, list, hints);
       },
       () => resolve(null),
     );
   });
 }
 
-export function contextMenu(e: MouseEvent, items: { label: string; danger?: boolean; run: () => void }[]) {
+export function contextMenu(e: MouseEvent, items: ({ label: string; danger?: boolean; run: () => void } | null)[]) {
   e.preventDefault();
   document.querySelector('.ctx-menu')?.remove();
   const menu = h(
     'div',
     { className: 'ctx-menu' },
     ...items.map((it) =>
+      !it ? h('hr') :
       h(
         'div',
         {
@@ -223,4 +226,10 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: numb
     clearTimeout(timer);
     timer = setTimeout(() => fn(...args), ms);
   };
+}
+
+export function toast(text: string, kind: 'info' | 'error' = 'info') {
+  const el = h('div', { className: 'toast ' + kind }, text);
+  document.getElementById('toasts')!.append(el);
+  setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3000);
 }
