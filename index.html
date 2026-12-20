@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' vault-file: data: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:*"
+      content="default-src 'self'; script-src 'self' defter-plugin:; font-src 'self' data:; img-src 'self' vault-file: data: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:*"
     />
     <title>Defter</title>
     <link rel="stylesheet" href="/src/style.css" />
@@ -38,6 +38,7 @@
         </div>
         <footer>
           <button id="vault-btn" title="Kasayı değiştir"><span data-icon="vault"></span><span id="vault-name"></span></button>
+          <button id="plugins-btn" class="icon-btn" data-icon="puzzle" title="Eklentiler"></button>
           <button id="theme-btn" class="icon-btn" title="Açık / koyu tema"></button>
         </footer>
         <div class="resizer" data-side="left"></div>

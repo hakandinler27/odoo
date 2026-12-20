@@ -16,10 +16,11 @@ import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { showGraph } from './graph';
 import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
+import { createPlugins } from './plugins';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import { fillDiagrams } from './rich';
-import type { LineHit, Snapshot, TreeNode, VaultInfo } from './types';
-import { confirmDialog, contextMenu, debounce, h, isModalOpen, promptText, quickPick, toast } from './ui';
+import type { LineHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
+import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, promptText, quickPick, toast } from './ui';
 
 type Mode = 'live' | 'edit' | 'split' | 'preview';
 const MODES: Mode[] = ['live', 'edit', 'split', 'preview'];
@@ -108,6 +109,7 @@ function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof creat
     fillEmbed: (el, raw) => fillEmbed(el, raw, path(), path() ? [path()] : []),
     embedVersion: () => snapVersion,
     renderInline: (source) => render.inline(source, path()),
+    codeBlock: (lang) => plugins.codeBlock(lang, path()),
     onRenderedClick: (e) => onRenderedClick(e),
     linkFor: (p) => `[[${linkName(p)}]]`,
     async attach(files, pasted) {
@@ -137,6 +139,7 @@ const editor: Editor = createEditor(
     $('tabs').querySelector('.tab.active')?.classList.add('dirty');
     scheduleSave();
     schedulePreview();
+    notifyChange();
     // Aynı not yan bölmede de açıksa orası da anında güncellenir.
     if (side && side.path === current) sideEditor.sync(editor.text());
   }),
@@ -162,7 +165,40 @@ function setPane(pane: 'main' | 'side') {
 /** Komutların uygulanacağı bölme: yan bölme açıksa ve en son oraya odaklanıldıysa orası. */
 const activePane = () =>
   side && lastPane === 'side' ? { editor: sideEditor, path: side.path as string | null } : { editor, path: current };
-const render = createRenderer((target, from) => resolve(target, from));
+const plugins = createPlugins({
+  notes: () => snap.notes,
+  read: (path) => (path === current ? Promise.resolve(editor.text()) : api.readNote(path)),
+  async write(path, text) {
+    await api.writeNote(path, text);
+    noteCache.delete(path);
+  },
+  async create(path, text) {
+    const made = await api.createNote(path, text);
+    await refresh();
+    return made;
+  },
+  activePath: () => activePane().path,
+  open: (path) => openNote(path),
+  editorText: () => (activePane().path ? activePane().editor.text() : ''),
+  editorSelection: () => (activePane().path ? activePane().editor.selection() : ''),
+  editorInsert: (text) => void (activePane().path ? activePane().editor.insert(text) : toast('Önce bir not aç.')),
+  notice: (text, kind) => toast(text, kind),
+  statusBar: () => $('statusbar'),
+  sidebar: () => document.querySelector<HTMLElement>('.right-scroll')!,
+  changed: () => rerender(),
+});
+const notifyChange = debounce(() => plugins.emit('note-change', current), 250);
+/** İşlenmiş içeriği (canlı önizleme bileşenleri ve okuma görünümü) baştan çizdirir. */
+const rerender = debounce(() => {
+  snapVersion++;
+  editor.refreshLinks();
+  sideEditor.refreshLinks();
+  renderPreview();
+}, 0);
+const render = createRenderer(
+  (target, from) => resolve(target, from),
+  (lang) => plugins.hasCodeBlock(lang),
+);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -188,11 +224,7 @@ systemLight.addEventListener('change', applyTheme);
 $('theme-btn').onclick = () => {
   store.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   applyTheme();
-  // Diyagramlar temaya göre çizilir: işlenmiş içeriği yenile.
-  snapVersion++;
-  editor.refreshLinks();
-  sideEditor.refreshLinks();
-  renderPreview();
+  rerender(); // Diyagramlar temaya göre çizilir.
 };
 applyTheme();
 
@@ -289,6 +321,7 @@ function saveMain(): Promise<void> {
     .then(
       () => {
         noteCache.delete(path);
+        plugins.emit('note-save', path);
         if (!dirty) {
           setSaveState('');
           $('tabs').querySelector('.tab.dirty')?.classList.remove('dirty');
@@ -418,6 +451,7 @@ async function showActive(text?: string) {
   // daha önce üzerinde çalışılan sekmeye dönülünce imleç yerinde kalır.
   if (t.path && (mode === 'edit' || mode === 'split' || (mode === 'live' && restored))) editor.focus();
   $('tree').querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+  plugins.emit('note-open', t.path);
 }
 
 async function activateTab(i: number) {
@@ -678,6 +712,7 @@ async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: strin
 
 async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
   void fillDiagrams(root);
+  plugins.process(root, from);
   await Promise.all(
     [...root.querySelectorAll<HTMLElement>('.embed[data-embed]:not([data-done])')].map((el) => {
       el.dataset.done = '1';
@@ -1203,17 +1238,108 @@ const palette: { id: string; label: string; keys?: string; run: () => unknown }[
   { id: 'theme', label: 'Açık / koyu tema', run: () => $('theme-btn').click() },
   { id: 'back', label: 'Geri', keys: 'Alt+←', run: () => navigate(tab().back, tab().fwd) },
   { id: 'forward', label: 'İleri', keys: 'Alt+→', run: () => navigate(tab().fwd, tab().back) },
+  { id: 'plugins', label: 'Eklentiler', run: pluginDialog },
+  { id: 'plugins-reload', label: 'Eklentileri yeniden yükle', run: loadPlugins },
   { id: 'vault', label: 'Kasayı değiştir', run: () => chooseVault() },
 ];
 
 async function commandPalette() {
+  const all = [
+    ...palette,
+    ...plugins.commands().map((c) => ({ id: 'plugin:' + c.id, label: c.name, keys: c.keys, run: () => plugins.run(c) })),
+  ];
   const res = await quickPick(
     'Komut ara…',
-    palette.map((c) => ({ label: c.label, detail: c.keys ?? '', value: c.id })),
+    all.map((c) => ({ label: c.label, detail: c.keys ?? '', value: c.id })),
     { create: false },
   );
-  if (res && 'value' in res) await palette.find((c) => c.id === res.value)?.run();
+  if (res && 'value' in res) await all.find((c) => c.id === res.value)?.run();
 }
+
+// ---------- Eklentiler ----------
+
+const enabledPlugins = () => (vault ? store.get<string[]>('plugins:' + vault.root, []) : []);
+
+/** Etkin eklentileri (yeniden) yükler; listede artık olmayanları kapatır. */
+async function loadPlugins(): Promise<PluginInfo[]> {
+  const list = vault ? await api.listPlugins().catch(() => []) : [];
+  const enabled = enabledPlugins();
+  plugins.unloadAll();
+  for (const info of list) if (enabled.includes(info.id)) await plugins.load(info);
+  return list;
+}
+
+async function pluginDialog() {
+  let list = await loadPluginList();
+  async function loadPluginList() {
+    return vault ? api.listPlugins().catch(() => [] as PluginInfo[]) : [];
+  }
+  openModal(
+    (close) => {
+      const rows = h('div', { className: 'plugin-list' });
+      const draw = () =>
+        rows.replaceChildren(
+          ...(list.length
+            ? list.map((info) => {
+                const box = h('input', { type: 'checkbox', checked: enabledPlugins().includes(info.id) });
+                box.onchange = async () => {
+                  const next = enabledPlugins().filter((id) => id !== info.id);
+                  if (box.checked) next.push(info.id);
+                  store.set('plugins:' + vault!.root, next);
+                  if (box.checked) await plugins.load(info);
+                  else plugins.unload(info.id);
+                  draw();
+                };
+                const error = plugins.error(info.id);
+                return h(
+                  'label',
+                  { className: 'plugin-row', dataset: { plugin: info.id } },
+                  box,
+                  h(
+                    'div',
+                    {},
+                    h('div', { className: 'name' }, info.name, info.version ? h('span', { className: 'version' }, info.version) : null),
+                    info.description ? h('div', { className: 'desc' }, info.description) : null,
+                    error ? h('div', { className: 'error' }, `Yüklenemedi: ${error}`) : null,
+                  ),
+                );
+              })
+            : [h('div', { className: 'tree-empty' }, 'Bu kasada eklenti yok. Örnek eklentiyi oluşturup inceleyebilirsin.')]),
+        );
+      draw();
+      const button = (label: string, run: () => unknown) => h('button', { onclick: () => void run() }, label);
+      return h(
+        'div',
+        { className: 'modal plugins' },
+        h('h4', {}, 'Eklentiler'),
+        h(
+          'div',
+          { className: 'plugin-warning' },
+          'Eklentiler bu kasadaki .defter/plugins klasöründen yüklenen kodlardır; notlarını okuyabilir ve değiştirebilir. Yalnızca içeriğini bildiğin eklentileri etkinleştir.',
+        ),
+        rows,
+        h(
+          'div',
+          { className: 'actions' },
+          button('Klasörü aç', () => api.openPluginFolder()),
+          button('Örnek eklenti oluştur', async () => {
+            await api.createSamplePlugin();
+            list = await loadPluginList();
+            draw();
+          }),
+          button('Yeniden yükle', async () => {
+            list = await loadPlugins();
+            draw();
+            toast('Eklentiler yeniden yüklendi');
+          }),
+          button('Kapat', close),
+        ),
+      );
+    },
+    () => {},
+  );
+}
+$('plugins-btn').onclick = () => void pluginDialog();
 
 const commands: Record<string, () => unknown> = {
   new: () => newNote(current ? dirname(current) : ''),
@@ -1242,6 +1368,7 @@ window.addEventListener(
       e.stopPropagation();
       void fn();
     };
+    if (plugins.handleKey(e)) return void (e.preventDefault(), e.stopPropagation());
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft') run(() => navigate(tab().back, tab().fwd));
       else if (e.key === 'ArrowRight') run(() => navigate(tab().fwd, tab().back));
@@ -1295,6 +1422,7 @@ async function refresh() {
   editor.refreshLinks();
   schedulePreview();
   void renderSide();
+  plugins.emit('vault-change');
   if (side) {
     const exists = (p: string) => snap.notes.some((n) => n.path === p);
     side.back = side.back.filter(exists);
@@ -1350,6 +1478,7 @@ async function start(info: VaultInfo | null) {
   vault = info;
   $('welcome').hidden = !!vault;
   $('app').hidden = !vault;
+  plugins.unloadAll();
   if (!vault) return;
   $('vault-name').textContent = vault.name;
   $('vault-btn').title = `${vault.root}\nKasayı değiştirmek için tıkla`;
@@ -1361,6 +1490,7 @@ async function start(info: VaultInfo | null) {
   sideDirty = false;
   setMode(mode);
   await refresh();
+  await loadPlugins();
   const savedSide = store.get<string | null>('side:' + vault.root, null);
   renderSideHeader();
   void runSearch();

@@ -21,6 +21,15 @@ export interface GraphData {
   nodes: { id: string; label: string; exists: boolean }[];
   edges: { source: string; target: string }[];
 }
+export interface PluginInfo {
+  id: string;
+  /** Eklenti klasörüne göre giriş dosyası: "kimlik/main.js" ya da "kimlik.js" */
+  entry: string;
+  name: string;
+  description: string;
+  version: string;
+  css: string;
+}
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -36,6 +45,9 @@ export interface Api {
   outgoing(path: string): Promise<{ target: string; path: string | null }[]>;
   search(query: string): Promise<{ path: string; hits: LineHit[] }[]>;
   graph(): Promise<GraphData>;
+  listPlugins(): Promise<PluginInfo[]>;
+  createSamplePlugin(): Promise<string>;
+  openPluginFolder(): Promise<string>;
   openExternal(url: string): Promise<void>;
   openFile(path: string): Promise<string>;
   onVaultChanged(cb: (paths: string[]) => void): () => void;

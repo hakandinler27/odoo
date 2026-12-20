@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('api', {
   outgoing: call('index:outgoing'),
   search: call('index:search'),
   graph: call('index:graph'),
+  listPlugins: call('plugins:list'),
+  createSamplePlugin: call('plugins:createSample'),
+  openPluginFolder: call('plugins:openFolder'),
   openExternal: call('shell:openExternal'),
   openFile: call('shell:openFile'),
   onVaultChanged: (cb) => {

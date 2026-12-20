@@ -16,7 +16,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 
 const root = () => document.getElementById('modal-root')!;
 
-function openModal(build: (close: () => void) => HTMLElement, onDismiss: () => void) {
+export function openModal(build: (close: () => void) => HTMLElement, onDismiss: () => void) {
   const prevFocus = document.activeElement as HTMLElement | null;
   const close = () => {
     overlay.remove();

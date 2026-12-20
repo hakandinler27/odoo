@@ -11,7 +11,7 @@ export const vaultUrl = (path: string) => 'vault-file://v/' + path.split('/').ma
 type Resolve = (target: string, from: string) => string | null;
 
 /** Markdown'ı HTML'e çevirir. Ham HTML kapalıdır; notlardaki içerik betik çalıştıramaz. */
-export function createRenderer(resolve: Resolve) {
+export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) => boolean = () => false) {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
   const esc = md.utils.escapeHtml;
 
@@ -124,10 +124,14 @@ export function createRenderer(resolve: Resolve) {
 
   // ```mermaid kod blokları diyagram olarak çizilir (içerik sonradan, eşzamansız doldurulur).
   const defaultFence = md.renderer.rules.fence!;
-  md.renderer.rules.fence = (tokens, idx, opts, env, self) =>
-    tokens[idx].info.trim().split(/\s+/)[0].toLowerCase() === 'mermaid'
-      ? `<div class="diagram" data-diagram="${esc(tokens[idx].content)}"></div>\n`
-      : defaultFence(tokens, idx, opts, env, self);
+  // Eklentilerin kaydettiği diller de aynı yolla, eklentinin çizdiği içerikle değiştirilir.
+  md.renderer.rules.fence = (tokens, idx, opts, env, self) => {
+    const lang = (tokens[idx].info ?? '').trim().split(/\s+/)[0].toLowerCase();
+    const source = esc(tokens[idx].content.replace(/\n$/, ''));
+    if (lang === 'mermaid') return `<div class="diagram" data-diagram="${source}"></div>\n`;
+    if (lang && hasCodeBlock(lang)) return `<div class="plugin-block" data-lang="${esc(lang)}" data-source="${source}"></div>\n`;
+    return defaultFence(tokens, idx, opts, env, self);
+  };
 
   // Göreli görsel yollarını kasa içinden sun.
   const defaultImage = md.renderer.rules.image!;

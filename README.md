@@ -112,6 +112,46 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 
 macOS'ta Ctrl yerine Cmd.
 
+## Eklentiler
+
+Eklentiler kasanın içinde durur ve kasayla birlikte taşınır:
+
+```
+<kasa>/.defter/plugins/<kimlik>/main.js      (+ isteğe bağlı manifest.json ve styles.css)
+<kasa>/.defter/plugins/<kimlik>.js           (tek dosyalık eklenti)
+```
+
+Sol alttaki yapboz düğmesi (ya da komut paletinde “Eklentiler”) pencereyi açar. Eklentiler
+**varsayılan olarak kapalıdır**; her birini elle etkinleştirirsin ve bu seçim kasada değil,
+uygulamanın kendi ayarlarında tutulur (başka yerden gelen bir kasa kendi eklentisini açamaz).
+“Örnek eklenti oluştur” çalışan bir örnek yazar; dosyayı değiştirdikten sonra “Yeniden yükle” yeter.
+
+Eklenti bir ES modülüdür ve `activate` işlevini dışa aktarır:
+
+```js
+export function activate(defter) {
+  defter.addCommand({ id: 'selam', name: 'Selam ver', keys: 'Ctrl+Alt+H', run: () => defter.notice('Selam!') });
+}
+```
+
+| API | İşlev |
+| --- | --- |
+| `addCommand({ id, name, keys?, run })` | Komut paletine komut (isteğe bağlı kısayol) |
+| `registerCodeBlock(dil, (kaynak, el, { path }) => …)` | ` ```dil ` bloklarını kendi içeriğinle çiz |
+| `registerPostProcessor((el, { path }) => …)` | Okuma görünümünde işlenen içeriği değiştir |
+| `addStatusItem(metin)` / `addPanel(başlık)` | Durum çubuğuna / sağ panele öğe ekle |
+| `addStyle(css)` | Stil ekle (`styles.css` kendiliğinden eklenir) |
+| `on(olay, fn)` | `note-open`, `note-change`, `note-save`, `vault-change` |
+| `vault.notes()` / `read(yol)` / `write(yol, metin)` / `create(yol, metin)` | Notlara erişim |
+| `workspace.activePath()` / `open(yol)` | Açık not |
+| `editor.getText()` / `getSelection()` / `insert(metin)` | Etkin bölmenin editörü |
+| `storage.get(anahtar, varsayılan)` / `set(anahtar, değer)` | Eklentiye özel kalıcı veri |
+| `notice(metin)` / `onUnload(fn)` | Bildirim / kapatılırken temizlik |
+
+Eklentinin kaydettiği her şey kapatıldığında geri alınır. Eklenti kodu arayüz sürecinde çalışır:
+Node.js'e ve kasa dışındaki dosyalara erişemez, ama kasadaki notları okuyup değiştirebilir.
+Obsidian eklentileriyle uyumlu değildir; API bu uygulamaya özgüdür.
+
 ## Yapı
 
 ```
@@ -120,12 +160,14 @@ shared/search.js       Arama sorgusu ayrıştırma ve eşleştirme
 electron/main.js       Pencere, IPC, vault-file:// protokolü
 electron/vault.js      Dosya işlemleri, yeniden adlandırma, dosya izleyici
 electron/vault-index.js  Bellekteki indeks: geri bağlantılar, arama, graf
+electron/plugins.js    Eklenti keşfi, defter-plugin:// şeması, örnek eklenti
 electron/preload.cjs   Arayüze açılan API (window.api)
 src/main.ts            Arayüz durumu ve bağlama
 src/editor.ts          CodeMirror kurulumu, wikilink süsleme ve tamamlama
 src/live.ts            Canlı önizleme (sözdizimi ağacından CodeMirror süslemeleri)
 src/preview.ts         markdown-it ile önizleme
 src/callouts.ts        Bilgi kutusu türleri
+src/plugins.ts         Eklenti yöneticisi ve eklenti API'si
 src/rich.ts            Matematik (KaTeX) ve diyagram (Mermaid) çizimi
 src/graph.ts           d3-force + canvas graf
 src/ui.ts              Pencereler, hızlı geçiş, bağlam menüsü, bildirimler
@@ -138,4 +180,4 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Eklenti sistemi, ikiden fazla bölme ve mobil sürüm.
+Obsidian eklentileriyle uyumluluk, ikiden fazla bölme ve mobil sürüm.

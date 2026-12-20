@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createSamplePlugin, listPlugins, pluginDir, servePlugin } from './plugins.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -10,6 +11,8 @@ const here = import.meta.dirname;
 // Kasadaki görselleri arayüze güvenli biçimde sunmak için özel şema.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'vault-file', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // Eklenti kodu bu şemadan ES modülü olarak yüklenir (sayfadan farklı köken olduğu için CORS gerekir).
+  { scheme: 'defter-plugin', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 /** @type {BrowserWindow | null} */
@@ -86,6 +89,14 @@ function registerIpc() {
   handle('index:search', (q) => requireVault().index.search(String(q)));
   handle('index:graph', () => requireVault().index.graph());
 
+  handle('plugins:list', () => listPlugins(requireVault().root));
+  handle('plugins:createSample', () => createSamplePlugin(requireVault().root));
+  handle('plugins:openFolder', async () => {
+    const dir = pluginDir(requireVault().root);
+    await fs.mkdir(dir, { recursive: true });
+    return shell.openPath(dir);
+  });
+
   handle('shell:openExternal', (url) => {
     if (/^(https?|mailto):/i.test(url)) return shell.openExternal(url);
   });
@@ -93,6 +104,9 @@ function registerIpc() {
 }
 
 function registerProtocol() {
+  protocol.handle('defter-plugin', (request) =>
+    vault ? servePlugin(vault.root, request.url) : new Response('Bulunamadı', { status: 404 }),
+  );
   protocol.handle('vault-file', (request) => {
     try {
       const rel = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '');

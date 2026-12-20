@@ -223,6 +223,8 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       silent = false;
     },
     text: () => view.state.doc.toString(),
+    /** Seçili metin (seçim yoksa boş). */
+    selection: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
     /** İmlecin olduğu yere metin ekler (şablonlar). */
     insert(text: string) {
       view.dispatch(view.state.replaceSelection(text), { userEvent: 'input' });

@@ -20,6 +20,8 @@ export interface LiveHost {
   embedVersion(): number;
   /** Tablo hücreleri için satır içi Markdown -> HTML. */
   renderInline(source: string): string;
+  /** Eklentilerin kaydettiği kod bloğu dili için çizim işlevi (yoksa null). */
+  codeBlock(lang: string): ((el: HTMLElement, source: string) => unknown) | null;
   /** İşlenmiş içerikteki bağlantı/etiket tıklamaları. */
   onRenderedClick(e: MouseEvent): void;
 }
@@ -491,10 +493,12 @@ class MathBlock extends WidgetType {
   }
 }
 
+/** Mermaid diyagramı ya da (draw verilmişse) bir eklentinin çizdiği kod bloğu. */
 class Diagram extends WidgetType {
   constructor(
     readonly source: string,
     readonly version: number,
+    readonly draw: ((el: HTMLElement, source: string) => unknown) | null = null,
   ) {
     super();
   }
@@ -505,8 +509,8 @@ class Diagram extends WidgetType {
     const el = document.createElement('div');
     el.className = 'cm-live-block';
     const inner = el.appendChild(document.createElement('div'));
-    inner.className = 'diagram';
-    void renderDiagram(inner, this.source).then(() => view.requestMeasure());
+    inner.className = this.draw ? 'plugin-block' : 'diagram';
+    void Promise.resolve(this.draw ? this.draw(inner, this.source) : renderDiagram(inner, this.source)).then(() => view.requestMeasure());
     editOnClick(view, el);
     return el;
   }
@@ -567,9 +571,13 @@ function buildTables(state: EditorState, host: LiveHost): DecorationSet {
         const from = doc.lineAt(node.from).from;
         const last = doc.lineAt(node.to);
         const closed = last.number > doc.lineAt(from).number && /^\s*(```|~~~)/.test(last.text);
-        if (info && closed && doc.sliceString(info.from, info.to).trim().toLowerCase() === 'mermaid' && !editing(from, last.to)) {
-          const source = doc.sliceString(doc.lineAt(from).to + 1, last.from - 1);
-          if (source.trim()) out.push(Decoration.replace({ widget: new Diagram(source, host.embedVersion()), block: true }).range(from, last.to));
+        const lang = info ? doc.sliceString(info.from, info.to).trim().split(/\s+/)[0].toLowerCase() : '';
+        const draw = lang && lang !== 'mermaid' ? host.codeBlock(lang) : null;
+        if (closed && (lang === 'mermaid' || draw) && !editing(from, last.to)) {
+          const source = doc.sliceString(Math.min(doc.lineAt(from).to + 1, last.from), Math.max(last.from - 1, doc.lineAt(from).to + 1));
+          if (source.trim()) {
+            out.push(Decoration.replace({ widget: new Diagram(source, host.embedVersion(), draw), block: true }).range(from, last.to));
+          }
         }
         return false;
       }
