@@ -429,3 +429,14 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .cm-editor .cm-line.cm-callout-head { color: rgb(var(--c)); font-weight: 600; padding-top: 6px; }
 .cm-editor .cm-line.cm-callout-end { padding-bottom: 6px; }
 .cm-editor .cm-line.cm-callout span:not(.cm-live-link) { color: inherit; }
+
+/* Matematik ve diyagramlar */
+.math-block { text-align: center; margin-top: 1em; margin-bottom: 1em; overflow-x: auto; overflow-y: hidden; }
+.math-error, .katex-error { color: var(--danger) !important; font-family: var(--mono); font-size: 0.9em; }
+.diagram { text-align: center; margin-top: 1em; margin-bottom: 1em; overflow-x: auto; }
+.diagram svg { max-width: 100%; height: auto; }
+.diagram:empty { min-height: 60px; }
+.diagram.diagram-error { text-align: left; color: var(--danger); font-family: var(--mono); font-size: 12.5px; background: var(--code-bg); border-radius: 8px; padding: 10px 14px; white-space: pre-wrap; }
+.cm-live-block { padding: 6px 40px; cursor: text; }
+.cm-live-mathblock { text-align: center; overflow-x: auto; overflow-y: hidden; }
+.cm-live-math { cursor: text; }

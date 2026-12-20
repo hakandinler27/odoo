@@ -1,10 +1,11 @@
 // Canlı önizleme: imlecin bulunmadığı satırlarda Markdown işaretlerini gizler,
 // bağlantıları, görev kutularını ve görselleri editörün içinde işlenmiş gösterir.
 import { syntaxTree } from '@codemirror/language';
-import { type EditorState, type Extension, type Range, StateEffect, StateField } from '@codemirror/state';
+import { type EditorState, type Extension, type Range, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
 import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
+import { INLINE_MATH_RE, mathHtml, renderDiagram } from './rich';
 
 export interface LiveHost {
   /** Gösterilebilir bir görselse adresini, değilse null döndürür. */
@@ -139,6 +140,24 @@ class CalloutTitle extends WidgetType {
   }
 }
 
+class MathInline extends WidgetType {
+  constructor(
+    readonly tex: string,
+    readonly display = false,
+  ) {
+    super();
+  }
+  eq(other: MathInline) {
+    return other.tex === this.tex && other.display === this.display;
+  }
+  toDOM() {
+    const el = document.createElement('span');
+    el.className = 'cm-live-math';
+    el.innerHTML = mathHtml(this.tex, this.display);
+    return el;
+  }
+}
+
 class Rule extends WidgetType {
   eq() {
     return true;
@@ -172,16 +191,39 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
     return false;
   };
 
+  // Bağlantı ve matematik aralıkları: içlerindeki `*`, `_` gibi işaretlere dokunulmaz.
   const wikilinks: [number, number][] = [];
   const overlaps = (from: number, to: number) => wikilinks.some(([a, b]) => from < b && to > a);
+  const blocks = mathBlocks(state);
+  const mathLine = Decoration.line({ class: 'cm-codeblock' });
 
   for (const { from, to } of view.visibleRanges) {
     for (let pos = from; pos <= to; ) {
       const line = doc.lineAt(pos);
+      const block = blocks.find((b) => line.from >= b.from && line.from <= b.to);
+      if (block) {
+        // `$$` bloğu (imleç içindeyken ham görünür): LaTeX, Markdown gibi süslenmez.
+        wikilinks.push([line.from, line.to]);
+        out.push(mathLine.range(line.from));
+        pos = line.to + 1;
+        continue;
+      }
+      // Önce satır ortasındaki `$$...$$`, sonra `$...$`.
+      for (const [re, display] of [[/\$\$(?!\$)(.+?)\$\$/g, true], [INLINE_MATH_RE, false]] as const) {
+        for (const m of line.text.matchAll(re)) {
+          const start = line.from + m.index;
+          const end = start + m[0].length;
+          if (!m[1].trim() || inCode(start) || overlaps(start, end)) continue;
+          wikilinks.push([start, end]);
+          if (!reveal.has(line.number)) {
+            out.push(Decoration.replace({ widget: new MathInline(m[1], display) }).range(start, end));
+          }
+        }
+      }
       for (const m of line.text.matchAll(WIKILINK)) {
         const start = line.from + m.index;
         const end = start + m[0].length;
-        if (inCode(start)) continue;
+        if (inCode(start) || overlaps(start, end)) continue;
         wikilinks.push([start, end]);
         if (reveal.has(line.number)) continue;
         const embed = m[0][0] === '!';
@@ -208,8 +250,8 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
         }
       }
       // Blok kimliği (`metin ^kimlik`) imleç satırda değilken gizlenir.
-      const block = reveal.has(line.number) ? null : BLOCK_ID_RE.exec(line.text);
-      if (block && !inCode(line.to - 1)) hideRange(line.from + block.index, line.to);
+      const blockId = reveal.has(line.number) ? null : BLOCK_ID_RE.exec(line.text);
+      if (blockId && !inCode(line.to - 1)) hideRange(line.from + blockId.index, line.to);
       pos = line.to + 1;
     }
 
@@ -409,16 +451,7 @@ class Table extends WidgetType {
 
     wrap.addEventListener('click', (e) => this.host.onRenderedClick(e));
     // Bağlantı dışında bir yere tıklanınca imleç o satıra gider ve tablo ham haline döner.
-    wrap.addEventListener('mousedown', (e) => {
-      const el = e.target as HTMLElement;
-      if (el.closest('a, .tag') || e.button !== 0) return;
-      e.preventDefault();
-      const start = view.state.doc.lineAt(view.posAtDOM(wrap));
-      const row = Number(el.closest<HTMLElement>('tr')?.dataset.row ?? 0);
-      const line = view.state.doc.line(Math.min(start.number + row, view.state.doc.lines));
-      view.focus();
-      view.dispatch({ selection: { anchor: line.to }, effects: setFocus.of(true) });
-    });
+    editOnClick(view, wrap, (el) => Number(el.closest<HTMLElement>('tr')?.dataset.row ?? 0));
     return wrap;
   }
   ignoreEvent() {
@@ -426,17 +459,125 @@ class Table extends WidgetType {
   }
 }
 
+/** Blok bileşenine tıklanınca imleci kaynağına taşır; blok ham haline döner. */
+function editOnClick(view: EditorView, wrap: HTMLElement, rowOf: (el: HTMLElement) => number = () => 0) {
+  wrap.addEventListener('mousedown', (e) => {
+    const el = e.target as HTMLElement;
+    if (el.closest('a, .tag') || e.button !== 0) return;
+    e.preventDefault();
+    const start = view.state.doc.lineAt(view.posAtDOM(wrap));
+    const line = view.state.doc.line(Math.min(start.number + rowOf(el), view.state.doc.lines));
+    view.focus();
+    view.dispatch({ selection: { anchor: line.to }, effects: setFocus.of(true) });
+  });
+}
+
+class MathBlock extends WidgetType {
+  constructor(readonly tex: string) {
+    super();
+  }
+  eq(other: MathBlock) {
+    return other.tex === this.tex;
+  }
+  toDOM(view: EditorView) {
+    const el = document.createElement('div');
+    el.className = 'cm-live-block cm-live-mathblock';
+    el.innerHTML = mathHtml(this.tex, true);
+    editOnClick(view, el);
+    return el;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+class Diagram extends WidgetType {
+  constructor(
+    readonly source: string,
+    readonly version: number,
+  ) {
+    super();
+  }
+  eq(other: Diagram) {
+    return other.source === this.source && other.version === this.version;
+  }
+  toDOM(view: EditorView) {
+    const el = document.createElement('div');
+    el.className = 'cm-live-block';
+    const inner = el.appendChild(document.createElement('div'));
+    inner.className = 'diagram';
+    void renderDiagram(inner, this.source).then(() => view.requestMeasure());
+    editOnClick(view, el);
+    return el;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+/** `$$ ... $$` blokları: tek satırda ya da `$$` satırları arasında. Kod blokları içindekiler sayılmaz. */
+const mathCache = new WeakMap<Text, { from: number; to: number; tex: string }[]>();
+function mathBlocks(state: EditorState) {
+  const doc = state.doc;
+  let out = mathCache.get(doc);
+  if (out) return out;
+  out = [];
+  const tree = syntaxTree(state);
+  const skip = (pos: number) => {
+    for (let n: { name: string; parent: any } | null = tree.resolveInner(pos, 1); n; n = n.parent) {
+      if (n.name.includes('Code') || n.name === 'Frontmatter') return true;
+    }
+    return false;
+  };
+  for (let n = 1; n <= doc.lines; n++) {
+    const first = doc.line(n);
+    const text = first.text.trim();
+    if (!text.startsWith('$$') || skip(first.from)) continue;
+    if (text.length > 4 && text.endsWith('$$')) {
+      out.push({ from: first.from, to: first.to, tex: text.slice(2, -2) });
+      continue;
+    }
+    for (let m = n + 1; m <= Math.min(doc.lines, n + 200); m++) {
+      const last = doc.line(m);
+      if (!last.text.trim().endsWith('$$')) continue;
+      const tex = doc.sliceString(first.from, last.to).trim().slice(2, -2);
+      if (tex.trim()) out.push({ from: first.from, to: last.to, tex });
+      n = m;
+      break;
+    }
+  }
+  mathCache.set(doc, out);
+  return out;
+}
+
 function buildTables(state: EditorState, host: LiveHost): DecorationSet {
   const out: Range<Decoration>[] = [];
   const doc = state.doc;
   const focused = state.field(focusField);
+  const editing = (from: number, to: number) => focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from);
+  const blocks = mathBlocks(state);
+  for (const b of blocks) {
+    if (!editing(b.from, b.to)) out.push(Decoration.replace({ widget: new MathBlock(b.tex), block: true }).range(b.from, b.to));
+  }
+  const inMath = (from: number, to: number) => blocks.some((b) => from <= b.to && to >= b.from);
   syntaxTree(state).iterate({
     enter: (node) => {
+      if (node.name === 'FencedCode') {
+        const info = node.node.getChild('CodeInfo');
+        const from = doc.lineAt(node.from).from;
+        const last = doc.lineAt(node.to);
+        const closed = last.number > doc.lineAt(from).number && /^\s*(```|~~~)/.test(last.text);
+        if (info && closed && doc.sliceString(info.from, info.to).trim().toLowerCase() === 'mermaid' && !editing(from, last.to)) {
+          const source = doc.sliceString(doc.lineAt(from).to + 1, last.from - 1);
+          if (source.trim()) out.push(Decoration.replace({ widget: new Diagram(source, host.embedVersion()), block: true }).range(from, last.to));
+        }
+        return false;
+      }
       if (node.name === 'Table') {
+        if (inMath(node.from, node.to)) return false;
         const from = doc.lineAt(node.from).from;
         const to = doc.lineAt(node.to).to;
-        const editing = focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from);
-        if (!editing) {
+        if (!editing(from, to)) {
           const widget = new Table(doc.sliceString(from, to), host.embedVersion(), host);
           out.push(Decoration.replace({ widget, block: true }).range(from, to));
         }

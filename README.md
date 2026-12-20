@@ -62,6 +62,10 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Bilgi kutuları (callout):** `> [!note] Başlık` ile başlayan alıntılar renkli kutu olur
   (`note`, `tip`, `info`, `warning`, `danger`, `success`, `question`, `example`, `quote`…).
   `[!tip]-` kapalı, `[!tip]+` açık katlanabilir kutu yapar (katlama okuma görünümünde çalışır).
+- **Matematik:** `$E = mc^2$` satır içinde, `$$ … $$` ayrı blok olarak KaTeX ile işlenir
+  (`5$ ile 10$` gibi tutarlar formül sayılmaz).
+- **Diyagramlar:** ` ```mermaid ` kod blokları Mermaid ile çizilir (akış şeması, sıra diyagramı,
+  Gantt…). Canlı önizlemede formül ya da diyagrama tıklayınca kaynağı açılır.
 - **Yan bölme:** ikinci bir notu ana bölmenin yanında, kendi editöründe açar (üst çubuktaki düğme,
   sağ tık → “Yan bölmede aç” ya da bağlantıya Alt+tık). İki bölme de düzenlenebilir ve ayrı ayrı
   kaydedilir; aynı not iki bölmede açıksa yazılanlar anında ötekine yansır. Yan bölmedeki
@@ -122,6 +126,7 @@ src/editor.ts          CodeMirror kurulumu, wikilink süsleme ve tamamlama
 src/live.ts            Canlı önizleme (sözdizimi ağacından CodeMirror süslemeleri)
 src/preview.ts         markdown-it ile önizleme
 src/callouts.ts        Bilgi kutusu türleri
+src/rich.ts            Matematik (KaTeX) ve diyagram (Mermaid) çizimi
 src/graph.ts           d3-force + canvas graf
 src/ui.ts              Pencereler, hızlı geçiş, bağlam menüsü, bildirimler
 src/icons.ts           İkon seti
@@ -133,4 +138,4 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Eklenti sistemi, ikiden fazla bölme, matematik/diyagram işleme ve mobil sürüm.
+Eklenti sistemi, ikiden fazla bölme ve mobil sürüm.

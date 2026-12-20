@@ -15,7 +15,9 @@ import { highlightTerms as queryTerms } from '../shared/search.js';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { showGraph } from './graph';
 import { icon, logo } from './icons';
+import 'katex/dist/katex.min.css';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
+import { fillDiagrams } from './rich';
 import type { LineHit, Snapshot, TreeNode, VaultInfo } from './types';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, promptText, quickPick, toast } from './ui';
 
@@ -186,6 +188,11 @@ systemLight.addEventListener('change', applyTheme);
 $('theme-btn').onclick = () => {
   store.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   applyTheme();
+  // Diyagramlar temaya göre çizilir: işlenmiş içeriği yenile.
+  snapVersion++;
+  editor.refreshLinks();
+  sideEditor.refreshLinks();
+  renderPreview();
 };
 applyTheme();
 
@@ -670,6 +677,7 @@ async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: strin
 }
 
 async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
+  void fillDiagrams(root);
   await Promise.all(
     [...root.querySelectorAll<HTMLElement>('.embed[data-embed]:not([data-done])')].map((el) => {
       el.dataset.done = '1';

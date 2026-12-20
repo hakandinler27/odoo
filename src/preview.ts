@@ -1,6 +1,7 @@
 import MarkdownIt from 'markdown-it';
 import { BLOCK_ID_RE, isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
+import { mathHtml } from './rich';
 
 export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 const TAG = /^#(?!\d+(?:\s|$))([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/u;
@@ -56,6 +57,77 @@ export function createRenderer(resolve: Resolve) {
   });
   md.renderer.rules.tag = (tokens, idx) =>
     `<span class="tag" data-tag="${esc(tokens[idx].content)}">#${esc(tokens[idx].content)}</span>`;
+
+  // Matematik: satır içinde `$...$` / `$$...$$`, ayrı blok olarak `$$` satırları arasında.
+  md.inline.ruler.before('escape', 'math', (state, silent) => {
+    const src = state.src;
+    const start = state.pos;
+    if (src[start] !== '$') return false;
+    const display = src[start + 1] === '$';
+    const open = display ? 2 : 1;
+    let end = start + open;
+    for (;;) {
+      end = src.indexOf(display ? '$$' : '$', end);
+      if (end < 0) return false;
+      if (src[end - 1] !== '\\') break;
+      end++;
+    }
+    const tex = src.slice(start + open, end);
+    if (!tex.trim()) return false;
+    if (!display && (/^\s|\s$|\n/.test(tex) || /\d/.test(src[end + 1] ?? ''))) return false;
+    if (!silent) {
+      const token = state.push('math', '', 0);
+      token.content = tex;
+      token.meta = { display };
+    }
+    state.pos = end + open;
+    return true;
+  });
+  md.renderer.rules.math = (tokens, idx) => mathHtml(tokens[idx].content, !!tokens[idx].meta?.display);
+
+  md.block.ruler.before(
+    'fence',
+    'math_block',
+    (state, startLine, endLine, silent) => {
+      const text = (line: number) => state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line]);
+      if (state.sCount[startLine] - state.blkIndent >= 4 || !text(startLine).startsWith('$$')) return false;
+      const first = text(startLine).slice(2);
+      const lines: string[] = [];
+      let last = startLine;
+      if (first.trim().endsWith('$$')) lines.push(first.trim().slice(0, -2));
+      else {
+        lines.push(first);
+        for (last = startLine + 1; ; last++) {
+          if (last >= endLine) return false;
+          const line = text(last);
+          if (line.trim().endsWith('$$')) {
+            lines.push(line.trim().slice(0, -2));
+            break;
+          }
+          lines.push(line);
+        }
+      }
+      const tex = lines.join('\n');
+      if (!tex.trim()) return false;
+      if (silent) return true;
+      const token = state.push('math_block', '', 0);
+      token.block = true;
+      token.content = tex;
+      token.map = [startLine, last + 1];
+      state.line = last + 1;
+      return true;
+    },
+    { alt: ['paragraph', 'reference', 'blockquote', 'list'] },
+  );
+  md.renderer.rules.math_block = (tokens, idx, _opts, env) =>
+    `<div class="math-block" data-line="${tokens[idx].map![0] + Number(env?.offset ?? 0)}">${mathHtml(tokens[idx].content, true)}</div>\n`;
+
+  // ```mermaid kod blokları diyagram olarak çizilir (içerik sonradan, eşzamansız doldurulur).
+  const defaultFence = md.renderer.rules.fence!;
+  md.renderer.rules.fence = (tokens, idx, opts, env, self) =>
+    tokens[idx].info.trim().split(/\s+/)[0].toLowerCase() === 'mermaid'
+      ? `<div class="diagram" data-diagram="${esc(tokens[idx].content)}"></div>\n`
+      : defaultFence(tokens, idx, opts, env, self);
 
   // Göreli görsel yollarını kasa içinden sun.
   const defaultImage = md.renderer.rules.image!;
