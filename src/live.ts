@@ -1,7 +1,7 @@
 // Canlı önizleme: imlecin bulunmadığı satırlarda Markdown işaretlerini gizler,
 // bağlantıları, görev kutularını ve görselleri editörün içinde işlenmiş gösterir.
 import { syntaxTree } from '@codemirror/language';
-import { type Range, StateEffect } from '@codemirror/state';
+import { type EditorState, type Extension, type Range, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
 import { splitLink } from '../shared/links.js';
 
@@ -15,6 +15,10 @@ export interface LiveHost {
   fillEmbed(el: HTMLElement, raw: string): Promise<void>;
   /** Kasa her değiştiğinde artar; gömülü içeriğin yenilenmesini sağlar. */
   embedVersion(): number;
+  /** Tablo hücreleri için satır içi Markdown -> HTML. */
+  renderInline(source: string): string;
+  /** İşlenmiş içerikteki bağlantı/etiket tıklamaları. */
+  onRenderedClick(e: MouseEvent): void;
 }
 
 /** Bağlantı durumları (var/yok, görsel yolları) değiştiğinde süslemeleri yeniden kurdurur. */
@@ -291,7 +295,148 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
   return Decoration.set(out, true);
 }
 
-export function livePreview(host: LiveHost) {
+// ---------- Tablolar ----------
+// Tablo birden çok satırı kapladığı için blok süslemesi gerekir; bunlar yalnızca bir
+// StateField'dan verilebilir. Odak bilgisi de (view'a erişim olmadığından) alanda tutulur.
+
+const setFocus = StateEffect.define<boolean>();
+const focusField = StateField.define<boolean>({
+  create: () => false,
+  update: (value, tr) => tr.effects.reduce((v, e) => (e.is(setFocus) ? e.value : v), value),
+});
+
+/** Bir tablo satırını hücrelere böler; `\|` ve [[a|b]] içindeki çizgiler ayırıcı sayılmaz. */
+function splitRow(line: string): string[] {
+  const cells: string[] = [];
+  let cell = '';
+  let depth = 0;
+  const text = line.trim();
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '\\' && text[i + 1] === '|') {
+      cell += '|';
+      i++;
+    } else if (text.startsWith('[[', i)) {
+      depth++;
+      cell += '[[';
+      i++;
+    } else if (text.startsWith(']]', i) && depth) {
+      depth--;
+      cell += ']]';
+      i++;
+    } else if (ch === '|' && !depth) {
+      cells.push(cell);
+      cell = '';
+    } else cell += ch;
+  }
+  cells.push(cell);
+  if (text.startsWith('|')) cells.shift();
+  if (text.endsWith('|') && !text.endsWith('\\|')) cells.pop();
+  return cells.map((c) => c.trim());
+}
+
+class Table extends WidgetType {
+  constructor(
+    readonly source: string,
+    readonly version: number,
+    readonly host: LiveHost,
+  ) {
+    super();
+  }
+  eq(other: Table) {
+    return other.source === this.source && other.version === this.version;
+  }
+  toDOM(view: EditorView) {
+    const lines = this.source.split('\n');
+    const head = splitRow(lines[0]);
+    const align = splitRow(lines[1] ?? '').map((c) =>
+      c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : '',
+    );
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-live-table markdown';
+    const table = wrap.appendChild(document.createElement('table'));
+    const addRow = (parent: HTMLElement, cells: string[], tag: 'th' | 'td', lineIndex: number) => {
+      const tr = parent.appendChild(document.createElement('tr'));
+      tr.dataset.row = String(lineIndex);
+      for (let i = 0; i < head.length; i++) {
+        const cell = tr.appendChild(document.createElement(tag));
+        cell.innerHTML = this.host.renderInline(cells[i] ?? '');
+        if (align[i]) cell.style.textAlign = align[i];
+      }
+    };
+    addRow(table.appendChild(document.createElement('thead')), head, 'th', 0);
+    const body = table.appendChild(document.createElement('tbody'));
+    lines.slice(2).forEach((line, i) => line.trim() && addRow(body, splitRow(line), 'td', i + 2));
+
+    wrap.addEventListener('click', (e) => this.host.onRenderedClick(e));
+    // Bağlantı dışında bir yere tıklanınca imleç o satıra gider ve tablo ham haline döner.
+    wrap.addEventListener('mousedown', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.closest('a, .tag') || e.button !== 0) return;
+      e.preventDefault();
+      const start = view.state.doc.lineAt(view.posAtDOM(wrap));
+      const row = Number(el.closest<HTMLElement>('tr')?.dataset.row ?? 0);
+      const line = view.state.doc.line(Math.min(start.number + row, view.state.doc.lines));
+      view.focus();
+      view.dispatch({ selection: { anchor: line.to }, effects: setFocus.of(true) });
+    });
+    return wrap;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+function buildTables(state: EditorState, host: LiveHost): DecorationSet {
+  const out: Range<Decoration>[] = [];
+  const doc = state.doc;
+  const focused = state.field(focusField);
+  syntaxTree(state).iterate({
+    enter: (node) => {
+      if (node.name === 'Table') {
+        const from = doc.lineAt(node.from).from;
+        const to = doc.lineAt(node.to).to;
+        const editing = focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from);
+        if (!editing) {
+          const widget = new Table(doc.sliceString(from, to), host.embedVersion(), host);
+          out.push(Decoration.replace({ widget, block: true }).range(from, to));
+        }
+        return false;
+      }
+      // Tablolar yalnızca en üst düzeyde aranır (alıntı/liste içindekiler ham kalır).
+      return node.name === 'Document';
+    },
+  });
+  return Decoration.set(out, true);
+}
+
+function liveTables(host: LiveHost): Extension {
+  const field = StateField.define<DecorationSet>({
+    create: (state) => buildTables(state, host),
+    update(value, tr) {
+      const changed =
+        tr.docChanged ||
+        !!tr.selection ||
+        syntaxTree(tr.startState) !== syntaxTree(tr.state) ||
+        tr.effects.some((e) => e.is(setFocus) || e.is(refreshLinks));
+      return changed ? buildTables(tr.state, host) : value;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
+  const track = (focused: boolean) => (_e: Event, view: EditorView) => {
+    queueMicrotask(() => {
+      if (view.state.field(focusField, false) !== focused) view.dispatch({ effects: setFocus.of(focused) });
+    });
+    return false;
+  };
+  return [focusField, field, EditorView.domEventHandlers({ focus: track(true), blur: track(false) })];
+}
+
+export function livePreview(host: LiveHost): Extension {
+  return [liveTables(host), livePlugin(host)];
+}
+
+function livePlugin(host: LiveHost) {
   return ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;

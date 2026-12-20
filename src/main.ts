@@ -90,6 +90,8 @@ const editor = createEditor($('editor'), {
   },
   fillEmbed: (el, raw) => fillEmbed(el, raw, current ?? '', current ? [current] : []),
   embedVersion: () => snapVersion,
+  renderInline: (source) => render.inline(source, current ?? ''),
+  onRenderedClick: (e) => onRenderedClick(e),
   linkFor: (path) => `[[${linkName(path)}]]`,
   async attach(files, pasted) {
     const out: string[] = [];

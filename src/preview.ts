@@ -106,8 +106,11 @@ export function createRenderer(resolve: Resolve) {
     return rows.length ? `<div class="props">${rows.join('')}</div>` : '';
   };
 
-  return (source: string, path: string) => {
+  const render = (source: string, path: string) => {
     const fm = splitFrontmatter(source);
     return properties(fm.data) + md.render(fm.body, { path, offset: fm.lines });
   };
+  /** Tek satırlık içerik (tablo hücresi gibi) için satır içi işleme. */
+  const inline = (source: string, path: string) => md.renderInline(source, { path });
+  return Object.assign(render, { inline });
 }

@@ -387,3 +387,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .cm-embed { white-space: normal; cursor: default; }
 .embed-edit { position: absolute; top: 4px; right: 6px; padding: 0 6px; color: var(--faint); opacity: 0; font-size: 13px; }
 .embed:hover > .embed-edit { opacity: 1; }
+
+/* Canlı önizlemede tablo */
+.cm-live-table { padding: 6px 40px; cursor: text; font-size: 1em; line-height: 1.6; }
+.cm-live-table table { display: table; margin: 0; max-width: 100%; }
+.cm-live-table > * { max-width: none; margin-left: 0; }
+.cm-live-table tr:hover td { background: var(--bg-hover); }

@@ -43,7 +43,8 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Editör:** CodeMirror 6, Markdown renklendirme, otomatik kaydetme, bul/değiştir (Ctrl+F)
 - **Canlı önizleme (varsayılan):** yazarken işlenmiş görünüm; imlecin bulunduğu satır ham Markdown
   olarak açılır. Başlık, kalın/italik, satır içi kod, bağlantılar, görev kutuları, alıntı, madde
-  işaretleri, yatay çizgi ve görseller yerinde gösterilir. Tablolar bu görünümde ham kalır.
+  işaretleri, yatay çizgi, görseller ve tablolar yerinde gösterilir. Tabloya tıklayınca düzenlemek
+  için ham haline döner; hücre içindeki `[[a|b]]` çizgisi `\|` olarak yazılmalıdır.
 - **Diğer görünümler:** kaynak (ham Markdown), yan yana (önizleme editörü izler), yalnız okuma
   (Ctrl+E ile sırayla)
 - **Sekmeler:** Ctrl+T yeni sekme, Ctrl+W kapat, Ctrl+Tab geçiş; dosyaya Ctrl+tıklama ya da orta
@@ -118,5 +119,5 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Eklenti sistemi, bölünmüş paneller, canlı önizlemede tablo işleme, blok bağlantıları
+Eklenti sistemi, bölünmüş paneller, blok bağlantıları
 (`[[Not#^blok]]`), matematik/diyagram işleme ve mobil sürüm.
