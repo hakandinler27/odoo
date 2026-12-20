@@ -10,6 +10,11 @@ export interface LiveHost {
   imageUrl(target: string): string | null;
   openLink(target: string, newTab: boolean): void;
   openUrl(href: string, newTab: boolean): void;
+  /** Not gömme (`![[Not]]`): hedef gömülebilir bir notsa içeriğini verilen öğeye doldurur. */
+  canEmbed(target: string): boolean;
+  fillEmbed(el: HTMLElement, raw: string): Promise<void>;
+  /** Kasa her değiştiğinde artar; gömülü içeriğin yenilenmesini sağlar. */
+  embedVersion(): number;
 }
 
 /** Bağlantı durumları (var/yok, görsel yolları) değiştiğinde süslemeleri yeniden kurdurur. */
@@ -21,6 +26,7 @@ const codeLine = Decoration.line({ class: 'cm-codeblock' });
 const quoteLine = Decoration.line({ class: 'cm-live-quote' });
 const inlineCode = Decoration.mark({ class: 'cm-inline-code' });
 const taskDone = Decoration.mark({ class: 'cm-task-done' });
+const frontmatterLine = Decoration.line({ class: 'cm-frontmatter' });
 
 class Bullet extends WidgetType {
   eq() {
@@ -81,6 +87,38 @@ class Image extends WidgetType {
   }
 }
 
+class Embed extends WidgetType {
+  constructor(
+    readonly raw: string,
+    readonly version: number,
+    readonly host: LiveHost,
+  ) {
+    super();
+  }
+  eq(other: Embed) {
+    return other.raw === this.raw && other.version === this.version;
+  }
+  toDOM(view: EditorView) {
+    const el = document.createElement('span');
+    el.className = 'embed cm-embed';
+    // Gömülü içerik tıklanınca imleç satıra gitmez; kaynak satırı düzenlemek için küçük bir düğme.
+    const edit = document.createElement('button');
+    edit.className = 'embed-edit';
+    edit.textContent = '✎';
+    edit.title = 'Gömme satırını düzenle';
+    edit.onmousedown = (e) => {
+      e.preventDefault();
+      view.dispatch({ selection: { anchor: view.posAtDOM(el) } });
+      view.focus();
+    };
+    void this.host.fillEmbed(el, this.raw).then(() => {
+      el.append(edit);
+      view.requestMeasure();
+    });
+    return el;
+  }
+}
+
 class Rule extends WidgetType {
   eq() {
     return true;
@@ -99,8 +137,9 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
   const out: Range<Decoration>[] = [];
 
   // İmlecin (ya da seçimin) dokunduğu satırlar ham Markdown olarak kalır.
+  // Editör odakta değilken (not yeni açıldığında) hiçbir satır açılmaz.
   const reveal = new Set<number>();
-  for (const r of state.selection.ranges) {
+  for (const r of view.hasFocus ? state.selection.ranges : []) {
     for (let n = doc.lineAt(r.from).number, end = doc.lineAt(r.to).number; n <= end; n++) reveal.add(n);
   }
   const shown = (pos: number) => reveal.has(doc.lineAt(pos).number);
@@ -132,6 +171,11 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
           out.push(Decoration.replace({ widget: new Image(url, alias || target) }).range(start, end));
           continue;
         }
+        const raw = m[1].split('|')[0].trim();
+        if (embed && host.canEmbed(target)) {
+          out.push(Decoration.replace({ widget: new Embed(raw, host.embedVersion(), host) }).range(start, end));
+          continue;
+        }
         const inner = start + (embed ? 3 : 2);
         const pipe = m[1].indexOf('|');
         const textFrom = alias && pipe >= 0 ? inner + pipe + 1 : inner;
@@ -139,7 +183,7 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
         hideRange(end - 2, end);
         if (textFrom < end - 2) {
           out.push(
-            Decoration.mark({ class: 'cm-live-link', attributes: { 'data-wiki': target } }).range(textFrom, end - 2),
+            Decoration.mark({ class: 'cm-live-link', attributes: { 'data-wiki': raw } }).range(textFrom, end - 2),
           );
         }
       }
@@ -151,6 +195,14 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
       to,
       enter: (node) => {
         switch (node.name) {
+          case 'Frontmatter': {
+            for (let pos = node.from; pos < node.to; ) {
+              const line = doc.lineAt(pos);
+              out.push(frontmatterLine.range(line.from));
+              pos = line.to + 1;
+            }
+            return false;
+          }
           case 'FencedCode':
           case 'CodeBlock': {
             const last = Math.min(node.to, to);
@@ -251,6 +303,7 @@ export function livePreview(host: LiveHost) {
           u.docChanged ||
           u.viewportChanged ||
           u.selectionSet ||
+          u.focusChanged ||
           syntaxTree(u.startState) !== syntaxTree(u.state) ||
           u.transactions.some((tr) => tr.effects.some((e) => e.is(refreshLinks)))
         ) {

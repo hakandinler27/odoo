@@ -65,3 +65,19 @@ test('kasa dışına çıkan yollar reddedilir', async () => {
   assert.equal(await v.create('yeni/b.md', 'ezme'), 'yeni/b.md');
   assert.equal(await read(v, 'yeni/b.md'), 'içerik');
 });
+
+test('takma adla bağlantı yeniden adlandırmada korunur; ek dosyalar benzersiz adla kaydedilir', async () => {
+  const v = await makeVault({
+    'Ana.md': '[[Kısa]] [[Proje Planı]]',
+    'Proje Planı.md': '---\naliases: [Kısa]\n---\nmetin',
+  });
+  assert.deepEqual(v.index.backlinks('Proje Planı.md').map((b) => b.path), ['Ana.md']);
+  await v.rename('Proje Planı.md', 'Plan.md');
+  assert.equal(await read(v, 'Ana.md'), '[[Kısa]] [[Plan]]');
+  assert.equal((await v.snapshot()).notes.find((n) => n.path === 'Plan.md').aliases[0], 'Kısa');
+
+  assert.equal(await v.saveAttachment('../../görsel.png', Buffer.from('a')), 'Ekler/görsel.png');
+  assert.equal(await v.saveAttachment('görsel.png', Buffer.from('b')), 'Ekler/görsel 1.png');
+  assert.equal(v.index.resolve('görsel 1.png'), 'Ekler/görsel 1.png');
+  await assert.rejects(v.saveAttachment('betik.exe', Buffer.from('x')), /Desteklenmeyen/);
+});

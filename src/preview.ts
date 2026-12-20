@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it';
-import { splitLink } from '../shared/links.js';
+import { isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
 
 export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 const TAG = /^#(?!\d+(?:\s|$))([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/u;
@@ -33,11 +33,14 @@ export function createRenderer(resolve: Resolve) {
     const { inner, embed } = tokens[idx].meta as { inner: string; embed: boolean };
     const { target, heading, alias } = splitLink(inner);
     const resolved = target ? resolve(target, from) : from;
+    const raw = heading ? `${target}#${heading}` : target;
     if (embed && resolved && IMAGE_EXT.test(resolved)) {
       return `<img src="${esc(vaultUrl(resolved))}" alt="${esc(alias || target)}">`;
     }
+    // Not gömme: içerik sonradan (eşzamansız) doldurulur.
+    if (embed && resolved && isNotePath(resolved)) return `<span class="embed" data-embed="${esc(raw)}"></span>`;
     const text = alias || (heading ? (target ? `${target} › ${heading}` : heading) : target);
-    return `<a class="wikilink${resolved ? '' : ' missing'}" data-target="${esc(target)}">${esc(text)}</a>`;
+    return `<a class="wikilink${resolved ? '' : ' missing'}" data-target="${esc(raw)}">${esc(text)}</a>`;
   };
 
   md.inline.ruler.push('tag', (state, silent) => {
@@ -70,6 +73,9 @@ export function createRenderer(resolve: Resolve) {
   // "- [ ] iş" görev listeleri
   md.core.ruler.after('inline', 'tasks', (state) => {
     const tokens = state.tokens;
+    const offset = Number(state.env?.offset ?? 0);
+    // Ana hat ve bağlantılar başlığa kaydırabilsin diye kaynak satırını işaretle.
+    for (const t of tokens) if (t.type === 'heading_open' && t.map) t.attrSet('data-line', String(t.map[0] + offset));
     for (let i = 2; i < tokens.length; i++) {
       if (tokens[i].type !== 'inline' || tokens[i - 2].type !== 'list_item_open') continue;
       const first = tokens[i].children?.[0];
@@ -78,11 +84,30 @@ export function createRenderer(resolve: Resolve) {
       first.content = first.content.slice(m[0].length);
       const box = new state.Token('html_inline', '', 0);
       const done = m[1] !== ' ';
-      box.content = `<input type="checkbox" data-line="${tokens[i].map?.[0] ?? -1}"${done ? ' checked' : ''}>`;
+      box.content = `<input type="checkbox" data-line="${tokens[i].map ? tokens[i].map![0] + offset : -1}"${done ? ' checked' : ''}>`;
       tokens[i].children!.unshift(box);
       tokens[i - 2].attrJoin('class', done ? 'task done' : 'task');
     }
   });
 
-  return (source: string, path: string) => md.render(source, { path });
+  // Frontmatter önizlemede bir özellik tablosu olarak gösterilir.
+  const properties = (data: Record<string, string | string[]>) => {
+    const rows = Object.entries(data).map(([key, value]) => {
+      const list = Array.isArray(value) ? value : [value];
+      const isTags = key === 'tags' || key === 'tag';
+      const cells = (isTags ? list.flatMap((v) => v.split(/[,\s]+/)) : list)
+        .filter(Boolean)
+        .map((v) => {
+          const t = v.replace(/^#/, '');
+          return isTags ? `<span class="tag" data-tag="${esc(t)}">#${esc(t)}</span>` : `<span>${esc(v)}</span>`;
+        });
+      return `<div class="prop"><span class="k">${esc(key)}</span><span class="v">${cells.join(isTags ? ' ' : ', ')}</span></div>`;
+    });
+    return rows.length ? `<div class="props">${rows.join('')}</div>` : '';
+  };
+
+  return (source: string, path: string) => {
+    const fm = splitFrontmatter(source);
+    return properties(fm.data) + md.render(fm.body, { path, offset: fm.lines });
+  };
 }

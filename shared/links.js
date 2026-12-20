@@ -4,6 +4,12 @@ const WIKILINK_RE = /(!?)\[\[([^\[\]\n]+?)\]\]/g;
 const TAG_RE = /(?:^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
 const FENCE_RE = /^\s*(```|~~~)/;
 
+/**
+ * Büyük/küçük harf duyarsız karşılaştırma anahtarı. Türkçe İ/I/ı/i dördü de aynı sayılır;
+ * böylece [[iki]] bağlantısı "İki.md" notunu bulur.
+ */
+export const fold = (s) => s.toLowerCase().replace(/i\u0307/g, 'i').replace(/ı/g, 'i');
+
 export const isNotePath = (p) => p.toLowerCase().endsWith('.md');
 
 export function dirname(p) {
@@ -45,6 +51,87 @@ export function splitLink(inner) {
   };
 }
 
+const unquote = (v) => v.trim().replace(/^(['"])(.*)\1$/, '$2');
+
+/** Küçük bir YAML alt kümesi: `anahtar: değer`, `anahtar: [a, b]` ve `- öğe` listeleri. */
+function parseYaml(text) {
+  const data = {};
+  let listKey = null;
+  for (const line of text.split(/\r?\n/)) {
+    const item = /^\s*-\s+(.*)$/.exec(line);
+    if (item && listKey) {
+      data[listKey].push(unquote(item[1]));
+      continue;
+    }
+    const m = /^([^\s:#][^:]*):\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const key = m[1].trim();
+    const value = m[2].trim();
+    listKey = null;
+    if (!value) {
+      data[key] = [];
+      listKey = key;
+    } else if (value.startsWith('[') && value.endsWith(']')) {
+      data[key] = value.slice(1, -1).split(',').map(unquote).filter(Boolean);
+    } else {
+      data[key] = unquote(value);
+    }
+  }
+  return data;
+}
+
+function toList(value, separator) {
+  if (Array.isArray(value)) return value.map(String);
+  if (value == null || value === '') return [];
+  return separator ? String(value).split(separator).filter(Boolean) : [String(value)];
+}
+
+/**
+ * Notun başındaki `---` ile çevrili YAML bloğunu ayırır.
+ * @param {string} content
+ * @returns {{data: Record<string, string | string[]>, body: string, lines: number}} lines: bloğun kapladığı satır sayısı
+ */
+export function splitFrontmatter(content) {
+  const m = content.startsWith('---') ? /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(content) : null;
+  if (!m) return { data: {}, body: content, lines: 0 };
+  return { data: parseYaml(m[1] ?? ''), body: content.slice(m[0].length), lines: m[0].split('\n').length - 1 };
+}
+
+/** Başlık metnindeki biçimlendirme işaretlerini atar. */
+const plainHeading = (text) =>
+  text
+    .replace(/!?\[\[([^\[\]]+)\]\]/g, (_m, inner) => splitLink(inner).alias || splitLink(inner).target)
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`~]/g, '')
+    .trim();
+
+/**
+ * Nottaki `#` başlıklarını satır numaralarıyla listeler.
+ * @param {string} content
+ * @returns {{level: number, text: string, line: number}[]}
+ */
+export function parseHeadings(content) {
+  const out = [];
+  eachProseLine(content, (line, _masked, i) => {
+    const m = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
+    if (m && m[2]) out.push({ level: m[1].length, text: plainHeading(m[2]), line: i });
+  });
+  return out;
+}
+
+/**
+ * Gömme için: başlık verilmişse o bölümü (bir sonraki aynı/üst düzey başlığa kadar),
+ * verilmemişse frontmatter'sız tüm gövdeyi döndürür. Başlık bulunamazsa null.
+ */
+export function extractSection(content, heading = '') {
+  if (!heading) return splitFrontmatter(content).body;
+  const headings = parseHeadings(content);
+  const at = headings.findIndex((h) => fold(h.text) === fold(heading.trim()));
+  if (at < 0) return null;
+  const next = headings.slice(at + 1).find((h) => h.level <= headings[at].level);
+  return content.split('\n').slice(headings[at].line, next ? next.line : undefined).join('\n');
+}
+
 // Satır içi kod parçalarını aynı uzunlukta boşlukla maskeler (konumlar bozulmaz).
 const maskInlineCode = (line) => line.replace(/`[^`]*`/g, (m) => ' '.repeat(m.length));
 
@@ -56,7 +143,7 @@ const maskInlineCode = (line) => line.replace(/`[^`]*`/g, (m) => ' '.repeat(m.le
 function eachProseLine(content, cb) {
   const lines = content.split('\n');
   let fence = null;
-  for (let i = 0; i < lines.length; i++) {
+  for (let i = splitFrontmatter(content).lines; i < lines.length; i++) {
     const m = FENCE_RE.exec(lines[i]);
     if (m) {
       if (!fence) fence = m[1];
@@ -71,11 +158,13 @@ function eachProseLine(content, cb) {
 /**
  * Bir notun bağlantılarını ve etiketlerini çıkarır.
  * @param {string} content
- * @returns {{links: {target: string, line: number, embed: boolean}[], tags: string[]}}
+ * @returns {{links: {target: string, line: number, embed: boolean}[], tags: string[], aliases: string[]}}
  */
 export function parseNote(content) {
   const links = [];
-  const tags = new Set();
+  const { data } = splitFrontmatter(content);
+  const tags = new Set(toList(data.tags ?? data.tag, /[,\s]+/).map((t) => t.replace(/^#/, '')).filter(Boolean));
+  const aliases = toList(data.aliases ?? data.alias);
   eachProseLine(content, (_line, masked, i) => {
     for (const m of masked.matchAll(WIKILINK_RE)) {
       const { target } = splitLink(m[2]);
@@ -87,7 +176,7 @@ export function parseNote(content) {
       if (!/^\d+$/.test(m[1])) tags.add(m[1]);
     }
   });
-  return { links, tags: [...tags] };
+  return { links, tags: [...tags], aliases };
 }
 
 /**
@@ -128,19 +217,25 @@ export function linkTextFor(newPath, originalTarget) {
  * Kasadaki tüm yollar için bağlantı çözücü üretir.
  * Kural: tam yol > kaynak nota göre göreli yol > dosya adı
  * (aynı adda birden çok dosya varsa önce aynı klasör, sonra en sığ yol).
+ * Hiçbir dosya adı eşleşmezse frontmatter'daki takma adlara (aliases) bakılır.
  * @param {Iterable<string>} paths
+ * @param {Iterable<[string, string[]]>} [aliases] not yolu -> takma adlar
  * @returns {(target: string, from?: string) => string | null}
  */
-export function createResolver(paths) {
+export function createResolver(paths, aliases = []) {
   const byPath = new Map();
   const byName = new Map();
+  const byAlias = new Map();
+  for (const [p, list] of aliases) {
+    for (const a of list) if (!byAlias.has(fold(a))) byAlias.set(fold(a), p);
+  }
   const add = (key, p) => {
     const list = byName.get(key);
     if (list) list.push(p);
     else byName.set(key, [p]);
   };
   for (const p of paths) {
-    const lower = p.toLowerCase();
+    const lower = fold(p);
     const base = basename(lower);
     byPath.set(lower, p);
     add(base, p);
@@ -150,22 +245,23 @@ export function createResolver(paths) {
     }
   }
   return (target, from = '') => {
-    const t = target.trim().replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
+    const t = fold(target.trim().replace(/\\/g, '/').replace(/^\/+/, ''));
     if (!t) return null;
     const dir = dirname(from);
     const hasDir = t.includes('/');
     if (hasDir) {
-      const exact = byPath.get(t) ?? byPath.get(normalizePath(dir + '/' + t).toLowerCase());
+      const exact = byPath.get(t) ?? byPath.get(fold(normalizePath(dir + '/' + t)));
       if (exact) return exact;
     }
     let candidates = byName.get(basename(t)) ?? [];
     if (hasDir) {
       candidates = candidates.filter((p) => {
-        const l = '/' + p.toLowerCase();
+        const l = '/' + fold(p);
         return l.endsWith('/' + t) || l.endsWith('/' + t + '.md');
       });
     }
-    if (candidates.length <= 1) return candidates[0] ?? null;
+    if (!candidates.length) return hasDir ? null : (byAlias.get(t) ?? null);
+    if (candidates.length === 1) return candidates[0];
     return (
       candidates.find((p) => dirname(p) === dir) ??
       [...candidates].sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))[0]

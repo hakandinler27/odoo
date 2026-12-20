@@ -1,6 +1,16 @@
 import type { EditorState } from '@codemirror/state';
-import { basename, createResolver, dirname, isNotePath, noteName } from '../shared/links.js';
-import { createEditor } from './editor';
+import {
+  basename,
+  createResolver,
+  dirname,
+  extractSection,
+  fold,
+  isNotePath,
+  noteName,
+  parseHeadings,
+  splitLink,
+} from '../shared/links.js';
+import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { showGraph } from './graph';
 import { icon, logo } from './icons';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
@@ -18,6 +28,9 @@ interface Tab {
   back: string[];
   fwd: string[];
 }
+const TEMPLATE_DIR = 'Şablonlar';
+const DAILY_DIR = 'Günlük';
+
 const newTab = (path: string | null = null): Tab => ({ path, state: null, scroll: 0, back: [], fwd: [] });
 
 const api = window.api;
@@ -37,7 +50,10 @@ const store = {
 let vault: VaultInfo | null = null;
 let snap: Snapshot = { tree: [], notes: [], files: [] };
 let resolve: (target: string, from?: string) => string | null = () => null;
-let completions: { label: string; detail: string }[] = [];
+let completions: { label: string; detail: string; insert?: string }[] = [];
+let snapVersion = 0;
+/** Gömülen notların içeriği; kasa her değiştiğinde boşaltılır. */
+const noteCache = new Map<string, Promise<string | null>>();
 let current: string | null = null;
 let dirty = false;
 let saving: Promise<void> = Promise.resolve();
@@ -68,6 +84,28 @@ const editor = createEditor($('editor'), {
     const resolved = resolve(decoded, current ?? '');
     return resolved && IMAGE_EXT.test(resolved) ? vaultUrl(resolved) : null;
   },
+  canEmbed(target) {
+    const resolved = target ? resolve(target, current ?? '') : current;
+    return !!resolved && isNotePath(resolved);
+  },
+  fillEmbed: (el, raw) => fillEmbed(el, raw, current ?? '', current ? [current] : []),
+  embedVersion: () => snapVersion,
+  linkFor: (path) => `[[${linkName(path)}]]`,
+  async attach(files, pasted) {
+    const out: string[] = [];
+    for (const file of files) {
+      try {
+        const ext = (/\.[a-z0-9]+$/i.exec(file.name)?.[0] ?? '.png').toLowerCase();
+        const name = pasted && /^image\.[a-z]+$/i.test(file.name) ? `Yapıştırılan görsel ${stamp()}${ext}` : file.name;
+        const rel = await api.saveAttachment(name, await file.arrayBuffer());
+        out.push((ext === '.pdf' ? '' : '!') + `[[${basename(rel)}]]`);
+      } catch (err) {
+        toast(message(err), 'error');
+      }
+    }
+    if (out.length) await refresh();
+    return out.join('\n');
+  },
   onChange() {
     dirty = true;
     setSaveState('•', 'Kaydedilmemiş değişiklik var');
@@ -77,6 +115,18 @@ const editor = createEditor($('editor'), {
   },
 });
 const render = createRenderer((target, from) => resolve(target, from));
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const stamp = (d = new Date()) => `${today(d).replace(/-/g, '')}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/** Bağlantıda kullanılacak ad: ad kasada tekse yalnız ad, değilse tam yol. */
+function linkName(path: string) {
+  const name = noteName(path);
+  const same = snap.notes.filter((n) => fold(noteName(n.path)) === fold(name)).length;
+  return same > 1 ? path.slice(0, -3) : name;
+}
 
 // ---------- Tema ----------
 
@@ -178,6 +228,26 @@ function updateStatus() {
   $('status-words').textContent = `${words} kelime · ${text.length} karakter`;
 }
 
+/** Satıra gider; okuma görünümünde önizlemeyi de o satırdaki öğeye kaydırır. */
+function revealLine(line: number) {
+  editor.gotoLine(line);
+  if (mode !== 'preview') editor.focus();
+  if (mode === 'preview' || mode === 'split') {
+    $('preview').querySelector(`[data-line="${line}"]`)?.scrollIntoView({ block: 'start' });
+  }
+}
+
+function renderOutline() {
+  const headings = current ? parseHeadings(editor.text()) : [];
+  $('outline').replaceChildren(
+    ...(headings.length
+      ? headings.map((hd) =>
+          h('div', { className: `item l${hd.level}`, title: hd.text, onclick: () => revealLine(hd.line) }, hd.text),
+        )
+      : [h('div', { className: 'none' }, current ? 'Bu notta başlık yok.' : '')]),
+  );
+}
+
 // ---------- Sekmeler ----------
 
 function renderTabs() {
@@ -230,8 +300,10 @@ async function showActive(text?: string) {
   current = t.path;
   dirty = false;
   hideGraph();
+  let restored = false;
   if (t.path && text != null) {
-    if (t.state && t.state.doc.toString() === text) editor.restore(t.state, t.scroll);
+    restored = !!t.state && t.state.doc.toString() === text;
+    if (restored) editor.restore(t.state!, t.scroll);
     else editor.load(text);
     recent = [t.path, ...recent.filter((p) => p !== t.path)].slice(0, 30);
     if (vault) store.set('recent:' + vault.root, recent);
@@ -250,7 +322,9 @@ async function showActive(text?: string) {
   renderTree();
   renderPreview();
   void renderSide();
-  if (t.path && mode !== 'preview') editor.focus();
+  // Canlı önizlemede yeni açılan not odaksız gelir ki ilk satır ham görünmesin;
+  // daha önce üzerinde çalışılan sekmeye dönülünce imleç yerinde kalır.
+  if (t.path && (mode === 'edit' || mode === 'split' || (mode === 'live' && restored))) editor.focus();
   $('tree').querySelector('.active')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -298,7 +372,10 @@ $('tab-new').onclick = () => void addTab();
 
 // ---------- Not açma / kapama ----------
 
-async function openNote(path: string, opts: { line?: number; history?: boolean; newTab?: boolean } = {}) {
+async function openNote(
+  path: string,
+  opts: { line?: number; history?: boolean; newTab?: boolean; focus?: boolean } = {},
+) {
   await save();
   let text: string;
   try {
@@ -332,6 +409,7 @@ async function openNote(path: string, opts: { line?: number; history?: boolean; 
   await showActive(text);
   $('preview').scrollTop = 0;
   if (opts.line != null) editor.gotoLine(opts.line);
+  if (opts.focus && mode !== 'preview') editor.focusEnd();
 }
 
 /** Etkin sekmeyi boşaltır (not silindiğinde). */
@@ -354,18 +432,75 @@ async function navigate(from: string[], to: string[]) {
 $('nav-back').onclick = () => void navigate(tab().back, tab().fwd);
 $('nav-fwd').onclick = () => void navigate(tab().fwd, tab().back);
 
-/** Bağlantıyı açar; hedef yoksa notu oluşturur. */
-async function openLink(target: string, from = current ?? '', inNewTab = false) {
-  const resolved = resolve(target, from);
-  if (resolved) return isNotePath(resolved) ? openNote(resolved, { newTab: inNewTab }) : void api.openFile(resolved);
-  try {
-    const path = await api.createNote(target.replace(/^\/+/, '') + '.md');
-    await refresh();
-    await openNote(path, { newTab: inNewTab });
-    toast(`“${noteName(path)}” oluşturuldu`);
-  } catch (err) {
-    toast(message(err), 'error');
+/** Bağlantıyı açar ("Not", "Not#Başlık" ya da "#Başlık"); hedef yoksa notu oluşturur. */
+async function openLink(raw: string, from = current ?? '', inNewTab = false) {
+  const { target, heading } = splitLink(raw);
+  const resolved = target ? resolve(target, from) : from;
+  if (resolved && !isNotePath(resolved)) return void api.openFile(resolved);
+  if (resolved) {
+    await openNote(resolved, { newTab: inNewTab });
+  } else {
+    if (!target) return;
+    try {
+      const path = await api.createNote(target.replace(/^\/+/, '') + '.md');
+      await refresh();
+      await openNote(path, { newTab: inNewTab, focus: true });
+      toast(`“${noteName(path)}” oluşturuldu`);
+    } catch (err) {
+      return toast(message(err), 'error');
+    }
   }
+  if (heading && current) {
+    const hit = parseHeadings(editor.text()).find((hd) => fold(hd.text) === fold(heading));
+    if (hit) revealLine(hit.line);
+  }
+}
+
+// ---------- Not gömme ----------
+
+function readCached(path: string) {
+  if (path === current) return Promise.resolve<string | null>(editor.text());
+  let hit = noteCache.get(path);
+  if (!hit) noteCache.set(path, (hit = api.readNote(path).catch(() => null)));
+  return hit;
+}
+
+/** `![[Not]]` / `![[Not#Başlık]]` için hedef notun (ya da bölümün) içeriğini öğeye yerleştirir. */
+async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: string[]) {
+  const { target, heading } = splitLink(raw);
+  const path = target ? resolve(target, from) : from;
+  const fail = (text: string) => {
+    el.classList.add('embed-error');
+    el.textContent = text;
+  };
+  if (!path || !isNotePath(path)) return fail(`Bulunamadı: ${raw}`);
+  if ((target && seen.includes(path)) || seen.length > 3) return fail(`İç içe gömme atlandı: ${noteName(path)}`);
+  const text = await readCached(path);
+  const section = text == null ? null : extractSection(text, heading);
+  if (section == null) return fail(`Bulunamadı: ${raw}`);
+  const title = h(
+    'span',
+    { className: 'embed-title', title: 'Notu aç', onclick: () => void openLink(raw, from) },
+    noteName(path) + (heading ? ` › ${heading}` : ''),
+  );
+  const body = h('span', { className: 'embed-body markdown' });
+  body.style.display = 'block';
+  title.style.display = 'block';
+  body.innerHTML = render(section, path);
+  body.dataset.path = path;
+  for (const box of body.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) box.disabled = true;
+  body.addEventListener('click', onRenderedClick);
+  el.replaceChildren(title, body);
+  await fillEmbeds(body, path, [...seen, path]);
+}
+
+async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
+  await Promise.all(
+    [...root.querySelectorAll<HTMLElement>('.embed[data-embed]:not([data-done])')].map((el) => {
+      el.dataset.done = '1';
+      return fillEmbed(el, el.dataset.embed!, from, seen);
+    }),
+  );
 }
 
 /** Markdown bağlantısı: web adresi tarayıcıda, diğerleri not olarak açılır. */
@@ -383,16 +518,20 @@ function openHref(href: string, inNewTab = false) {
 
 function renderPreview() {
   updateStatus();
+  renderOutline();
   if (!current || mode === 'edit' || mode === 'live') return;
   const el = $('preview');
   const top = el.scrollTop;
   el.innerHTML = render(editor.text(), current);
   el.scrollTop = top;
+  void fillEmbeds(el, current, [current]);
 }
 const schedulePreview = debounce(renderPreview, 120);
 
-$('preview').addEventListener('click', (e) => {
+/** İşlenmiş Markdown içindeki tıklamalar (önizleme ve gömülü notlar). */
+function onRenderedClick(e: MouseEvent) {
   const el = e.target as HTMLElement;
+  const from = el.closest<HTMLElement>('[data-path]')?.dataset.path ?? current ?? '';
   if (el instanceof HTMLInputElement && el.type === 'checkbox') {
     e.preventDefault();
     return editor.toggleTask(Number(el.dataset.line));
@@ -402,13 +541,15 @@ $('preview').addEventListener('click', (e) => {
   if (tag) return searchFor('#' + tag.dataset.tag);
   if (!link) return;
   e.preventDefault();
+  e.stopPropagation();
   const inNewTab = e.ctrlKey || e.metaKey;
   if (link.classList.contains('wikilink')) {
-    if (link.dataset.target) void openLink(link.dataset.target, current ?? '', inNewTab);
+    if (link.dataset.target != null) void openLink(link.dataset.target, from, inNewTab);
     return;
   }
   openHref(link.getAttribute('href') ?? '', inNewTab);
-});
+}
+$('preview').addEventListener('click', onRenderedClick);
 
 // Yan yana görünümde önizleme editörü izler.
 editor.onScroll((ratio) => {
@@ -460,6 +601,7 @@ function draggable(el: HTMLElement, path: string) {
     dragged = path;
     e.dataTransfer!.effectAllowed = 'move';
     e.dataTransfer!.setData('text/plain', path);
+    if (isNotePath(path)) e.dataTransfer!.setData(NOTE_DRAG_TYPE, path);
     el.classList.add('dragging');
   });
   el.addEventListener('dragend', () => {
@@ -543,7 +685,7 @@ async function newNote(dir = '') {
   try {
     const path = await api.createNote(join(dir, name) + '.md');
     await refresh();
-    await openNote(path);
+    await openNote(path, { focus: true });
   } catch (err) {
     toast(message(err), 'error');
   }
@@ -750,29 +892,112 @@ $('graph-close').onclick = hideGraph;
 
 async function quickSwitch() {
   const rank = new Map(recent.map((p, i) => [p, i]));
-  const res = await quickPick(
-    'Not ara ya da oluştur…',
-    snap.notes
-      .filter((n) => n.path !== current)
-      .map((n) => ({ label: noteName(n.path), detail: dirname(n.path), value: n.path }))
-      .sort((a, b) => (rank.get(a.value) ?? 1e9) - (rank.get(b.value) ?? 1e9) || a.label.localeCompare(b.label, 'tr')),
-  );
+  const items = snap.notes
+    .filter((n) => n.path !== current)
+    .flatMap((n) => [
+      { label: noteName(n.path), detail: dirname(n.path), value: n.path },
+      ...n.aliases.map((a) => ({ label: a, detail: `→ ${noteName(n.path)}`, value: n.path })),
+    ])
+    .sort((a, b) => (rank.get(a.value) ?? 1e9) - (rank.get(b.value) ?? 1e9) || a.label.localeCompare(b.label, 'tr'));
+  const res = await quickPick('Not ara ya da oluştur…', items);
   if (!res) return;
   if ('value' in res) return openNote(res.value);
   const problem = invalidName(res.create);
   if (problem) return toast(problem, 'error');
   const path = await api.createNote(join('', res.create) + '.md');
   await refresh();
-  await openNote(path);
+  await openNote(path, { focus: true });
+}
+
+// ---------- Şablonlar ----------
+
+/** Şablondaki {{title}}, {{date}}, {{time}} (ya da {{başlık}}, {{tarih}}, {{saat}}) yer tutucularını doldurur. */
+function expandTemplate(text: string, title: string) {
+  const values: Record<string, string> = { title, başlık: title, date: today(), tarih: today(), time: clock(), saat: clock() };
+  return text.replace(/\{\{\s*([\p{L}]+)\s*\}\}/gu, (m, key: string) => values[key.toLowerCase()] ?? m);
+}
+
+async function pickTemplate(): Promise<string | null> {
+  const templates = snap.notes.filter((n) => n.path.startsWith(TEMPLATE_DIR + '/'));
+  if (!templates.length) {
+    toast(`Şablon yok. “${TEMPLATE_DIR}” klasörüne not ekleyince burada listelenir.`);
+    return null;
+  }
+  const res = await quickPick(
+    'Şablon seç…',
+    templates.map((n) => ({ label: noteName(n.path), detail: dirname(n.path), value: n.path })),
+    { create: false },
+  );
+  return res && 'value' in res ? api.readNote(res.value) : null;
+}
+
+async function insertTemplate() {
+  if (!current) return toast('Önce bir not aç.');
+  const text = await pickTemplate();
+  if (text != null) editor.insert(expandTemplate(text, noteName(current)));
+}
+
+async function newFromTemplate() {
+  const text = await pickTemplate();
+  if (text == null) return;
+  const dir = current ? dirname(current) : '';
+  const name = await promptText(dir ? `Şablondan yeni not — ${dir}/` : 'Şablondan yeni not', 'Adsız', invalidName);
+  if (!name) return;
+  const path = join(dir, name) + '.md';
+  if (snap.notes.some((n) => n.path === path)) return toast(`Zaten var: ${path}`, 'error');
+  await api.createNote(path, expandTemplate(text, basename(name)));
+  await refresh();
+  await openNote(path, { focus: true });
 }
 
 async function dailyNote() {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const name = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const path = await api.createNote(`Günlük/${name}.md`, `# ${name}\n\n`);
+  const name = today();
+  const template = await api.readNote(`${TEMPLATE_DIR}/${DAILY_DIR}.md`).catch(() => null);
+  const path = await api.createNote(`${DAILY_DIR}/${name}.md`, template != null ? expandTemplate(template, name) : `# ${name}\n\n`);
   await refresh();
-  await openNote(path);
+  await openNote(path, { focus: true });
+}
+
+// ---------- Komut paleti ----------
+
+const nextMode = () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
+const toggleLeft = () => $('toggle-left').click();
+const toggleRight = () => $('toggle-right').click();
+
+const palette: { id: string; label: string; keys?: string; run: () => unknown }[] = [
+  { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(current ? dirname(current) : '') },
+  { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
+  { id: 'insert-template', label: 'Şablon ekle', run: insertTemplate },
+  { id: 'new-folder', label: 'Yeni klasör', run: () => newFolder('') },
+  { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: dailyNote },
+  { id: 'switch', label: 'Nota git (hızlı geçiş)', keys: 'Ctrl+O', run: quickSwitch },
+  { id: 'search', label: 'Notlarda ara', keys: 'Ctrl+Shift+F', run: () => showSide('search') },
+  { id: 'graph', label: 'Graf görünümünü aç / kapat', keys: 'Ctrl+Shift+G', run: toggleGraph },
+  { id: 'tab', label: 'Yeni sekme', keys: 'Ctrl+T', run: addTab },
+  { id: 'close-tab', label: 'Sekmeyi kapat', keys: 'Ctrl+W', run: () => closeTab(active) },
+  { id: 'close-others', label: 'Diğer sekmeleri kapat', run: () => closeOtherTabs(active) },
+  { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => current && renameEntry(current, true) },
+  { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => current && deleteEntry({ type: 'file', name: noteName(current), path: current }) },
+  { id: 'mode-live', label: 'Görünüm: Canlı önizleme', run: () => setMode('live') },
+  { id: 'mode-edit', label: 'Görünüm: Kaynak', run: () => setMode('edit') },
+  { id: 'mode-split', label: 'Görünüm: Bölünmüş', run: () => setMode('split') },
+  { id: 'mode-preview', label: 'Görünüm: Oku', run: () => setMode('preview') },
+  { id: 'mode-next', label: 'Görünümü değiştir', keys: 'Ctrl+E', run: nextMode },
+  { id: 'left', label: 'Sol paneli gizle / göster', run: toggleLeft },
+  { id: 'right', label: 'Sağ paneli gizle / göster', run: toggleRight },
+  { id: 'theme', label: 'Açık / koyu tema', run: () => $('theme-btn').click() },
+  { id: 'back', label: 'Geri', keys: 'Alt+←', run: () => navigate(tab().back, tab().fwd) },
+  { id: 'forward', label: 'İleri', keys: 'Alt+→', run: () => navigate(tab().fwd, tab().back) },
+  { id: 'vault', label: 'Kasayı değiştir', run: () => chooseVault() },
+];
+
+async function commandPalette() {
+  const res = await quickPick(
+    'Komut ara…',
+    palette.map((c) => ({ label: c.label, detail: c.keys ?? '', value: c.id })),
+    { create: false },
+  );
+  if (res && 'value' in res) await palette.find((c) => c.id === res.value)?.run();
 }
 
 const commands: Record<string, () => unknown> = {
@@ -781,6 +1006,7 @@ const commands: Record<string, () => unknown> = {
   daily: dailyNote,
   graph: toggleGraph,
   tab: addTab,
+  palette: commandPalette,
 };
 $('new-note').onclick = () => void commands.new();
 $('new-folder').onclick = () => void newFolder('');
@@ -813,12 +1039,14 @@ window.addEventListener(
       if (key === 'f') run(() => showSide('search'));
       else if (key === 'g') run(toggleGraph);
       else if (key === 'd') run(dailyNote);
-    } else if (key === 'o' || key === 'p') run(quickSwitch);
+      else if (key === 'p') run(commandPalette);
+    } else if (key === 'o') run(quickSwitch);
+    else if (key === 'p') run(commandPalette);
     else if (key === 'n') run(commands.new);
     else if (key === 's') run(save);
     else if (key === 't') run(addTab);
     else if (key === 'w') run(() => closeTab(active));
-    else if (key === 'e') run(() => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]));
+    else if (key === 'e') run(nextMode);
   },
   true,
 );
@@ -828,15 +1056,25 @@ window.addEventListener(
 /** İndeks anlık görüntüsünü yeniler ve ona bağlı her şeyi yeniden çizer. */
 async function refresh() {
   snap = await api.snapshot();
-  resolve = createResolver([...snap.notes.map((n) => n.path), ...snap.files]);
+  snapVersion++;
+  noteCache.clear();
+  resolve = createResolver(
+    [...snap.notes.map((n) => n.path), ...snap.files],
+    snap.notes.map((n) => [n.path, n.aliases] as [string, string[]]),
+  );
   const counts = new Map<string, number>();
   for (const n of snap.notes) {
     const key = noteName(n.path).toLowerCase();
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  completions = snap.notes.map((n) => {
+  completions = snap.notes.flatMap((n) => {
     const unique = counts.get(noteName(n.path).toLowerCase()) === 1;
-    return { label: unique ? noteName(n.path) : n.path.slice(0, -3), detail: dirname(n.path) };
+    const label = unique ? noteName(n.path) : n.path.slice(0, -3);
+    return [
+      { label, detail: dirname(n.path) },
+      // Takma ad seçilirse bağlantı gerçek ada gider, görünen metin takma ad olur.
+      ...n.aliases.map((a) => ({ label: a, detail: `→ ${label}`, insert: `${label}|${a}` })),
+    ];
   });
   renderTree();
   editor.refreshLinks();

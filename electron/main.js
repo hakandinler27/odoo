@@ -69,6 +69,11 @@ function registerIpc() {
   handle('note:write', (rel, content) => requireVault().write(rel, String(content)));
   handle('note:create', (rel, content) => requireVault().create(rel, content ?? ''));
   handle('folder:create', (rel) => requireVault().mkdir(rel));
+  handle('attachment:save', (name, bytes) => {
+    const data = Buffer.from(bytes);
+    if (data.length > 50 * 1024 * 1024) throw new Error('Dosya çok büyük (en çok 50 MB)');
+    return requireVault().saveAttachment(name, data);
+  });
   handle('entry:rename', (from, to) => requireVault().rename(from, to));
   handle('entry:delete', async (rel) => {
     const v = requireVault();

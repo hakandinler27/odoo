@@ -356,3 +356,34 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #toasts { position: fixed; right: 16px; bottom: 36px; display: flex; flex-direction: column; gap: 8px; z-index: 40; }
 .toast { background: var(--bg-raised); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 9px 14px; box-shadow: var(--shadow); max-width: 360px; animation: pop 0.15s ease-out; }
 .toast.error { border-left-color: var(--danger); }
+
+/* Ana hat */
+#outline .item { padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+#outline .item:hover { color: var(--text); }
+#outline .item.l1 { color: var(--text); font-weight: 500; }
+#outline .item.l2 { padding-left: 20px; }
+#outline .item.l3 { padding-left: 32px; }
+#outline .item.l4, #outline .item.l5, #outline .item.l6 { padding-left: 44px; font-size: 12.5px; }
+
+/* Özellikler (frontmatter) */
+.props { border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; margin-bottom: 1.4em; font-size: 0.88em; background: var(--bg-side); }
+.props .prop { display: flex; gap: 14px; padding: 3px 0; }
+.props .k { color: var(--muted); min-width: 90px; flex: none; }
+.props .v { min-width: 0; overflow-wrap: anywhere; }
+.cm-editor .cm-line.cm-frontmatter { font-family: var(--mono); font-size: 0.82em; color: var(--muted); background: linear-gradient(var(--bg-side), var(--bg-side)) 28px 0 / calc(100% - 56px) 100% no-repeat; }
+
+/* Not gömme */
+.embed { display: block; position: relative; border-left: 3px solid var(--accent); background: var(--bg-side); border-radius: 0 8px 8px 0; padding: 8px 16px 10px; margin: 0.6em 0; }
+.embed:empty { display: none; }
+.embed-title { font-size: 0.8em; font-weight: 600; color: var(--muted); cursor: pointer; margin-bottom: 4px; }
+.embed-title:hover { color: var(--accent); }
+.embed-body { font-size: 0.95em; line-height: 1.65; }
+.embed-body > * { max-width: none; }
+.embed-body > :first-child { margin-top: 0; }
+.embed-body > :last-child { margin-bottom: 0; }
+.embed-body h1 { font-size: 1.35em; }
+.embed-body h2 { font-size: 1.2em; border: 0; padding: 0; }
+.embed.embed-error { color: var(--muted); font-style: italic; font-size: 0.9em; }
+.cm-embed { white-space: normal; cursor: default; }
+.embed-edit { position: absolute; top: 4px; right: 6px; padding: 0 6px; color: var(--faint); opacity: 0; font-size: 13px; }
+.embed:hover > .embed-edit { opacity: 1; }

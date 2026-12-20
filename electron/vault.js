@@ -6,6 +6,7 @@ import { isNotePath } from '../shared/links.js';
 import { VaultIndex } from './vault-index.js';
 
 const isIgnoredName = (name) => name.startsWith('.') || name === 'node_modules';
+const ATTACHMENT_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif|pdf)$/i;
 const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
 
 /** Diskteki bir not klasörü: dosya işlemleri, indeks ve dosya izleyici. */
@@ -120,7 +121,7 @@ export class Vault extends EventEmitter {
   async snapshot() {
     return {
       tree: await this.tree(),
-      notes: [...this.index.notes].map(([p, n]) => ({ path: p, tags: n.tags })),
+      notes: [...this.index.notes].map(([p, n]) => ({ path: p, tags: n.tags, aliases: n.aliases })),
       files: [...this.index.files],
     };
   }
@@ -149,6 +150,25 @@ export class Vault extends EventEmitter {
       if (err.code !== 'EEXIST') throw err;
     }
     return rel;
+  }
+
+  /** Yapıştırılan/bırakılan görseli kasaya yazar; ad çakışırsa numara ekler. Göreli yolu döndürür. */
+  async saveAttachment(name, data, dir = 'Ekler') {
+    const clean = path.basename(String(name)).replace(/[\\/:*?"<>|#^[\]]/g, '').trim();
+    if (!ATTACHMENT_EXT.test(clean)) throw new Error(`Desteklenmeyen dosya türü: ${name}`);
+    const ext = path.extname(clean);
+    const stem = clean.slice(0, -ext.length) || 'dosya';
+    await fs.mkdir(this.abs(dir), { recursive: true });
+    for (let i = 0; ; i++) {
+      const rel = `${dir}/${stem}${i ? ` ${i}` : ''}${ext}`;
+      try {
+        await fs.writeFile(this.abs(rel), data, { flag: 'wx' });
+        this.index.addFile(rel);
+        return rel;
+      } catch (err) {
+        if (err.code !== 'EEXIST') throw err;
+      }
+    }
   }
 
   async mkdir(rel) {

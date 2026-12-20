@@ -120,7 +120,9 @@ function fuzzyScore(query: string, text: string): number {
 export function quickPick(
   placeholder: string,
   items: PickItem[],
+  opts: { create?: boolean } = {},
 ): Promise<{ value: string } | { create: string } | null> {
+  const canCreate = opts.create !== false;
   return new Promise((resolve) => {
     openModal(
       (close) => {
@@ -155,7 +157,11 @@ export function quickPick(
             ),
           );
           if (!shown.length && q) {
-            list.append(h('div', { className: 'row sel' }, `“${input.value.trim()}” notunu oluştur (Enter)`));
+            list.append(
+              canCreate
+                ? h('div', { className: 'row sel' }, `“${input.value.trim()}” notunu oluştur (Enter)`)
+                : h('div', { className: 'row' }, 'Eşleşme yok'),
+            );
           }
           list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
         };
@@ -171,13 +177,13 @@ export function quickPick(
           } else if (e.key === 'Enter') {
             const typed = input.value.trim();
             if (shown[sel] && !e.shiftKey) finish({ value: shown[sel].value });
-            else if (typed) finish({ create: typed });
+            else if (typed && canCreate) finish({ create: typed });
           }
         });
         render();
         queueMicrotask(() => input.focus());
         const hint = (keys: string, text: string) => h('span', {}, h('kbd', {}, keys), ' ' + text);
-        const hints = h('div', { className: 'hints' }, hint('↑↓', 'gezin'), hint('Enter', 'aç'), hint('Shift+Enter', 'oluştur'), hint('Esc', 'kapat'));
+        const hints = h('div', { className: 'hints' }, hint('↑↓', 'gezin'), hint('Enter', canCreate ? 'aç' : 'seç'), canCreate && hint('Shift+Enter', 'oluştur'), hint('Esc', 'kapat'));
         return h('div', { className: 'modal' }, input, list, hints);
       },
       () => resolve(null),

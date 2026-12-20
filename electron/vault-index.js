@@ -1,8 +1,8 @@
-import { createResolver, isNotePath, linkTextFor, noteName, parseNote, rewriteLinks } from '../shared/links.js';
+import { createResolver, fold, isNotePath, linkTextFor, noteName, parseNote, rewriteLinks } from '../shared/links.js';
 
 /** Kasanın bellekteki indeksi. Her zaman dosyalardan yeniden üretilebilir. */
 export class VaultIndex {
-  /** @type {Map<string, {content: string, links: {target: string, line: number, embed: boolean}[], tags: string[]}>} */
+  /** @type {Map<string, {content: string, links: {target: string, line: number, embed: boolean}[], tags: string[], aliases: string[]}>} */
   notes = new Map();
   /** Not olmayan dosyalar (görseller vb.) */
   files = new Set();
@@ -15,8 +15,10 @@ export class VaultIndex {
   }
 
   setNote(path, content) {
-    if (!this.notes.has(path)) this.#resolver = null;
-    this.notes.set(path, { content, ...parseNote(content) });
+    const parsed = parseNote(content);
+    const old = this.notes.get(path);
+    if (!old || old.aliases.join('\n') !== parsed.aliases.join('\n')) this.#resolver = null;
+    this.notes.set(path, { content, ...parsed });
   }
 
   addFile(path) {
@@ -39,7 +41,10 @@ export class VaultIndex {
   }
 
   resolve(target, from = '') {
-    this.#resolver ??= createResolver(this.allPaths());
+    this.#resolver ??= createResolver(
+      this.allPaths(),
+      [...this.notes].map(([p, n]) => [p, n.aliases]),
+    );
     return this.#resolver(target, from);
   }
 
@@ -68,7 +73,7 @@ export class VaultIndex {
     const out = [];
     for (const l of note.links) {
       const resolved = this.resolve(l.target, path);
-      const key = resolved ?? '?' + l.target.toLowerCase();
+      const key = resolved ?? '?' + fold(l.target);
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({ target: l.target, path: resolved });
@@ -78,18 +83,18 @@ export class VaultIndex {
 
   /** Tüm terimleri içeren notlar; dosya adı eşleşmeleri öne gelir. */
   search(query, limit = 50) {
-    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = fold(query).split(/\s+/).filter(Boolean);
     if (!terms.length) return [];
     const out = [];
     for (const [path, note] of this.notes) {
-      const name = noteName(path).toLowerCase();
-      const body = note.content.toLowerCase();
+      const name = fold(noteName(path));
+      const body = fold(note.content);
       if (!terms.every((t) => body.includes(t) || name.includes(t))) continue;
       const hits = [];
       let count = 0;
       const lines = note.content.split('\n');
       for (let i = 0; i < lines.length; i++) {
-        const lower = lines[i].toLowerCase();
+        const lower = fold(lines[i]);
         if (!terms.some((t) => lower.includes(t))) continue;
         count++;
         if (hits.length < 5) hits.push({ line: i, text: lines[i].trim().slice(0, 200) });
@@ -111,7 +116,7 @@ export class VaultIndex {
       for (const l of note.links) {
         const resolved = this.resolve(l.target, from);
         if (resolved && !isNotePath(resolved)) continue;
-        const id = resolved ?? '?' + l.target.toLowerCase();
+        const id = resolved ?? '?' + fold(l.target);
         if (id === from) continue;
         if (!resolved && !nodes.has(id)) nodes.set(id, { id, label: l.target, exists: false });
         edges.add(from + '\n' + id);
@@ -137,7 +142,10 @@ export class VaultIndex {
     for (const [path, note] of this.notes) {
       const next = rewriteLinks(note.content, (target) => {
         const resolved = this.resolve(target, path);
-        return resolved && mapping.has(resolved) ? linkTextFor(mapping.get(resolved), target) : null;
+        if (!resolved || !mapping.has(resolved)) return null;
+        // Takma adla yazılmış bağlantı, not taşınsa da geçerli kalır; dokunma.
+        const viaAlias = this.notes.get(resolved)?.aliases.some((a) => fold(a) === fold(target));
+        return viaAlias ? null : linkTextFor(mapping.get(resolved), target);
       });
       if (next !== note.content) edits.set(path, next);
     }

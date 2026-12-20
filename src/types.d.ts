@@ -6,7 +6,7 @@ export interface TreeNode {
 }
 export interface Snapshot {
   tree: TreeNode[];
-  notes: { path: string; tags: string[] }[];
+  notes: { path: string; tags: string[]; aliases: string[] }[];
   files: string[];
 }
 export interface VaultInfo {
@@ -29,6 +29,7 @@ export interface Api {
   writeNote(path: string, content: string): Promise<void>;
   createNote(path: string, content?: string): Promise<string>;
   createFolder(path: string): Promise<void>;
+  saveAttachment(name: string, bytes: ArrayBuffer): Promise<string>;
   rename(from: string, to: string): Promise<string[]>;
   remove(path: string): Promise<void>;
   backlinks(path: string): Promise<{ path: string; lines: LineHit[] }[]>;

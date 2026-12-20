@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   writeNote: call('note:write'),
   createNote: call('note:create'),
   createFolder: call('folder:create'),
+  saveAttachment: call('attachment:save'),
   rename: call('entry:rename'),
   remove: call('entry:delete'),
   backlinks: call('index:backlinks'),

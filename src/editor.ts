@@ -1,6 +1,7 @@
 import { autocompletion, completionKeymap, type CompletionContext } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState } from '@codemirror/state';
@@ -20,10 +21,17 @@ import { type LiveHost, livePreview, refreshLinks } from './live';
 
 export interface EditorHost extends LiveHost {
   /** [[ yazınca önerilecek notlar */
-  completions(): { label: string; detail: string }[];
+  completions(): { label: string; detail: string; insert?: string }[];
+  /** Yapıştırılan/bırakılan dosyaları kasaya kaydeder, eklenecek metni döndürür. */
+  attach(files: File[], pasted: boolean): Promise<string>;
+  /** Dosya ağacından sürüklenen not için bağlantı metni. */
+  linkFor(path: string): string;
   resolve(target: string): string | null;
   onChange(): void;
 }
+
+export const NOTE_DRAG_TYPE = 'application/x-defter-path';
+const isAttachable = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp|avif|pdf)$/i.test(f.name);
 
 const WIKILINK = /!?\[\[([^\[\]\n]+?)\]\]/g;
 const TAG = /(?<=^|\s)#(?!\d+(?:\s|$))[\p{L}\p{N}_][\p{L}\p{N}_/-]*/gu;
@@ -50,7 +58,7 @@ function linkAt(state: EditorState, pos: number): string | null {
   const line = state.doc.lineAt(pos);
   for (const m of line.text.matchAll(WIKILINK)) {
     const from = line.from + m.index;
-    if (pos >= from && pos <= from + m[0].length) return splitLink(m[1]).target || null;
+    if (pos >= from && pos <= from + m[0].length) return m[1].split('|')[0].trim() || null;
   }
   return null;
 }
@@ -96,7 +104,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       options: host.completions().map((n) => ({
         label: n.label,
         detail: n.detail,
-        apply: n.label + (closed ? '' : ']]'),
+        apply: (n.insert ?? n.label) + (closed ? '' : ']]'),
       })),
     };
   };
@@ -109,7 +117,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     history(),
     drawSelection(),
     EditorView.lineWrapping,
-    markdown({ base: markdownLanguage }),
+    yamlFrontmatter({ content: markdown({ base: markdownLanguage }) }),
     syntaxHighlighting(highlight),
     highlightSelectionMatches(),
     search({ top: true }),
@@ -132,6 +140,37 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       indentWithTab,
     ]),
     EditorView.domEventHandlers({
+      paste(e, view) {
+        const files = [...(e.clipboardData?.files ?? [])].filter(isAttachable);
+        if (!files.length) return false;
+        e.preventDefault();
+        void host.attach(files, true).then((text) => {
+          if (text) view.dispatch(view.state.replaceSelection(text), { userEvent: 'input.paste' });
+        });
+        return true;
+      },
+      dragover(e) {
+        const types = e.dataTransfer?.types ?? [];
+        if (types.includes('Files') || types.includes(NOTE_DRAG_TYPE)) e.preventDefault();
+        return false;
+      },
+      drop(e, view) {
+        const dt = e.dataTransfer;
+        const notePath = dt?.getData(NOTE_DRAG_TYPE);
+        const files = [...(dt?.files ?? [])].filter(isAttachable);
+        if (!notePath && !files.length) return false;
+        e.preventDefault();
+        const pos = view.posAtCoords({ x: e.clientX, y: e.clientY }) ?? view.state.selection.main.head;
+        const insert = (text: string) => {
+          if (!text) return;
+          const at = Math.min(pos, view.state.doc.length);
+          view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length }, userEvent: 'input.drop' });
+          view.focus();
+        };
+        if (notePath) insert(host.linkFor(notePath));
+        else void host.attach(files, false).then(insert);
+        return true;
+      },
       mousedown(e, view) {
         if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return false;
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
@@ -165,6 +204,11 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       silent = false;
     },
     text: () => view.state.doc.toString(),
+    /** İmlecin olduğu yere metin ekler (şablonlar). */
+    insert(text: string) {
+      view.dispatch(view.state.replaceSelection(text), { userEvent: 'input' });
+      view.focus();
+    },
     /** Sekme değiştirirken geri alma geçmişi ve imleçle birlikte saklanacak durum. */
     state: () => view.state,
     scrollTop: () => view.scrollDOM.scrollTop,
@@ -178,6 +222,11 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       view.dispatch({ effects: liveSlot.reconfigure(on ? liveExtension : []) });
     },
     focus: () => view.focus(),
+    /** Yeni oluşturulan notlarda yazmaya hazır olmak için imleci sona koyar. */
+    focusEnd() {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+      view.focus();
+    },
     refreshLinks: () => view.dispatch({ effects: refreshLinks.of(null) }),
     /** Önizlemedeki görev kutusuna tıklanınca kaynak satırdaki [ ] / [x] işaretini değiştirir. */
     toggleTask(line: number) {

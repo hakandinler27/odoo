@@ -53,6 +53,19 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
   kelime sayacı, dosya ağacında sürükle-bırak ile taşıma
 - **Bağlantılar:** `[[Not]]`, `[[Not|takma ad]]`, `[[Not#Başlık]]`, `[[klasör/Not]]`;
   `[[` yazınca otomatik tamamlama; olmayan nota tıklayınca not oluşturulur
+- **Not gömme:** `![[Not]]` notun tamamını, `![[Not#Başlık]]` yalnızca o bölümü yerinde gösterir
+  (canlı önizlemede ve okuma görünümünde). `[[Not#Başlık]]` bağlantısı o başlığa gider.
+- **Özellikler (frontmatter):** notun başındaki `---` arasındaki YAML okunur; `tags` etiketlere
+  eklenir, `aliases` ile nota takma adla (`[[Takma Ad]]`) bağlanılır ve hızlı geçişte aranır.
+  Okuma görünümünde özellik tablosu olarak görünür.
+- **Şablonlar:** `Şablonlar/` klasöründeki notlar şablondur. Komut paletinden "Şablon ekle" ya da
+  "Şablondan yeni not". `{{title}}`, `{{date}}`, `{{time}}` (ya da `{{başlık}}`, `{{tarih}}`,
+  `{{saat}}`) doldurulur. `Şablonlar/Günlük.md` varsa günlük notlar ondan oluşturulur.
+- **Komut paleti** (Ctrl+P): tüm komutlar aranabilir bir listede
+- **Ana hat:** sağ panelde notun başlıkları; tıklayınca o başlığa gider
+- **Görsel yapıştırma / bırakma:** panodan yapıştırılan ya da sürüklenip bırakılan görseller
+  `Ekler/` klasörüne kaydedilir ve `![[...]]` olarak eklenir (PDF bağlantı olarak eklenir).
+  Dosya ağacından editöre sürüklenen not, bağlantı olarak eklenir.
 - **Geri bağlantılar** ve giden bağlantılar paneli
 - **Yeniden adlandırma/taşıma** sırasında o nota işaret eden bağlantılar güncellenir
 - **Etiketler:** `#etiket`, `#iç/içe`; tıklayınca arama
@@ -68,7 +81,8 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 
 | Kısayol | İşlev |
 | --- | --- |
-| Ctrl+O / Ctrl+P | Hızlı geçiş (eşleşme yoksa Enter ile not oluşturur) |
+| Ctrl+O | Hızlı geçiş (eşleşme yoksa Enter ile not oluşturur) |
+| Ctrl+P | Komut paleti |
 | Ctrl+N | Yeni not |
 | Ctrl+E | Görünüm değiştir |
 | Ctrl+T / Ctrl+W | Yeni sekme / sekmeyi kapat |
@@ -98,10 +112,11 @@ src/ui.ts              Pencereler, hızlı geçiş, bağlam menüsü, bildirimle
 src/icons.ts           İkon seti
 ```
 
-Bağlantı çözümleme kuralı: tam yol → kaynak nota göre göreli yol → dosya adı. Aynı adda birden
+Bağlantı çözümleme kuralı: tam yol → kaynak nota göre göreli yol → dosya adı → takma ad.
+Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i harflerini eş sayar. Aynı adda birden
 çok not varsa önce bağlantının bulunduğu klasördeki, sonra köke en yakın olan seçilir.
 
 ## Bilinçli olarak yok
 
-Eklenti sistemi, bölünmüş paneller, not gömme (`![[Not]]` bağlantı olarak gösterilir), canlı
-önizlemede tablo işleme ve mobil sürüm.
+Eklenti sistemi, bölünmüş paneller, canlı önizlemede tablo işleme, blok bağlantıları
+(`[[Not#^blok]]`), matematik/diyagram işleme ve mobil sürüm.
