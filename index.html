@@ -44,13 +44,18 @@
       </aside>
 
       <main>
+        <div id="tabbar">
+          <div id="tabs"></div>
+          <button id="tab-new" class="icon-btn" data-icon="plus" title="Yeni sekme (Ctrl+T)"></button>
+        </div>
         <div id="topbar">
           <button id="toggle-left" class="icon-btn" data-icon="panel-left" title="Sol paneli gizle / göster"></button>
           <button id="nav-back" class="icon-btn" data-icon="arrow-left" title="Geri (Alt+←)"></button>
           <button id="nav-fwd" class="icon-btn" data-icon="arrow-right" title="İleri (Alt+→)"></button>
           <div id="crumbs"><span id="note-dir"></span><span id="note-title" title="Yeniden adlandırmak için tıkla"></span><span id="save-state"></span></div>
           <div id="mode-btns" class="segmented">
-            <button data-mode="edit" title="Yalnız editör (Ctrl+E ile değiştir)">Düzenle</button>
+            <button data-mode="live" title="Canlı önizleme: yazarken işlenmiş görünüm (Ctrl+E ile değiştir)">Canlı</button>
+            <button data-mode="edit" title="Ham Markdown">Kaynak</button>
             <button data-mode="split" title="Yan yana">Bölünmüş</button>
             <button data-mode="preview" title="Yalnız okuma">Oku</button>
           </div>
@@ -67,6 +72,7 @@
             <div class="empty-actions">
               <button data-cmd="new"><span>Yeni not</span><kbd>Ctrl</kbd><kbd>N</kbd></button>
               <button data-cmd="switch"><span>Nota git</span><kbd>Ctrl</kbd><kbd>O</kbd></button>
+              <button data-cmd="tab"><span>Yeni sekme</span><kbd>Ctrl</kbd><kbd>T</kbd></button>
               <button data-cmd="daily"><span>Bugünün notu</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></button>
               <button data-cmd="graph"><span>Graf görünümü</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></button>
             </div>

@@ -41,7 +41,14 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 ## Özellikler
 
 - **Editör:** CodeMirror 6, Markdown renklendirme, otomatik kaydetme, bul/değiştir (Ctrl+F)
-- **Görünümler:** yalnız editör, yan yana (önizleme editörü izler), yalnız okuma (Ctrl+E ile sırayla)
+- **Canlı önizleme (varsayılan):** yazarken işlenmiş görünüm; imlecin bulunduğu satır ham Markdown
+  olarak açılır. Başlık, kalın/italik, satır içi kod, bağlantılar, görev kutuları, alıntı, madde
+  işaretleri, yatay çizgi ve görseller yerinde gösterilir. Tablolar bu görünümde ham kalır.
+- **Diğer görünümler:** kaynak (ham Markdown), yan yana (önizleme editörü izler), yalnız okuma
+  (Ctrl+E ile sırayla)
+- **Sekmeler:** Ctrl+T yeni sekme, Ctrl+W kapat, Ctrl+Tab geçiş; dosyaya Ctrl+tıklama ya da orta
+  tuş yeni sekmede açar. Her sekmenin geri alma geçmişi ve ileri/geri geçmişi ayrıdır; açık sekmeler
+  bir sonraki açılışta geri gelir. Bir not en çok bir sekmede açık olur.
 - **Arayüz:** açık/koyu tema, genişliği ayarlanabilen ve gizlenebilen yan paneller, ileri/geri gezinme,
   kelime sayacı, dosya ağacında sürükle-bırak ile taşıma
 - **Bağlantılar:** `[[Not]]`, `[[Not|takma ad]]`, `[[Not#Başlık]]`, `[[klasör/Not]]`;
@@ -64,6 +71,8 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 | Ctrl+O / Ctrl+P | Hızlı geçiş (eşleşme yoksa Enter ile not oluşturur) |
 | Ctrl+N | Yeni not |
 | Ctrl+E | Görünüm değiştir |
+| Ctrl+T / Ctrl+W | Yeni sekme / sekmeyi kapat |
+| Ctrl+Tab / Ctrl+Shift+Tab | Sonraki / önceki sekme |
 | Ctrl+Shift+F | Notlarda ara |
 | Ctrl+Shift+G | Graf |
 | Ctrl+Shift+D | Bugünün notu |
@@ -82,6 +91,7 @@ electron/vault-index.js  Bellekteki indeks: geri bağlantılar, arama, graf
 electron/preload.cjs   Arayüze açılan API (window.api)
 src/main.ts            Arayüz durumu ve bağlama
 src/editor.ts          CodeMirror kurulumu, wikilink süsleme ve tamamlama
+src/live.ts            Canlı önizleme (sözdizimi ağacından CodeMirror süslemeleri)
 src/preview.ts         markdown-it ile önizleme
 src/graph.ts           d3-force + canvas graf
 src/ui.ts              Pencereler, hızlı geçiş, bağlam menüsü, bildirimler
@@ -93,5 +103,5 @@ Bağlantı çözümleme kuralı: tam yol → kaynak nota göre göreli yol → d
 
 ## Bilinçli olarak yok
 
-Eklenti sistemi, sekmeler, canlı önizleme (satır içi işlenmiş Markdown), not gömme (`![[Not]]`
-bağlantı olarak gösterilir) ve mobil sürüm.
+Eklenti sistemi, bölünmüş paneller, not gömme (`![[Not]]` bağlantı olarak gösterilir), canlı
+önizlemede tablo işleme ve mobil sürüm.

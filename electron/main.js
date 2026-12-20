@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -98,6 +98,31 @@ function registerProtocol() {
   });
 }
 
+// Varsayılan menüdeki Ctrl+W pencereyi kapatır; sekme kapatma kısayolu arayüzde kalsın diye
+// menüyü kendimiz kuruyoruz (pano ve yakınlaştırma kısayolları roller üzerinden çalışmaya devam eder).
+function buildMenu() {
+  const isMac = process.platform === 'darwin';
+  return Menu.buildFromTemplate([
+    ...(isMac ? [{ role: 'appMenu' }] : []),
+    {
+      label: 'Düzen',
+      submenu: [
+        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'Görünüm',
+      submenu: [
+        { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' },
+        { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    { label: 'Pencere', submenu: [{ role: 'minimize' }, ...(isMac ? [] : [{ role: 'quit' }])] },
+  ]);
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -127,6 +152,7 @@ function createWindow() {
 app.whenReady().then(async () => {
   registerIpc();
   registerProtocol();
+  Menu.setApplicationMenu(buildMenu());
   const initial = process.env.DEFTER_VAULT || (await readConfig()).vaultPath;
   if (initial) await openVault(initial).catch(() => {});
   createWindow();

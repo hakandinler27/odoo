@@ -1,9 +1,9 @@
 import { autocompletion, completionKeymap, type CompletionContext } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { EditorState, StateEffect } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -16,12 +16,12 @@ import {
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import { splitLink } from '../shared/links.js';
+import { type LiveHost, livePreview, refreshLinks } from './live';
 
-export interface EditorHost {
+export interface EditorHost extends LiveHost {
   /** [[ yazınca önerilecek notlar */
   completions(): { label: string; detail: string }[];
   resolve(target: string): string | null;
-  openLink(target: string): void;
   onChange(): void;
 }
 
@@ -43,9 +43,10 @@ const highlight = HighlightStyle.define([
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--muted)' },
 ]);
 
-const refreshLinks = StateEffect.define<null>();
-
 function linkAt(state: EditorState, pos: number): string | null {
+  for (let n: { name: string; parent: any } | null = syntaxTree(state).resolveInner(pos, 1); n; n = n.parent) {
+    if (n.name.includes('Code')) return null;
+  }
   const line = state.doc.lineAt(pos);
   for (const m of line.text.matchAll(WIKILINK)) {
     const from = line.from + m.index;
@@ -58,10 +59,14 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
   let silent = false;
   const linkDecorator = new MatchDecorator({
     regexp: WIKILINK,
-    decoration: (m) => {
+    decorate: (add, from, to, m, view) => {
+      // Kod bloklarındaki ve satır içi koddaki [[...]] bağlantı değildir.
+      for (let n: { name: string; parent: any } | null = syntaxTree(view.state).resolveInner(from, 1); n; n = n.parent) {
+        if (n.name.includes('Code')) return;
+      }
       const target = splitLink(m[1]).target;
       const missing = target && !host.resolve(target);
-      return Decoration.mark({ class: 'cm-wikilink' + (missing ? ' cm-wikilink-missing' : '') });
+      add(from, to, Decoration.mark({ class: 'cm-wikilink' + (missing ? ' cm-wikilink-missing' : '') }));
     },
   });
   const tagDecorator = new MatchDecorator({ regexp: TAG, decoration: Decoration.mark({ class: 'cm-tag' }) });
@@ -96,7 +101,11 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     };
   };
 
-  const extensions = [
+  const liveExtension = livePreview(host);
+  const liveSlot = new Compartment();
+  let live = false;
+
+  const base = [
     history(),
     drawSelection(),
     EditorView.lineWrapping,
@@ -112,7 +121,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
         key: 'Mod-Enter',
         run: (view) => {
           const target = linkAt(view.state, view.state.selection.main.head);
-          if (target) host.openLink(target);
+          if (target) host.openLink(target, false);
           return !!target;
         },
       },
@@ -129,7 +138,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
         const target = pos == null ? null : linkAt(view.state, pos);
         if (!target) return false;
         e.preventDefault();
-        host.openLink(target);
+        host.openLink(target, e.shiftKey);
         return true;
       },
     }),
@@ -138,12 +147,14 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     }),
   ];
 
-  const view = new EditorView({ parent, state: EditorState.create({ doc: '', extensions }) });
+  const makeState = (doc: string) =>
+    EditorState.create({ doc, extensions: [...base, liveSlot.of(live ? liveExtension : [])] });
+  const view = new EditorView({ parent, state: makeState('') });
 
   return {
     /** Yeni bir not yükler (geri alma geçmişi sıfırlanır). */
     load(text: string) {
-      view.setState(EditorState.create({ doc: text, extensions }));
+      view.setState(makeState(text));
       view.scrollDOM.scrollTop = 0;
     },
     /** Disk değişikliğini imleci koruyarak uygular. */
@@ -154,6 +165,18 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       silent = false;
     },
     text: () => view.state.doc.toString(),
+    /** Sekme değiştirirken geri alma geçmişi ve imleçle birlikte saklanacak durum. */
+    state: () => view.state,
+    scrollTop: () => view.scrollDOM.scrollTop,
+    restore(state: EditorState, scrollTop: number) {
+      view.setState(state);
+      view.dispatch({ effects: liveSlot.reconfigure(live ? liveExtension : []) });
+      requestAnimationFrame(() => (view.scrollDOM.scrollTop = scrollTop));
+    },
+    setLive(on: boolean) {
+      live = on;
+      view.dispatch({ effects: liveSlot.reconfigure(on ? liveExtension : []) });
+    },
     focus: () => view.focus(),
     refreshLinks: () => view.dispatch({ effects: refreshLinks.of(null) }),
     /** Önizlemedeki görev kutusuna tıklanınca kaynak satırdaki [ ] / [x] işaretini değiştirir. */

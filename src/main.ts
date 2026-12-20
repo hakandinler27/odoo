@@ -1,12 +1,24 @@
+import type { EditorState } from '@codemirror/state';
 import { basename, createResolver, dirname, isNotePath, noteName } from '../shared/links.js';
 import { createEditor } from './editor';
 import { showGraph } from './graph';
 import { icon, logo } from './icons';
-import { createRenderer } from './preview';
+import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import type { LineHit, Snapshot, TreeNode, VaultInfo } from './types';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, promptText, quickPick, toast } from './ui';
 
-type Mode = 'edit' | 'split' | 'preview';
+type Mode = 'live' | 'edit' | 'split' | 'preview';
+const MODES: Mode[] = ['live', 'edit', 'split', 'preview'];
+
+/** Her sekme kendi notunu, editör durumunu (geri alma geçmişi, imleç) ve gezinme geçmişini taşır. */
+interface Tab {
+  path: string | null;
+  state: EditorState | null;
+  scroll: number;
+  back: string[];
+  fwd: string[];
+}
+const newTab = (path: string | null = null): Tab => ({ path, state: null, scroll: 0, back: [], fwd: [] });
 
 const api = window.api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,11 +41,13 @@ let completions: { label: string; detail: string }[] = [];
 let current: string | null = null;
 let dirty = false;
 let saving: Promise<void> = Promise.resolve();
-let mode: Mode = store.get<Mode>('mode', 'split');
+let mode: Mode = store.get<Mode>('mode', 'live');
+if (!MODES.includes(mode)) mode = 'live';
 let closeGraph: (() => void) | null = null;
 let recent: string[] = [];
-const back: string[] = [];
-const fwd: string[] = [];
+let tabs: Tab[] = [newTab()];
+let active = 0;
+const tab = () => tabs[active];
 const expanded = new Set<string>(store.get<string[]>('expanded', []));
 
 for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) el.prepend(icon(el.dataset.icon!));
@@ -43,10 +57,21 @@ $('empty-logo').innerHTML = logo('logo-empty');
 const editor = createEditor($('editor'), {
   completions: () => completions,
   resolve: (target) => resolve(target, current ?? ''),
-  openLink: (target) => void openLink(target),
+  openLink: (target, inNewTab) => void openLink(target, current ?? '', inNewTab),
+  openUrl: (href, inNewTab) => openHref(href, inNewTab),
+  imageUrl(target) {
+    if (/^https?:/i.test(target)) return target;
+    let decoded = target;
+    try {
+      decoded = decodeURI(target);
+    } catch {}
+    const resolved = resolve(decoded, current ?? '');
+    return resolved && IMAGE_EXT.test(resolved) ? vaultUrl(resolved) : null;
+  },
   onChange() {
     dirty = true;
     setSaveState('•', 'Kaydedilmemiş değişiklik var');
+    $('tabs').querySelector('.tab.active')?.classList.add('dirty');
     scheduleSave();
     schedulePreview();
   },
@@ -123,7 +148,10 @@ function save(): Promise<void> {
     .then(() => api.writeNote(path, text))
     .then(
       () => {
-        if (!dirty) setSaveState('');
+        if (!dirty) {
+          setSaveState('');
+          $('tabs').querySelector('.tab.dirty')?.classList.remove('dirty');
+        }
       },
       (err) => {
         dirty = true;
@@ -139,8 +167,8 @@ const message = (err: unknown) =>
 // ---------- Not açma / kapama ----------
 
 function updateNav() {
-  $<HTMLButtonElement>('nav-back').disabled = !back.length;
-  $<HTMLButtonElement>('nav-fwd').disabled = !fwd.length;
+  $<HTMLButtonElement>('nav-back').disabled = !tab().back.length;
+  $<HTMLButtonElement>('nav-fwd').disabled = !tab().fwd.length;
 }
 
 function updateStatus() {
@@ -150,7 +178,127 @@ function updateStatus() {
   $('status-words').textContent = `${words} kelime · ${text.length} karakter`;
 }
 
-async function openNote(path: string, opts: { line?: number; history?: boolean } = {}) {
+// ---------- Sekmeler ----------
+
+function renderTabs() {
+  $('tabs').replaceChildren(
+    ...tabs.map((t, i) => {
+      const close = h('button', { className: 'tab-close', title: 'Sekmeyi kapat (Ctrl+W)' });
+      close.append(icon('x', 12));
+      close.onclick = (e) => {
+        e.stopPropagation();
+        void closeTab(i);
+      };
+      const el = h(
+        'div',
+        {
+          className: 'tab' + (i === active ? ' active' : '') + (i === active && dirty ? ' dirty' : ''),
+          title: t.path ?? 'Boş sekme',
+          onclick: () => void activateTab(i),
+          onauxclick: (e: MouseEvent) => e.button === 1 && void closeTab(i),
+          oncontextmenu: (e: MouseEvent) =>
+            contextMenu(e, [
+              { label: 'Sekmeyi kapat', run: () => void closeTab(i) },
+              { label: 'Diğer sekmeleri kapat', run: () => void closeOtherTabs(i) },
+            ]),
+        },
+        h('span', { className: 'tab-title' }, t.path ? noteName(t.path) : 'Yeni sekme'),
+        close,
+      );
+      return el;
+    }),
+  );
+  $('tabs').querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (vault) store.set('tabs:' + vault.root, { paths: tabs.map((t) => t.path), active });
+}
+
+/** Etkin sekmenin editör durumunu, başka sekmeye geçmeden önce saklar. */
+function stash() {
+  const t = tab();
+  if (!t.path) return;
+  t.state = editor.state();
+  t.scroll = editor.scrollTop();
+}
+
+/** Etkin sekmenin notunu ekrana getirir. Saklı durum diskle aynıysa geri alma geçmişi korunur. */
+async function showActive(text?: string) {
+  const t = tab();
+  if (t.path && text == null) {
+    text = (await api.readNote(t.path).catch(() => null)) ?? undefined;
+    if (text == null) t.path = t.state = null;
+  }
+  current = t.path;
+  dirty = false;
+  hideGraph();
+  if (t.path && text != null) {
+    if (t.state && t.state.doc.toString() === text) editor.restore(t.state, t.scroll);
+    else editor.load(text);
+    recent = [t.path, ...recent.filter((p) => p !== t.path)].slice(0, 30);
+    if (vault) store.set('recent:' + vault.root, recent);
+    for (let d = dirname(t.path); d; d = dirname(d)) expanded.add(d);
+  } else {
+    editor.load('');
+    $('preview').replaceChildren();
+    $('status-links').textContent = '';
+  }
+  $('empty').hidden = !!t.path;
+  $('note-dir').textContent = t.path && dirname(t.path) ? dirname(t.path) + ' / ' : '';
+  $('note-title').textContent = t.path ? noteName(t.path) : '';
+  setSaveState('');
+  updateNav();
+  renderTabs();
+  renderTree();
+  renderPreview();
+  void renderSide();
+  if (t.path && mode !== 'preview') editor.focus();
+  $('tree').querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+}
+
+async function activateTab(i: number) {
+  if (i === active || !tabs[i]) return;
+  await save();
+  stash();
+  active = i;
+  await showActive();
+}
+
+async function addTab() {
+  await save();
+  stash();
+  tabs.splice(active + 1, 0, newTab());
+  active++;
+  await showActive();
+}
+
+async function closeTab(i: number) {
+  if (!tabs[i]) return;
+  if (i === active) await save();
+  tabs.splice(i, 1);
+  if (!tabs.length) tabs.push(newTab());
+  if (i < active) active--;
+  else if (i === active) {
+    active = Math.min(i, tabs.length - 1);
+    return showActive();
+  }
+  renderTabs();
+}
+
+async function closeOtherTabs(i: number) {
+  await save();
+  stash();
+  tabs = [tabs[i]];
+  active = 0;
+  await showActive();
+}
+
+async function cycleTab(step: number) {
+  if (tabs.length > 1) await activateTab((active + step + tabs.length) % tabs.length);
+}
+$('tab-new').onclick = () => void addTab();
+
+// ---------- Not açma / kapama ----------
+
+async function openNote(path: string, opts: { line?: number; history?: boolean; newTab?: boolean } = {}) {
   await save();
   let text: string;
   try {
@@ -158,47 +306,38 @@ async function openNote(path: string, opts: { line?: number; history?: boolean }
   } catch {
     return toast(`Açılamadı: ${path}`, 'error');
   }
-  if (opts.history !== false && current && current !== path) {
-    back.push(current);
-    fwd.length = 0;
+  const existing = tabs.findIndex((t) => t.path === path);
+  if (existing === active) {
+    // Zaten ekranda: yeniden yükleme, geri alma geçmişi korunsun.
+    hideGraph();
+    if (opts.line != null) editor.gotoLine(opts.line);
+    if (mode !== 'preview') editor.focus();
+    return;
   }
-  current = path;
-  dirty = false;
-  editor.load(text);
-  if (vault) {
-    recent = [path, ...recent.filter((p) => p !== path)].slice(0, 30);
-    store.set('recent:' + vault.root, recent);
+  stash();
+  if (existing >= 0) {
+    active = existing; // Her not en çok bir sekmede açık olur.
+  } else if (opts.newTab && tab().path) {
+    tabs.splice(active + 1, 0, newTab(path));
+    active++;
+  } else {
+    const t = tab();
+    if (opts.history !== false && t.path) {
+      t.back.push(t.path);
+      t.fwd.length = 0;
+    }
+    t.path = path;
+    t.state = null;
   }
-  for (let d = dirname(path); d; d = dirname(d)) expanded.add(d);
-  hideGraph();
-  $('empty').hidden = true;
-  $('note-dir').textContent = dirname(path) ? dirname(path) + ' / ' : '';
-  $('note-title').textContent = noteName(path);
-  setSaveState('');
-  updateNav();
-  updateStatus();
-  renderTree();
-  renderPreview();
+  await showActive(text);
   $('preview').scrollTop = 0;
-  void renderSide();
   if (opts.line != null) editor.gotoLine(opts.line);
-  if (mode !== 'preview') editor.focus();
-  $('tree').querySelector('.active')?.scrollIntoView({ block: 'nearest' });
 }
 
+/** Etkin sekmeyi boşaltır (not silindiğinde). */
 function closeNote() {
-  current = null;
-  dirty = false;
-  editor.load('');
-  $('empty').hidden = false;
-  $('note-dir').textContent = '';
-  $('note-title').textContent = '';
-  $('status-links').textContent = '';
-  setSaveState('');
-  updateStatus();
-  $('preview').replaceChildren();
-  renderTree();
-  void renderSide();
+  tab().path = tab().state = null;
+  void showActive();
 }
 
 async function navigate(from: string[], to: string[]) {
@@ -206,33 +345,45 @@ async function navigate(from: string[], to: string[]) {
   let target = from.pop();
   while (target && !exists(target)) target = from.pop();
   if (target) {
+    if (tabs.some((t, i) => i !== active && t.path === target)) return openNote(target);
     if (current) to.push(current);
     await openNote(target, { history: false });
   }
   updateNav();
 }
-$('nav-back').onclick = () => void navigate(back, fwd);
-$('nav-fwd').onclick = () => void navigate(fwd, back);
+$('nav-back').onclick = () => void navigate(tab().back, tab().fwd);
+$('nav-fwd').onclick = () => void navigate(tab().fwd, tab().back);
 
 /** Bağlantıyı açar; hedef yoksa notu oluşturur. */
-async function openLink(target: string, from = current ?? '') {
+async function openLink(target: string, from = current ?? '', inNewTab = false) {
   const resolved = resolve(target, from);
-  if (resolved) return isNotePath(resolved) ? openNote(resolved) : void api.openFile(resolved);
+  if (resolved) return isNotePath(resolved) ? openNote(resolved, { newTab: inNewTab }) : void api.openFile(resolved);
   try {
     const path = await api.createNote(target.replace(/^\/+/, '') + '.md');
     await refresh();
-    await openNote(path);
+    await openNote(path, { newTab: inNewTab });
     toast(`“${noteName(path)}” oluşturuldu`);
   } catch (err) {
     toast(message(err), 'error');
   }
 }
 
+/** Markdown bağlantısı: web adresi tarayıcıda, diğerleri not olarak açılır. */
+function openHref(href: string, inNewTab = false) {
+  if (/^(https?|mailto):/i.test(href)) return void api.openExternal(href);
+  if (!href || href.startsWith('#')) return;
+  let decoded = href;
+  try {
+    decoded = decodeURI(href);
+  } catch {}
+  void openLink(decoded.replace(/\.md$/i, ''), current ?? '', inNewTab);
+}
+
 // ---------- Önizleme ----------
 
 function renderPreview() {
   updateStatus();
-  if (!current || mode === 'edit') return;
+  if (!current || mode === 'edit' || mode === 'live') return;
   const el = $('preview');
   const top = el.scrollTop;
   el.innerHTML = render(editor.text(), current);
@@ -251,13 +402,12 @@ $('preview').addEventListener('click', (e) => {
   if (tag) return searchFor('#' + tag.dataset.tag);
   if (!link) return;
   e.preventDefault();
+  const inNewTab = e.ctrlKey || e.metaKey;
   if (link.classList.contains('wikilink')) {
-    if (link.dataset.target) void openLink(link.dataset.target);
+    if (link.dataset.target) void openLink(link.dataset.target, current ?? '', inNewTab);
     return;
   }
-  const href = link.getAttribute('href') ?? '';
-  if (/^(https?|mailto):/i.test(href)) void api.openExternal(href);
-  else if (href && !href.startsWith('#')) void openLink(decodeURI(href).replace(/\.md$/i, ''));
+  openHref(link.getAttribute('href') ?? '', inNewTab);
 });
 
 // Yan yana görünümde önizleme editörü izler.
@@ -271,6 +421,7 @@ function setMode(next: Mode) {
   mode = next;
   store.set('mode', mode);
   $('workspace').className = 'mode-' + mode;
+  editor.setLive(mode === 'live');
   for (const b of $('mode-btns').querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === mode);
   renderPreview();
   if (mode !== 'preview' && current) editor.focus();
@@ -326,7 +477,8 @@ function renderTree() {
           {
             className: 'tree-row file' + (n.path === current ? ' active' : ''),
             title: n.path,
-            onclick: () => void openNote(n.path),
+            onclick: (e: MouseEvent) => void openNote(n.path, { newTab: e.ctrlKey || e.metaKey }),
+            onauxclick: (e: MouseEvent) => e.button === 1 && void openNote(n.path, { newTab: true }),
             oncontextmenu: (e: MouseEvent) => entryMenu(e, n),
           },
           h('span', { className: 'label' }, n.name),
@@ -366,6 +518,7 @@ dropTarget($('files-pane'), '');
 function entryMenu(e: MouseEvent, n: TreeNode) {
   const dir = n.type === 'dir' ? n.path : dirname(n.path);
   contextMenu(e, [
+    n.type === 'file' ? { label: 'Yeni sekmede aç', run: () => void openNote(n.path, { newTab: true }) } : null,
     { label: 'Burada yeni not', run: () => void newNote(dir) },
     { label: 'Burada yeni klasör', run: () => void newFolder(dir) },
     null,
@@ -415,7 +568,10 @@ async function movePath(from: string, to: string) {
     return toast(message(err), 'error');
   }
   const remap = (p: string) => (p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p);
-  for (const list of [back, fwd, recent]) list.splice(0, list.length, ...list.map(remap));
+  for (const list of [recent, ...tabs.flatMap((t) => [t.back, t.fwd])]) list.splice(0, list.length, ...list.map(remap));
+  for (const [i, t] of tabs.entries()) {
+    if (i !== active && t.path) t.path = remap(t.path);
+  }
   for (const d of [...expanded]) if (remap(d) !== d) (expanded.delete(d), expanded.add(remap(d)));
   for (let d = dirname(to); d; d = dirname(d)) expanded.add(d);
   store.set('expanded', [...expanded]);
@@ -437,7 +593,8 @@ $('note-title').onclick = () => current && void renameEntry(current, true);
 async function deleteEntry(n: TreeNode) {
   const what = n.type === 'dir' ? `“${n.name}” klasörü ve içindekiler` : `“${n.name}”`;
   if (!(await confirmDialog(`${what} çöp kutusuna taşınsın mı?`, 'Çöp kutusuna taşı'))) return;
-  if (current && (current === n.path || current.startsWith(n.path + '/'))) closeNote();
+  const gone = (p: string | null) => !!p && (p === n.path || p.startsWith(n.path + '/'));
+  if (gone(current)) dirty = false;
   try {
     await api.remove(n.path);
     toast(`${what} çöp kutusuna taşındı`);
@@ -445,6 +602,7 @@ async function deleteEntry(n: TreeNode) {
     toast(message(err), 'error');
   }
   await refresh();
+  await dropMissingTabs();
 }
 
 // ---------- Sağ panel ----------
@@ -498,7 +656,7 @@ async function renderSide() {
 
 // ---------- Arama ----------
 
-function showTab(tab: 'files' | 'search') {
+function showSide(tab: 'files' | 'search') {
   if (store.get('hideLeft', false)) (store.set('hideLeft', false), applyLayout());
   $('files-pane').hidden = tab !== 'files';
   $('search-pane').hidden = tab !== 'search';
@@ -510,7 +668,7 @@ function showTab(tab: 'files' | 'search') {
 }
 document.querySelector('.tabs')!.addEventListener('click', (e) => {
   const tab = (e.target as HTMLElement).dataset.tab as 'files' | 'search' | undefined;
-  if (tab) showTab(tab);
+  if (tab) showSide(tab);
 });
 
 function highlightTerms(text: string, terms: string[]): Node[] {
@@ -557,11 +715,11 @@ async function runSearch() {
 $('search-input').addEventListener('input', debounce(() => void runSearch(), 150));
 $('search-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') $('search-results').querySelector<HTMLElement>('.result')?.click();
-  if (e.key === 'Escape') (showTab('files'), editor.focus());
+  if (e.key === 'Escape') (showSide('files'), editor.focus());
 });
 
 function searchFor(query: string) {
-  showTab('search');
+  showSide('search');
   $<HTMLInputElement>('search-input').value = query;
   void runSearch();
 }
@@ -622,6 +780,7 @@ const commands: Record<string, () => unknown> = {
   switch: quickSwitch,
   daily: dailyNote,
   graph: toggleGraph,
+  tab: addTab,
 };
 $('new-note').onclick = () => void commands.new();
 $('new-folder').onclick = () => void newFolder('');
@@ -643,20 +802,23 @@ window.addEventListener(
       void fn();
     };
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      if (e.key === 'ArrowLeft') run(() => navigate(back, fwd));
-      else if (e.key === 'ArrowRight') run(() => navigate(fwd, back));
+      if (e.key === 'ArrowLeft') run(() => navigate(tab().back, tab().fwd));
+      else if (e.key === 'ArrowRight') run(() => navigate(tab().fwd, tab().back));
       return;
     }
+    if (e.ctrlKey && e.key === 'Tab') return run(() => cycleTab(e.shiftKey ? -1 : 1));
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
     if (e.shiftKey) {
-      if (key === 'f') run(() => showTab('search'));
+      if (key === 'f') run(() => showSide('search'));
       else if (key === 'g') run(toggleGraph);
       else if (key === 'd') run(dailyNote);
     } else if (key === 'o' || key === 'p') run(quickSwitch);
     else if (key === 'n') run(commands.new);
     else if (key === 's') run(save);
-    else if (key === 'e') run(() => setMode(mode === 'edit' ? 'split' : mode === 'split' ? 'preview' : 'edit'));
+    else if (key === 't') run(addTab);
+    else if (key === 'w') run(() => closeTab(active));
+    else if (key === 'e') run(() => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]));
   },
   true,
 );
@@ -691,14 +853,23 @@ async function reloadIfChanged() {
   renderPreview();
 }
 
+/** Notu artık var olmayan sekmeleri kapatır. Kaydedilmemiş değişikliği olan etkin sekme açık kalır. */
+async function dropMissingTabs() {
+  const exists = (p: string) => snap.notes.some((n) => n.path === p);
+  const keep = tabs.filter((t, i) => !t.path || exists(t.path) || (i === active && dirty));
+  if (keep.length === tabs.length) return;
+  const wasActive = tab();
+  tabs = keep.length ? keep : [newTab()];
+  const at = tabs.indexOf(wasActive);
+  active = at >= 0 ? at : Math.min(active, tabs.length - 1);
+  if (at >= 0) renderTabs();
+  else await showActive();
+}
+
 api.onVaultChanged(async (paths) => {
   await refresh();
-  if (!current) return;
-  if (!snap.notes.some((n) => n.path === current)) {
-    if (!dirty) closeNote(); // Dışarıdan silindi; kaydedilmemiş değişiklik varsa not açık kalır.
-    return;
-  }
-  if (paths.includes(current)) await reloadIfChanged();
+  await dropMissingTabs();
+  if (current && paths.includes(current)) await reloadIfChanged();
 });
 
 async function chooseVault() {
@@ -717,15 +888,18 @@ async function start(info: VaultInfo | null) {
   $('vault-name').textContent = vault.name;
   $('vault-btn').title = `${vault.root}\nKasayı değiştirmek için tıkla`;
   document.title = `${vault.name} — Defter`;
-  back.length = fwd.length = 0;
   recent = store.get<string[]>('recent:' + vault.root, []);
-  hideGraph();
-  closeNote();
-  updateNav();
+  current = null;
+  dirty = false;
   setMode(mode);
   await refresh();
   void runSearch();
-  if (recent[0] && snap.notes.some((n) => n.path === recent[0])) await openNote(recent[0]);
+  // Önceki oturumun sekmelerini geri yükle.
+  const saved = store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 });
+  const paths = saved.paths.filter((p, i, all) => p && all.indexOf(p) === i && snap.notes.some((n) => n.path === p));
+  tabs = paths.length ? paths.map((p) => newTab(p)) : [newTab()];
+  active = Math.max(0, paths.indexOf(saved.paths[saved.active] ?? null));
+  await showActive();
 }
 
 window.addEventListener('blur', () => void save());

@@ -1,7 +1,7 @@
 import MarkdownIt from 'markdown-it';
 import { splitLink } from '../shared/links.js';
 
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
+export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 const TAG = /^#(?!\d+(?:\s|$))([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/u;
 
 export const vaultUrl = (path: string) => 'vault-file://v/' + path.split('/').map(encodeURIComponent).join('/');
