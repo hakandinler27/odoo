@@ -59,6 +59,12 @@ const noteCache = new Map<string, Promise<string | null>>();
 let current: string | null = null;
 let dirty = false;
 let saving: Promise<void> = Promise.resolve();
+/** Yan bölme: ana bölmenin yanında ikinci bir editör; kendi notu, kaydı ve geri geçmişi vardır. */
+let side: { path: string; back: string[] } | null = null;
+let sideDirty = false;
+let sideSaving: Promise<void> = Promise.resolve();
+/** Komutların (şablon ekle, blok bağlantısı) hangi bölmeye uygulanacağı: en son odaklanılan. */
+let lastPane: 'main' | 'side' = 'main';
 let mode: Mode = store.get<Mode>('mode', 'live');
 if (!MODES.includes(mode)) mode = 'live';
 let closeGraph: (() => void) | null = null;
@@ -72,53 +78,88 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) el.prepe
 $('welcome-logo').innerHTML = logo('logo-welcome');
 $('empty-logo').innerHTML = logo('logo-empty');
 
-const editor = createEditor($('editor'), {
-  completions: () => completions,
-  resolve: (target) => resolve(target, current ?? ''),
-  openLink: (target, inNewTab, inSide) =>
-    void (inSide ? openSideLink(target, current ?? '') : openLink(target, current ?? '', inNewTab)),
-  openUrl: (href, inNewTab) => openHref(href, inNewTab),
-  imageUrl(target) {
-    if (/^https?:/i.test(target)) return target;
-    let decoded = target;
-    try {
-      decoded = decodeURI(target);
-    } catch {}
-    const resolved = resolve(decoded, current ?? '');
-    return resolved && IMAGE_EXT.test(resolved) ? vaultUrl(resolved) : null;
-  },
-  canEmbed(target) {
-    const resolved = target ? resolve(target, current ?? '') : current;
-    return !!resolved && isNotePath(resolved);
-  },
-  fillEmbed: (el, raw) => fillEmbed(el, raw, current ?? '', current ? [current] : []),
-  embedVersion: () => snapVersion,
-  renderInline: (source) => render.inline(source, current ?? ''),
-  onRenderedClick: (e) => onRenderedClick(e),
-  linkFor: (path) => `[[${linkName(path)}]]`,
-  async attach(files, pasted) {
-    const out: string[] = [];
-    for (const file of files) {
+type Editor = ReturnType<typeof createEditor>;
+
+/** Bir bölmenin editörü için uygulama bağlantıları. path: o bölmede açık olan not. */
+function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof createEditor>[1] {
+  const path = () => (isSide ? side?.path : current) ?? '';
+  return {
+    completions: () => completions,
+    resolve: (target) => resolve(target, path()),
+    // Yan bölmedeki bağlantı yan bölmede açılır; Ctrl ile ana bölmede yeni sekmeye, Alt ile yan bölmeye.
+    openLink: (target, inNewTab, inSide) =>
+      void (inSide || (isSide && !inNewTab) ? openSideLink(target, path()) : openLink(target, path(), inNewTab)),
+    openUrl: (href, inNewTab) => openHref(href, inNewTab, path(), isSide && !inNewTab),
+    imageUrl(target) {
+      if (/^https?:/i.test(target)) return target;
+      let decoded = target;
       try {
-        const ext = (/\.[a-z0-9]+$/i.exec(file.name)?.[0] ?? '.png').toLowerCase();
-        const name = pasted && /^image\.[a-z]+$/i.test(file.name) ? `Yapıştırılan görsel ${stamp()}${ext}` : file.name;
-        const rel = await api.saveAttachment(name, await file.arrayBuffer());
-        out.push((ext === '.pdf' ? '' : '!') + `[[${basename(rel)}]]`);
-      } catch (err) {
-        toast(message(err), 'error');
+        decoded = decodeURI(target);
+      } catch {}
+      const resolved = resolve(decoded, path());
+      return resolved && IMAGE_EXT.test(resolved) ? vaultUrl(resolved) : null;
+    },
+    canEmbed(target) {
+      const resolved = target ? resolve(target, path()) : path();
+      return !!resolved && isNotePath(resolved);
+    },
+    fillEmbed: (el, raw) => fillEmbed(el, raw, path(), path() ? [path()] : []),
+    embedVersion: () => snapVersion,
+    renderInline: (source) => render.inline(source, path()),
+    onRenderedClick: (e) => onRenderedClick(e),
+    linkFor: (p) => `[[${linkName(p)}]]`,
+    async attach(files, pasted) {
+      const out: string[] = [];
+      for (const file of files) {
+        try {
+          const ext = (/\.[a-z0-9]+$/i.exec(file.name)?.[0] ?? '.png').toLowerCase();
+          const name = pasted && /^image\.[a-z]+$/i.test(file.name) ? `Yapıştırılan görsel ${stamp()}${ext}` : file.name;
+          const rel = await api.saveAttachment(name, await file.arrayBuffer());
+          out.push((ext === '.pdf' ? '' : '!') + `[[${basename(rel)}]]`);
+        } catch (err) {
+          toast(message(err), 'error');
+        }
       }
-    }
-    if (out.length) await refresh();
-    return out.join('\n');
-  },
-  onChange() {
+      if (out.length) await refresh();
+      return out.join('\n');
+    },
+    onChange,
+  };
+}
+
+const editor: Editor = createEditor(
+  $('editor'),
+  hostFor(false, () => {
     dirty = true;
     setSaveState('•', 'Kaydedilmemiş değişiklik var');
     $('tabs').querySelector('.tab.active')?.classList.add('dirty');
     scheduleSave();
     schedulePreview();
-  },
-});
+    // Aynı not yan bölmede de açıksa orası da anında güncellenir.
+    if (side && side.path === current) sideEditor.sync(editor.text());
+  }),
+);
+const sideEditor: Editor = createEditor(
+  $('side-editor'),
+  hostFor(true, () => {
+    sideDirty = true;
+    setSideState('•');
+    scheduleSideSave();
+    if (side && side.path === current) {
+      editor.sync(sideEditor.text());
+      schedulePreview();
+    }
+  }),
+);
+$('editor').addEventListener('focusin', () => setPane('main'));
+$('side-pane').addEventListener('focusin', () => setPane('side'));
+function setPane(pane: 'main' | 'side') {
+  lastPane = pane;
+  $('side-pane').classList.toggle('focused', pane === 'side');
+}
+/** Komutların uygulanacağı bölme: yan bölme açıksa ve en son oraya odaklanıldıysa orası. */
+const activePane = () =>
+  side && lastPane === 'side' ? { editor: sideEditor, path: side.path as string | null } : { editor, path: current };
 const render = createRenderer((target, from) => resolve(target, from));
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -201,7 +242,37 @@ function setSaveState(text: string, title = '', error = false) {
   el.classList.toggle('error', error);
 }
 
-function save(): Promise<void> {
+/** İki bölmeyi de kaydeder. */
+const save = (): Promise<void> => Promise.all([saveMain(), saveSide()]).then(() => {});
+
+function setSideState(text: string, title = '') {
+  $('side-state').textContent = text;
+  $('side-state').title = title;
+}
+
+function saveSide(): Promise<void> {
+  if (!sideDirty || !side) return sideSaving;
+  const path = side.path;
+  const text = sideEditor.text();
+  sideDirty = false;
+  sideSaving = sideSaving
+    .then(() => api.writeNote(path, text))
+    .then(
+      () => {
+        noteCache.delete(path);
+        if (!sideDirty) setSideState('');
+      },
+      (err) => {
+        sideDirty = true;
+        setSideState('!', message(err));
+        toast(`Kaydedilemedi: ${message(err)}`, 'error');
+      },
+    );
+  return sideSaving;
+}
+const scheduleSideSave = debounce(() => void saveSide(), 400);
+
+function saveMain(): Promise<void> {
   if (!dirty || !current) return saving;
   const path = current;
   const text = editor.text();
@@ -281,7 +352,7 @@ function renderTabs() {
           onauxclick: (e: MouseEvent) => e.button === 1 && void closeTab(i),
           oncontextmenu: (e: MouseEvent) =>
             contextMenu(e, [
-              t.path ? { label: 'Yan panelde aç', run: () => void openSide(t.path!) } : null,
+              t.path ? { label: 'Yan bölmede aç', run: () => void openSide(t.path!) } : null,
               { label: 'Sekmeyi kapat', run: () => void closeTab(i) },
               { label: 'Diğer sekmeleri kapat', run: () => void closeOtherTabs(i) },
             ]),
@@ -477,66 +548,69 @@ function locate(text: string, heading: string): number | null {
 }
 
 async function copyBlockLink() {
-  if (!current) return toast('Önce bir not aç.');
-  const id = editor.blockId();
+  const pane = activePane();
+  if (!pane.path) return toast('Önce bir not aç.');
+  const id = pane.editor.blockId();
   if (!id) return toast('İmleci bir paragrafa ya da liste öğesine koy.');
-  const link = `[[${linkName(current)}#^${id}]]`;
+  const link = `[[${linkName(pane.path)}#^${id}]]`;
   await navigator.clipboard.writeText(link);
   toast(`Kopyalandı: ${link}`);
 }
 
-// ---------- Yan panel ----------
+// ---------- Yan bölme ----------
 
-/** Ana bölmenin yanında ikinci bir notu salt okunur gösterir; kendi geri geçmişi vardır. */
-let side: { path: string; back: string[] } | null = null;
-
-/** line verilirse o satıra (bulunamazsa başa) kayar, verilmezse kaydırma konumu korunur. */
-async function renderSidePane(line?: number) {
+function renderSideHeader() {
   $('side-pane').hidden = !side;
   $('side-btn').classList.toggle('on', !!side);
   if (vault) store.set('side:' + vault.root, side?.path ?? null);
-  if (!side) return;
-  const path = side.path;
-  const text = await readCached(path);
-  if (side?.path !== path) return;
-  if (text == null) return closeSide();
-  $('side-title').textContent = noteName(path);
-  $('side-title').title = `${path}\nAna bölmede açmak için tıkla`;
+  if (!side) return setPane('main');
+  $('side-title').textContent = noteName(side.path);
+  $('side-title').title = `${side.path}\nAna bölmede açmak için tıkla`;
   $<HTMLButtonElement>('side-back').disabled = !side.back.length;
-  const body = $('side-body');
-  const top = body.scrollTop;
-  body.dataset.path = path;
-  body.innerHTML = render(text, path);
-  for (const box of body.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) box.disabled = true;
-  const scroll = () => {
-    const el = line == null || line < 0 ? null : body.querySelector(`[data-line="${line}"]`);
-    if (el) el.scrollIntoView({ block: 'start' });
-    else body.scrollTop = line == null ? top : 0;
-  };
-  scroll();
-  await fillEmbeds(body, path, [path]);
-  if (side?.path === path) scroll();
 }
 
-function openSide(path: string, line = -1, history = true) {
-  if (side && side.path !== path && history) side.back.push(side.path);
-  side = { path, back: side?.back ?? [] };
-  return renderSidePane(line);
+/** Notu yan bölmede açar. line verilirse imleç o satıra gider. */
+async function openSide(path: string, line = -1, history = true) {
+  await saveSide();
+  if (side?.path !== path) {
+    // Not ana bölmede de açıksa oradaki (belki henüz kaydedilmemiş) metin esas alınır.
+    const text = path === current ? editor.text() : await api.readNote(path).catch(() => null);
+    if (text == null) return toast(`Açılamadı: ${path}`, 'error');
+    if (side && history) side.back.push(side.path);
+    side = { path, back: side?.back ?? [] };
+    sideDirty = false;
+    setSideState('');
+    renderSideHeader();
+    sideEditor.load(text);
+  }
+  renderSideHeader();
+  if (line >= 0) sideEditor.gotoLine(line);
 }
 
 function closeSide() {
+  void saveSide();
   side = null;
-  void renderSidePane();
+  sideDirty = false;
+  renderSideHeader();
 }
 
-/** Yan paneldeki bir bağlantı, yine yan panelde açılır. Hedef yoksa not ana bölmede oluşturulur. */
+/** Yan bölmedeki not diskte değiştiyse (ve burada kaydedilmemiş değişiklik yoksa) yeniden yükler. */
+async function reloadSideIfChanged() {
+  if (!side || sideDirty || side.path === current) return;
+  const path = side.path;
+  const text = await api.readNote(path).catch(() => null);
+  if (text == null || side?.path !== path || sideDirty || text === sideEditor.text()) return;
+  sideEditor.replace(text);
+}
+
 async function openSideLink(raw: string, from: string) {
   const { target, heading } = splitLink(raw);
   const resolved = target ? resolve(target, from) : from;
   if (!resolved) return openLink(raw, from);
   if (!isNotePath(resolved)) return void api.openFile(resolved);
-  const text = heading ? await readCached(resolved) : null;
-  await openSide(resolved, (text != null ? locate(text, heading) : null) ?? -1);
+  await openSide(resolved);
+  const line = heading ? locate(sideEditor.text(), heading) : null;
+  if (line != null) sideEditor.gotoLine(line);
 }
 
 async function swapSide() {
@@ -554,12 +628,13 @@ $('side-back').onclick = () => {
   const prev = side?.back.pop();
   if (prev) void openSide(prev, -1, false);
 };
-$('side-body').addEventListener('click', (e) => onRenderedClick(e));
+
 
 // ---------- Not gömme ----------
 
 function readCached(path: string) {
   if (path === current) return Promise.resolve<string | null>(editor.text());
+  if (path === side?.path) return Promise.resolve<string | null>(sideEditor.text());
   let hit = noteCache.get(path);
   if (!hit) noteCache.set(path, (hit = api.readNote(path).catch(() => null)));
   return hit;
@@ -621,7 +696,6 @@ function openHref(href: string, inNewTab = false, from = current ?? '', toSide =
 function renderPreview() {
   updateStatus();
   renderOutline();
-  if (side && side.path === current) void renderSidePane();
   if (!current || mode === 'edit' || mode === 'live') return;
   const el = $('preview');
   const top = el.scrollTop;
@@ -634,12 +708,11 @@ const schedulePreview = debounce(renderPreview, 120);
 /** İşlenmiş Markdown içindeki tıklamalar (önizleme ve gömülü notlar). */
 function onRenderedClick(e: MouseEvent) {
   const el = e.target as HTMLElement;
-  const from = el.closest<HTMLElement>('[data-path]')?.dataset.path ?? current ?? '';
-  // Yan panel ve gömülü notlar salt okunurdur; oradaki bağlantılar yan panelde açılır.
-  const inSide = !!el.closest('#side-body');
+  const inSide = !!el.closest('#side-pane');
+  const from = el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (inSide ? side?.path : current) ?? '';
   if (el instanceof HTMLInputElement && el.type === 'checkbox') {
     e.preventDefault();
-    if (inSide || el.closest('.embed')) return;
+    if (inSide || el.closest('.embed')) return; // Gömülü notlar salt okunurdur.
     return editor.toggleTask(Number(el.dataset.line));
   }
   const link = el.closest('a');
@@ -672,6 +745,7 @@ function setMode(next: Mode) {
   store.set('mode', mode);
   $('workspace').className = 'mode-' + mode;
   editor.setLive(mode === 'live');
+  sideEditor.setLive(mode !== 'edit'); // Yan bölme canlı önizlemededir; yalnız "Kaynak" görünümünde ham kalır.
   for (const b of $('mode-btns').querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === mode);
   renderPreview();
   if (mode !== 'preview' && current) editor.focus();
@@ -770,7 +844,7 @@ function entryMenu(e: MouseEvent, n: TreeNode) {
   const dir = n.type === 'dir' ? n.path : dirname(n.path);
   contextMenu(e, [
     n.type === 'file' ? { label: 'Yeni sekmede aç', run: () => void openNote(n.path, { newTab: true }) } : null,
-    n.type === 'file' ? { label: 'Yan panelde aç', run: () => void openSide(n.path) } : null,
+    n.type === 'file' ? { label: 'Yan bölmede aç', run: () => void openSide(n.path) } : null,
     { label: 'Burada yeni not', run: () => void newNote(dir) },
     { label: 'Burada yeni klasör', run: () => void newFolder(dir) },
     null,
@@ -833,6 +907,7 @@ async function movePath(from: string, to: string) {
   // Açık not taşındıysa ya da içindeki bağlantılar güncellendiyse yeniden yükle.
   if (moved) await openNote(moved, { history: false });
   else await reloadIfChanged();
+  await reloadSideIfChanged();
 }
 
 async function renameEntry(path: string, isFile: boolean) {
@@ -848,6 +923,7 @@ async function deleteEntry(n: TreeNode) {
   if (!(await confirmDialog(`${what} çöp kutusuna taşınsın mı?`, 'Çöp kutusuna taşı'))) return;
   const gone = (p: string | null) => !!p && (p === n.path || p.startsWith(n.path + '/'));
   if (gone(current)) dirty = false;
+  if (gone(side?.path ?? null)) sideDirty = false;
   try {
     await api.remove(n.path);
     toast(`${what} çöp kutusuna taşındı`);
@@ -1058,9 +1134,10 @@ async function pickTemplate(): Promise<string | null> {
 }
 
 async function insertTemplate() {
-  if (!current) return toast('Önce bir not aç.');
+  const pane = activePane();
+  if (!pane.path) return toast('Önce bir not aç.');
   const text = await pickTemplate();
-  if (text != null) editor.insert(expandTemplate(text, noteName(current)));
+  if (text != null) pane.editor.insert(expandTemplate(text, noteName(pane.path)));
 }
 
 async function newFromTemplate() {
@@ -1102,9 +1179,9 @@ const palette: { id: string; label: string; keys?: string; run: () => unknown }[
   { id: 'tab', label: 'Yeni sekme', keys: 'Ctrl+T', run: addTab },
   { id: 'close-tab', label: 'Sekmeyi kapat', keys: 'Ctrl+W', run: () => closeTab(active) },
   { id: 'close-others', label: 'Diğer sekmeleri kapat', run: () => closeOtherTabs(active) },
-  { id: 'side', label: 'Bu notu yan panelde aç', run: () => (current ? openSide(current) : toast('Önce bir not aç.')) },
-  { id: 'side-swap', label: 'Yan paneldeki notla yer değiştir', run: swapSide },
-  { id: 'side-close', label: 'Yan paneli kapat', run: closeSide },
+  { id: 'side', label: 'Bu notu yan bölmede aç', run: () => (current ? openSide(current) : toast('Önce bir not aç.')) },
+  { id: 'side-swap', label: 'Yan bölmedeki notla yer değiştir', run: swapSide },
+  { id: 'side-close', label: 'Yan bölmeyi kapat', run: closeSide },
   { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: copyBlockLink },
   { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => current && renameEntry(current, true) },
   { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => current && deleteEntry({ type: 'file', name: noteName(current), path: current }) },
@@ -1213,8 +1290,13 @@ async function refresh() {
   if (side) {
     const exists = (p: string) => snap.notes.some((n) => n.path === p);
     side.back = side.back.filter(exists);
-    if (exists(side.path)) void renderSidePane();
-    else closeSide();
+    if (!exists(side.path)) {
+      sideDirty = false; // Not silindi: kaydedip geri getirme.
+      closeSide();
+    } else {
+      renderSideHeader();
+      sideEditor.refreshLinks();
+    }
   }
 }
 
@@ -1224,6 +1306,7 @@ async function reloadIfChanged() {
   const text = await api.readNote(path).catch(() => null);
   if (text == null || path !== current || dirty || text === editor.text()) return;
   editor.replace(text);
+  if (side && side.path === path && !sideDirty) sideEditor.sync(text);
   renderPreview();
 }
 
@@ -1244,6 +1327,7 @@ api.onVaultChanged(async (paths) => {
   await refresh();
   await dropMissingTabs();
   if (current && paths.includes(current)) await reloadIfChanged();
+  if (side && paths.includes(side.path)) await reloadSideIfChanged();
 });
 
 async function chooseVault() {
@@ -1266,11 +1350,11 @@ async function start(info: VaultInfo | null) {
   current = null;
   dirty = false;
   side = null;
+  sideDirty = false;
   setMode(mode);
   await refresh();
   const savedSide = store.get<string | null>('side:' + vault.root, null);
-  if (savedSide && snap.notes.some((n) => n.path === savedSide)) side = { path: savedSide, back: [] };
-  void renderSidePane(-1);
+  renderSideHeader();
   void runSearch();
   // Önceki oturumun sekmelerini geri yükle.
   const saved = store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 });
@@ -1278,6 +1362,7 @@ async function start(info: VaultInfo | null) {
   tabs = paths.length ? paths.map((p) => newTab(p)) : [newTab()];
   active = Math.max(0, paths.indexOf(saved.paths[saved.active] ?? null));
   await showActive();
+  if (savedSide && snap.notes.some((n) => n.path === savedSide)) await openSide(savedSide, -1, false);
 }
 
 window.addEventListener('blur', () => void save());

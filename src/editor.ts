@@ -4,7 +4,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState } from '@codemirror/state';
+import { Compartment, EditorState, Transaction } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -201,6 +201,25 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       const head = Math.min(view.state.selection.main.head, text.length);
       silent = true;
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: head } });
+      silent = false;
+    },
+    /**
+     * Aynı not öteki bölmede değiştiğinde farkı uygular: yalnız değişen aralık yazılır ki imleç
+     * yerinde kalsın; değişiklik bildirilmez ve bu bölmenin geri alma geçmişine girmez.
+     */
+    sync(text: string) {
+      const old = view.state.doc.toString();
+      if (old === text) return;
+      let from = 0;
+      const max = Math.min(old.length, text.length);
+      while (from < max && old.charCodeAt(from) === text.charCodeAt(from)) from++;
+      let end = 0;
+      while (end < max - from && old.charCodeAt(old.length - 1 - end) === text.charCodeAt(text.length - 1 - end)) end++;
+      silent = true;
+      view.dispatch({
+        changes: { from, to: old.length - end, insert: text.slice(from, text.length - end) },
+        annotations: Transaction.addToHistory.of(false),
+      });
       silent = false;
     },
     text: () => view.state.doc.toString(),

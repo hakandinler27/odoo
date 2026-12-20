@@ -62,9 +62,11 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Bilgi kutuları (callout):** `> [!note] Başlık` ile başlayan alıntılar renkli kutu olur
   (`note`, `tip`, `info`, `warning`, `danger`, `success`, `question`, `example`, `quote`…).
   `[!tip]-` kapalı, `[!tip]+` açık katlanabilir kutu yapar (katlama okuma görünümünde çalışır).
-- **Yan panel:** ikinci bir notu ana bölmenin yanında salt okunur gösterir (üst çubuktaki düğme,
-  sağ tık → “Yan panelde aç” ya da bağlantıya Alt+tık). Paneldeki bağlantılar panelde açılır;
-  ana bölmedeki notla yer değiştirilebilir. İki ayrı editör değildir: düzenleme ana bölmede yapılır.
+- **Yan bölme:** ikinci bir notu ana bölmenin yanında, kendi editöründe açar (üst çubuktaki düğme,
+  sağ tık → “Yan bölmede aç” ya da bağlantıya Alt+tık). İki bölme de düzenlenebilir ve ayrı ayrı
+  kaydedilir; aynı not iki bölmede açıksa yazılanlar anında ötekine yansır. Yan bölmedeki
+  bağlantılar yan bölmede açılır (Ctrl+tık: ana bölmede yeni sekme); bölmeler yer değiştirebilir.
+  Sekmeler, görünüm düğmeleri ve sağ panel (ana hat, geri bağlantılar) ana bölmeye aittir.
 - **Özellikler (frontmatter):** notun başındaki `---` arasındaki YAML okunur; `tags` etiketlere
   eklenir, `aliases` ile nota takma adla (`[[Takma Ad]]`) bağlanılır ve hızlı geçişte aranır.
   Okuma görünümünde özellik tablosu olarak görünür.
@@ -131,4 +133,4 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Eklenti sistemi, yan yana iki düzenlenebilir bölme, matematik/diyagram işleme ve mobil sürüm.
+Eklenti sistemi, ikiden fazla bölme, matematik/diyagram işleme ve mobil sürüm.
