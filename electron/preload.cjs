@@ -1,0 +1,29 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const call =
+  (channel) =>
+  (...args) =>
+    ipcRenderer.invoke(channel, ...args);
+
+contextBridge.exposeInMainWorld('api', {
+  getVault: call('vault:get'),
+  chooseVault: call('vault:choose'),
+  snapshot: call('vault:snapshot'),
+  readNote: call('note:read'),
+  writeNote: call('note:write'),
+  createNote: call('note:create'),
+  createFolder: call('folder:create'),
+  rename: call('entry:rename'),
+  remove: call('entry:delete'),
+  backlinks: call('index:backlinks'),
+  outgoing: call('index:outgoing'),
+  search: call('index:search'),
+  graph: call('index:graph'),
+  openExternal: call('shell:openExternal'),
+  openFile: call('shell:openFile'),
+  onVaultChanged: (cb) => {
+    const listener = (_e, paths) => cb(paths);
+    ipcRenderer.on('vault:changed', listener);
+    return () => ipcRenderer.removeListener('vault:changed', listener);
+  },
+});

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' vault-file: data: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:*"
+    />
+    <title>Defter</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="welcome" hidden>
+      <h1>Defter</h1>
+      <p>Notlarının duracağı klasörü seç. Her not bu klasörde düz bir <code>.md</code> dosyasıdır.</p>
+      <button id="welcome-choose" class="primary">Kasa klasörü seç</button>
+    </div>
+
+    <div id="app" hidden>
+      <aside id="left">
+        <header>
+          <button id="vault-btn" title="Kasayı değiştir"></button>
+        </header>
+        <div class="toolbar">
+          <button id="new-note" title="Yeni not (Ctrl+N)">+ Not</button>
+          <button id="new-folder" title="Yeni klasör">+ Klasör</button>
+          <button id="daily" title="Günlük not (Ctrl+Shift+D)">Bugün</button>
+          <button id="graph-btn" title="Graf görünümü (Ctrl+Shift+G)">Graf</button>
+        </div>
+        <div class="tabs">
+          <button data-tab="files" class="active">Dosyalar</button>
+          <button data-tab="search">Ara</button>
+        </div>
+        <div id="files-pane" class="pane"><div id="tree"></div></div>
+        <div id="search-pane" class="pane" hidden>
+          <input id="search-input" type="search" placeholder="Notlarda ara…" spellcheck="false" />
+          <div id="search-results"></div>
+        </div>
+      </aside>
+
+      <main>
+        <div id="topbar">
+          <span id="note-title"></span>
+          <span id="save-state"></span>
+          <div id="mode-btns">
+            <button data-mode="edit" title="Yalnız editör">Düzenle</button>
+            <button data-mode="split" title="Yan yana">Bölünmüş</button>
+            <button data-mode="preview" title="Yalnız önizleme">Oku</button>
+          </div>
+        </div>
+        <div id="workspace">
+          <div id="editor"></div>
+          <div id="preview" class="markdown"></div>
+        </div>
+        <div id="empty">
+          <p>Bir not seç ya da oluştur.</p>
+          <p class="hint">Ctrl+O hızlı geçiş · Ctrl+N yeni not · Ctrl+Shift+F arama</p>
+        </div>
+        <div id="graph" hidden>
+          <canvas></canvas>
+          <button id="graph-close" title="Kapat (Esc)">×</button>
+        </div>
+      </main>
+
+      <aside id="right">
+        <section>
+          <h3>Geri bağlantılar</h3>
+          <div id="backlinks"></div>
+        </section>
+        <section>
+          <h3>Giden bağlantılar</h3>
+          <div id="outgoing"></div>
+        </section>
+        <section>
+          <h3>Etiketler</h3>
+          <div id="tags"></div>
+        </section>
+      </aside>
+    </div>
+
+    <div id="modal-root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

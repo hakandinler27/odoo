@@ -1,0 +1,196 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import chokidar from 'chokidar';
+import { isNotePath } from '../shared/links.js';
+import { VaultIndex } from './vault-index.js';
+
+const isIgnoredName = (name) => name.startsWith('.') || name === 'node_modules';
+const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
+
+/** Diskteki bir not klasörü: dosya işlemleri, indeks ve dosya izleyici. */
+export class Vault extends EventEmitter {
+  index = new VaultIndex();
+  #watcher = null;
+  #pending = new Set();
+  #timer = null;
+
+  constructor(root) {
+    super();
+    this.root = path.resolve(root);
+    this.name = path.basename(this.root);
+  }
+
+  /** Kasa içi göreli yolu doğrular ve mutlak yola çevirir. */
+  abs(rel) {
+    const abs = path.resolve(this.root, rel);
+    const back = path.relative(this.root, abs);
+    if (!back || back.startsWith('..') || path.isAbsolute(back)) {
+      throw new Error(`Geçersiz yol: ${rel}`);
+    }
+    if (back.split(path.sep).some(isIgnoredName)) throw new Error(`Gizli yol kullanılamaz: ${rel}`);
+    return abs;
+  }
+
+  rel(abs) {
+    return path.relative(this.root, abs).split(path.sep).join('/');
+  }
+
+  async open({ watch = true } = {}) {
+    this.index.clear();
+    await this.#scan('');
+    if (watch) this.#watch();
+    return this;
+  }
+
+  async close() {
+    clearTimeout(this.#timer);
+    await this.#watcher?.close();
+    this.#watcher = null;
+  }
+
+  async #scan(dir) {
+    const entries = await fs.readdir(path.join(this.root, dir), { withFileTypes: true });
+    await Promise.all(
+      entries.map(async (e) => {
+        if (isIgnoredName(e.name)) return;
+        const rel = dir ? `${dir}/${e.name}` : e.name;
+        if (e.isDirectory()) await this.#scan(rel);
+        else if (e.isFile()) await this.#indexFile(rel);
+      }),
+    );
+  }
+
+  async #indexFile(rel) {
+    if (!isNotePath(rel)) return this.index.addFile(rel);
+    try {
+      this.index.setNote(rel, await fs.readFile(path.join(this.root, rel), 'utf8'));
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+      this.index.remove(rel);
+    }
+  }
+
+  #watch() {
+    this.#watcher = chokidar.watch(this.root, {
+      ignoreInitial: true,
+      ignored: (p) => this.rel(p).split('/').some(isIgnoredName),
+    });
+    const notify = (rel) => {
+      this.#pending.add(rel);
+      clearTimeout(this.#timer);
+      this.#timer = setTimeout(() => {
+        const paths = [...this.#pending];
+        this.#pending.clear();
+        this.emit('changed', paths);
+      }, 150);
+    };
+    const upsert = async (p) => {
+      const rel = this.rel(p);
+      await this.#indexFile(rel).catch(() => {});
+      notify(rel);
+    };
+    this.#watcher
+      .on('add', upsert)
+      .on('change', upsert)
+      .on('unlink', (p) => {
+        this.index.remove(this.rel(p));
+        notify(this.rel(p));
+      })
+      .on('addDir', (p) => notify(this.rel(p)))
+      .on('unlinkDir', (p) => {
+        this.index.removeTree(this.rel(p));
+        notify(this.rel(p));
+      })
+      .on('error', () => {});
+  }
+
+  async tree(dir = '') {
+    const entries = await fs.readdir(path.join(this.root, dir), { withFileTypes: true });
+    const out = [];
+    for (const e of entries) {
+      if (isIgnoredName(e.name)) continue;
+      const rel = dir ? `${dir}/${e.name}` : e.name;
+      if (e.isDirectory()) out.push({ type: 'dir', name: e.name, path: rel, children: await this.tree(rel) });
+      else if (e.isFile() && isNotePath(e.name)) out.push({ type: 'file', name: e.name.slice(0, -3), path: rel });
+    }
+    return out.sort((a, b) => (a.type === b.type ? collator.compare(a.name, b.name) : a.type === 'dir' ? -1 : 1));
+  }
+
+  async snapshot() {
+    return {
+      tree: await this.tree(),
+      notes: [...this.index.notes].map(([p, n]) => ({ path: p, tags: n.tags })),
+      files: [...this.index.files],
+    };
+  }
+
+  async read(rel) {
+    return fs.readFile(this.abs(rel), 'utf8');
+  }
+
+  async write(rel, content) {
+    if (!isNotePath(rel)) throw new Error('Yalnızca .md dosyaları yazılabilir');
+    const abs = this.abs(rel);
+    await fs.mkdir(path.dirname(abs), { recursive: true });
+    await fs.writeFile(abs, content, 'utf8');
+    this.index.setNote(rel, content);
+  }
+
+  /** Not yoksa oluşturur; varsa dokunmaz. */
+  async create(rel, content = '') {
+    if (!isNotePath(rel)) rel += '.md';
+    const abs = this.abs(rel);
+    await fs.mkdir(path.dirname(abs), { recursive: true });
+    try {
+      await fs.writeFile(abs, content, { encoding: 'utf8', flag: 'wx' });
+      this.index.setNote(rel, content);
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+    return rel;
+  }
+
+  async mkdir(rel) {
+    await fs.mkdir(this.abs(rel), { recursive: true });
+  }
+
+  /** Dosya ya da klasörü taşır ve ona işaret eden bağlantıları günceller. */
+  async rename(from, to) {
+    const absFrom = this.abs(from);
+    const absTo = this.abs(to);
+    if (from === to) return;
+    if (from.toLowerCase() !== to.toLowerCase() && (await exists(absTo))) {
+      throw new Error(`Zaten var: ${to}`);
+    }
+    if ((to + '/').startsWith(from + '/')) throw new Error('Klasör kendi içine taşınamaz');
+
+    const mapping = new Map();
+    for (const p of this.index.allPaths()) {
+      if (p === from) mapping.set(p, to);
+      else if (p.startsWith(from + '/')) mapping.set(p, to + p.slice(from.length));
+    }
+    const edits = this.index.planRename(mapping);
+
+    await fs.mkdir(path.dirname(absTo), { recursive: true });
+    await fs.rename(absFrom, absTo);
+    this.index.applyRename(mapping);
+    for (const [oldPath, content] of edits) {
+      await this.write(mapping.get(oldPath) ?? oldPath, content);
+    }
+    return [...edits.keys()].map((p) => mapping.get(p) ?? p);
+  }
+
+  /** İndeksten düşürür; dosyanın kendisini çağıran taraf (çöp kutusu) kaldırır. */
+  forget(rel) {
+    this.index.remove(rel);
+    this.index.removeTree(rel);
+  }
+}
+
+async function exists(p) {
+  return fs.access(p).then(
+    () => true,
+    () => false,
+  );
+}
