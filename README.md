@@ -19,6 +19,25 @@ npm run typecheck
 İlk açılışta bir "kasa" klasörü seçersin; seçim hatırlanır. Sol üstteki kasa adına tıklayarak
 değiştirebilirsin. `DEFTER_VAULT=/yol/klasör npm start` ile de kasa verilebilir.
 
+## Windows kurulum paketi (.exe)
+
+Windows'ta:
+
+```bash
+npm install
+npm run dist:win
+```
+
+Kurulum dosyası `release/Defter-Kurulum-<sürüm>.exe` olarak oluşur. Kurulum klasörü seçilebilir,
+masaüstü ve Başlat menüsü kısayolu eklenir, "Program ekle/kaldır" üzerinden kaldırılır.
+
+Bilgisayarında derlemek istemezsen GitHub'da **Actions → Windows kurulum paketi → Run workflow**
+ile derleyip çıkan `Defter-Kurulum` dosyasını indirebilirsin; `v*` etiketi gönderildiğinde de
+kendiliğinden çalışır.
+
+Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("Ek bilgi → Yine de
+çalıştır"). Linux/macOS'tan Windows paketi derlemek wine gerektirir.
+
 ## Özellikler
 
 - **Editör:** CodeMirror 6, Markdown renklendirme, otomatik kaydetme, bul/değiştir (Ctrl+F)
@@ -70,5 +89,4 @@ Bağlantı çözümleme kuralı: tam yol → kaynak nota göre göreli yol → d
 ## Bilinçli olarak yok
 
 Eklenti sistemi, sekmeler, canlı önizleme (satır içi işlenmiş Markdown), not gömme (`![[Not]]`
-bağlantı olarak gösterilir), mobil sürüm ve kurulum paketi. Kurulum paketi istersen
-`electron-builder` eklemek yeterli.
+bağlantı olarak gösterilir) ve mobil sürüm.
