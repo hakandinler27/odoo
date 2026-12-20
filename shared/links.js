@@ -119,12 +119,54 @@ export function parseHeadings(content) {
   return out;
 }
 
+/** Satır sonundaki blok kimliği: "metin ^kimlik" ya da tek başına "^kimlik". */
+export const BLOCK_ID_RE = /(?:^|[ \t]+)\^([A-Za-z0-9-]+)[ \t]*$/;
+
+/**
+ * `[[Not#^kimlik]]` hedefini bulur. Kimlik paragrafın son satırındaysa tüm paragraf,
+ * liste öğesindeyse yalnız o öğe, tek başına bir satırdaysa üstündeki blok döner.
+ * @param {string} content
+ * @param {string} id
+ * @returns {{from: number, to: number} | null} satır aralığı (ikisi de dahil)
+ */
+export function findBlock(content, id) {
+  const lines = content.split('\n');
+  let at = -1;
+  eachProseLine(content, (line, _masked, i) => {
+    if (at < 0 && BLOCK_ID_RE.exec(line)?.[1].toLowerCase() === id.trim().toLowerCase()) at = i;
+  });
+  if (at < 0) return null;
+  const blank = (i) => !lines[i].trim();
+  const isItem = (i) => /^\s*(?:[-*+]|\d+[.)])\s/.test(lines[i]);
+  let to = at;
+  if (/^\s*\^/.test(lines[at])) {
+    // Kimlik kendi satırında: bir üstteki bloğu gösterir.
+    to = at - 1;
+    while (to >= 0 && blank(to)) to--;
+    if (to < 0) return { from: at, to: at };
+  }
+  if (isItem(to)) return { from: to, to };
+  let from = to;
+  while (from > 0 && !blank(from - 1) && !isItem(from) && !/^#{1,6}\s/.test(lines[from - 1])) from--;
+  return { from, to };
+}
+
 /**
  * Gömme için: başlık verilmişse o bölümü (bir sonraki aynı/üst düzey başlığa kadar),
  * verilmemişse frontmatter'sız tüm gövdeyi döndürür. Başlık bulunamazsa null.
  */
 export function extractSection(content, heading = '') {
   if (!heading) return splitFrontmatter(content).body;
+  if (heading.startsWith('^')) {
+    const block = findBlock(content, heading.slice(1));
+    if (!block) return null;
+    return content
+      .split('\n')
+      .slice(block.from, block.to + 1)
+      .map((l) => l.replace(BLOCK_ID_RE, ''))
+      .join('\n')
+      .trimEnd();
+  }
   const headings = parseHeadings(content);
   const at = headings.findIndex((h) => fold(h.text) === fold(heading.trim()));
   if (at < 0) return null;

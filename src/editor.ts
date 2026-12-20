@@ -16,7 +16,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-import { splitLink } from '../shared/links.js';
+import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
 
 export interface EditorHost extends LiveHost {
@@ -243,6 +243,26 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
         const max = view.scrollDOM.scrollHeight - view.scrollDOM.clientHeight;
         cb(max > 0 ? view.scrollDOM.scrollTop / max : 0);
       });
+    },
+    /**
+     * İmlecin bulunduğu bloğun kimliğini döndürür; yoksa bloğun son satırına yeni bir kimlik ekler.
+     * Boş satır ve başlıklarda null döner (başlıklara `[[Not#Başlık]]` ile bağlanılır).
+     */
+    blockId(): string | null {
+      const doc = view.state.doc;
+      const isItem = (text: string) => /^\s*(?:[-*+]|\d+[.)])\s/.test(text);
+      let line = doc.lineAt(view.state.selection.main.head);
+      if (!line.text.trim() || /^#{1,6}\s/.test(line.text)) return null;
+      while (line.number < doc.lines && !isItem(line.text)) {
+        const next = doc.line(line.number + 1);
+        if (!next.text.trim() || isItem(next.text) || /^\s*\^/.test(next.text)) break;
+        line = next;
+      }
+      const has = BLOCK_ID_RE.exec(line.text);
+      if (has) return has[1];
+      const id = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+      view.dispatch({ changes: { from: line.to, insert: ' ^' + id }, userEvent: 'input' });
+      return id;
     },
     gotoLine(line: number) {
       const l = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines));

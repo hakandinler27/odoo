@@ -56,6 +56,7 @@ export function promptText(
         const error = h('div', { className: 'error' });
         input.addEventListener('keydown', (e) => {
           if (e.key !== 'Enter') return;
+          e.preventDefault(); // Pencere kapanınca Enter editöre düşüp satır eklemesin.
           const value = input.value.trim();
           const problem = !value ? 'Boş olamaz' : (validate?.(value) ?? null);
           if (problem) return void (error.textContent = problem);
@@ -175,6 +176,7 @@ export function quickPick(
             if (shown.length) sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length;
             render();
           } else if (e.key === 'Enter') {
+            e.preventDefault();
             const typed = input.value.trim();
             if (shown[sel] && !e.shiftKey) finish({ value: shown[sel].value });
             else if (typed && canCreate) finish({ create: typed });

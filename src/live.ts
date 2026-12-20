@@ -3,12 +3,14 @@
 import { syntaxTree } from '@codemirror/language';
 import { type EditorState, type Extension, type Range, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
-import { splitLink } from '../shared/links.js';
+import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
+import { CALLOUT_RE, calloutKind } from './callouts';
 
 export interface LiveHost {
   /** Gösterilebilir bir görselse adresini, değilse null döndürür. */
   imageUrl(target: string): string | null;
-  openLink(target: string, newTab: boolean): void;
+  /** inSide: Alt ile tıklandıysa bağlantı yan panelde açılır. */
+  openLink(target: string, newTab: boolean, inSide?: boolean): void;
   openUrl(href: string, newTab: boolean): void;
   /** Not gömme (`![[Not]]`): hedef gömülebilir bir notsa içeriğini verilen öğeye doldurur. */
   canEmbed(target: string): boolean;
@@ -123,6 +125,20 @@ class Embed extends WidgetType {
   }
 }
 
+class CalloutTitle extends WidgetType {
+  constructor(readonly title: string) {
+    super();
+  }
+  eq(other: CalloutTitle) {
+    return other.title === this.title;
+  }
+  toDOM() {
+    const el = document.createElement('span');
+    el.textContent = this.title;
+    return el;
+  }
+}
+
 class Rule extends WidgetType {
   eq() {
     return true;
@@ -191,6 +207,9 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
           );
         }
       }
+      // Blok kimliği (`metin ^kimlik`) imleç satırda değilken gizlenir.
+      const block = reveal.has(line.number) ? null : BLOCK_ID_RE.exec(line.text);
+      if (block && !inCode(line.to - 1)) hideRange(line.from + block.index, line.to);
       pos = line.to + 1;
     }
 
@@ -216,6 +235,26 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
               pos = line.to + 1;
             }
             return false;
+          }
+          case 'Blockquote': {
+            // Bilgi kutusu: `> [!tür] Başlık`
+            const first = doc.lineAt(node.from);
+            const mark = /^\s*>\s?/.exec(first.text);
+            const m = mark && node.from === first.from ? CALLOUT_RE.exec(first.text.slice(mark[0].length)) : null;
+            if (!mark || !m) break;
+            const kind = calloutKind(m[1]);
+            const lastLine = doc.lineAt(node.to).number;
+            for (let n = first.number; n <= lastLine; n++) {
+              const cls = `cm-callout cm-callout-${kind.color}${n === first.number ? ' cm-callout-head' : ''}${n === lastLine ? ' cm-callout-end' : ''}`;
+              out.push(Decoration.line({ class: cls }).range(doc.line(n).from));
+            }
+            if (!reveal.has(first.number)) {
+              const start = first.from + mark[0].length;
+              const end = first.to - m[3].length;
+              if (m[3].trim()) hideRange(start, end);
+              else out.push(Decoration.replace({ widget: new CalloutTitle(kind.title) }).range(start, first.to));
+            }
+            break;
           }
           case 'HeaderMark': {
             const parent = node.node.parent;
@@ -464,7 +503,7 @@ function livePlugin(host: LiveHost) {
           if (!el || e.button > 1) return false;
           const newTab = e.ctrlKey || e.metaKey || e.button === 1;
           e.preventDefault();
-          if (el.dataset.wiki) host.openLink(el.dataset.wiki, newTab);
+          if (el.dataset.wiki) host.openLink(el.dataset.wiki, newTab, e.altKey);
           else if (el.dataset.href) host.openUrl(el.dataset.href, newTab);
           return true;
         },

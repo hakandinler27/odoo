@@ -1,4 +1,5 @@
 import { createResolver, fold, isNotePath, linkTextFor, noteName, parseNote, rewriteLinks } from '../shared/links.js';
+import { matchNote, parseQuery } from '../shared/search.js';
 
 /** Kasanın bellekteki indeksi. Her zaman dosyalardan yeniden üretilebilir. */
 export class VaultIndex {
@@ -81,26 +82,14 @@ export class VaultIndex {
     return out;
   }
 
-  /** Tüm terimleri içeren notlar; dosya adı eşleşmeleri öne gelir. */
+  /** Sorguya uyan notlar; dosya adı eşleşmeleri öne gelir. Sözdizimi için shared/search.js. */
   search(query, limit = 50) {
-    const terms = fold(query).split(/\s+/).filter(Boolean);
-    if (!terms.length) return [];
+    const groups = parseQuery(query);
+    if (!groups.length) return [];
     const out = [];
     for (const [path, note] of this.notes) {
-      const name = fold(noteName(path));
-      const body = fold(note.content);
-      if (!terms.every((t) => body.includes(t) || name.includes(t))) continue;
-      const hits = [];
-      let count = 0;
-      const lines = note.content.split('\n');
-      for (let i = 0; i < lines.length; i++) {
-        const lower = fold(lines[i]);
-        if (!terms.some((t) => lower.includes(t))) continue;
-        count++;
-        if (hits.length < 5) hits.push({ line: i, text: lines[i].trim().slice(0, 200) });
-      }
-      const nameMatch = terms.every((t) => name.includes(t));
-      out.push({ path, hits, score: (nameMatch ? 1000 : 0) + count });
+      const hit = matchNote(groups, { path, content: note.content, tags: note.tags });
+      if (hit) out.push({ path, ...hit });
     }
     return out
       .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))

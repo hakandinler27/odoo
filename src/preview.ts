@@ -1,5 +1,6 @@
 import MarkdownIt from 'markdown-it';
-import { isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
+import { BLOCK_ID_RE, isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
+import { CALLOUT_RE, calloutKind } from './callouts';
 
 export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 const TAG = /^#(?!\d+(?:\s|$))([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/u;
@@ -39,7 +40,8 @@ export function createRenderer(resolve: Resolve) {
     }
     // Not gömme: içerik sonradan (eşzamansız) doldurulur.
     if (embed && resolved && isNotePath(resolved)) return `<span class="embed" data-embed="${esc(raw)}"></span>`;
-    const text = alias || (heading ? (target ? `${target} › ${heading}` : heading) : target);
+    const shown = heading.replace(/^\^/, '');
+    const text = alias || (heading ? (target ? `${target} › ${shown}` : shown) : target);
     return `<a class="wikilink${resolved ? '' : ' missing'}" data-target="${esc(raw)}">${esc(text)}</a>`;
   };
 
@@ -70,12 +72,52 @@ export function createRenderer(resolve: Resolve) {
     return defaultImage(tokens, idx, opts, env, self);
   };
 
+  // Bilgi kutuları: `> [!tür] Başlık` ile başlayan alıntılar. Satır içi ayrıştırmadan önce çalışır.
+  md.core.ruler.after('block', 'callouts', (state) => {
+    const tokens = state.tokens;
+    for (let i = 0; i + 2 < tokens.length; i++) {
+      const open = tokens[i];
+      const inline = tokens[i + 2];
+      if (open.type !== 'blockquote_open' || tokens[i + 1].type !== 'paragraph_open' || inline.type !== 'inline') continue;
+      const nl = inline.content.indexOf('\n');
+      const m = CALLOUT_RE.exec(nl < 0 ? inline.content : inline.content.slice(0, nl));
+      if (!m) continue;
+      let close = i + 1;
+      while (close < tokens.length && !(tokens[close].type === 'blockquote_close' && tokens[close].level === open.level)) close++;
+      if (close >= tokens.length) continue;
+      const kind = calloutKind(m[1]);
+      const foldable = m[2] !== '';
+      open.tag = tokens[close].tag = foldable ? 'details' : 'div';
+      open.attrSet('class', `callout callout-${kind.color}`);
+      if (foldable && m[2] === '+') open.attrSet('open', '');
+      const html = (content: string) => Object.assign(new state.Token('html_block', '', 0), { content });
+      const title = new state.Token('inline', '', 0);
+      title.content = m[3].trim() || kind.title;
+      title.children = [];
+      const tag = foldable ? 'summary' : 'div';
+      const head = [html(`<${tag} class="callout-title">`), title, html(`</${tag}>\n`)];
+      if (nl < 0) tokens.splice(i + 1, 3, ...head);
+      else {
+        inline.content = inline.content.slice(nl + 1);
+        if (inline.map) inline.map = tokens[i + 1].map = [inline.map[0] + 1, inline.map[1]];
+        tokens.splice(i + 1, 0, ...head);
+      }
+    }
+  });
+
   // "- [ ] iş" görev listeleri
   md.core.ruler.after('inline', 'tasks', (state) => {
     const tokens = state.tokens;
     const offset = Number(state.env?.offset ?? 0);
-    // Ana hat ve bağlantılar başlığa kaydırabilsin diye kaynak satırını işaretle.
-    for (const t of tokens) if (t.type === 'heading_open' && t.map) t.attrSet('data-line', String(t.map[0] + offset));
+    // Ana hat ve bağlantılar başlığa/bloğa kaydırabilsin diye kaynak satırını işaretle.
+    for (const t of tokens) {
+      if (/^(heading|paragraph|list_item)_open$/.test(t.type) && t.map) t.attrSet('data-line', String(t.map[0] + offset));
+    }
+    // Blok kimlikleri (`metin ^kimlik`) okuma görünümünde gösterilmez.
+    for (const t of tokens) {
+      const last = t.type === 'inline' ? t.children?.at(-1) : null;
+      if (last?.type === 'text') last.content = last.content.replace(BLOCK_ID_RE, '');
+    }
     for (let i = 2; i < tokens.length; i++) {
       if (tokens[i].type !== 'inline' || tokens[i - 2].type !== 'list_item_open') continue;
       const first = tokens[i].children?.[0];

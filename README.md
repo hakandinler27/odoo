@@ -56,6 +56,15 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
   `[[` yazınca otomatik tamamlama; olmayan nota tıklayınca not oluşturulur
 - **Not gömme:** `![[Not]]` notun tamamını, `![[Not#Başlık]]` yalnızca o bölümü yerinde gösterir
   (canlı önizlemede ve okuma görünümünde). `[[Not#Başlık]]` bağlantısı o başlığa gider.
+- **Blok bağlantıları:** bir paragrafın ya da liste öğesinin sonuna `^kimlik` yazınca
+  `[[Not#^kimlik]]` o bloğa gider, `![[Not#^kimlik]]` yalnızca o bloğu gömer. Komut paletindeki
+  “Blok bağlantısını kopyala” imlecin bulunduğu bloğa kimlik ekler ve bağlantıyı panoya alır.
+- **Bilgi kutuları (callout):** `> [!note] Başlık` ile başlayan alıntılar renkli kutu olur
+  (`note`, `tip`, `info`, `warning`, `danger`, `success`, `question`, `example`, `quote`…).
+  `[!tip]-` kapalı, `[!tip]+` açık katlanabilir kutu yapar (katlama okuma görünümünde çalışır).
+- **Yan panel:** ikinci bir notu ana bölmenin yanında salt okunur gösterir (üst çubuktaki düğme,
+  sağ tık → “Yan panelde aç” ya da bağlantıya Alt+tık). Paneldeki bağlantılar panelde açılır;
+  ana bölmedeki notla yer değiştirilebilir. İki ayrı editör değildir: düzenleme ana bölmede yapılır.
 - **Özellikler (frontmatter):** notun başındaki `---` arasındaki YAML okunur; `tags` etiketlere
   eklenir, `aliases` ile nota takma adla (`[[Takma Ad]]`) bağlanılır ve hızlı geçişte aranır.
   Okuma görünümünde özellik tablosu olarak görünür.
@@ -70,7 +79,8 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Geri bağlantılar** ve giden bağlantılar paneli
 - **Yeniden adlandırma/taşıma** sırasında o nota işaret eden bağlantılar güncellenir
 - **Etiketler:** `#etiket`, `#iç/içe`; tıklayınca arama
-- **Arama:** tüm notlarda tam metin (Ctrl+Shift+F), hızlı geçiş (Ctrl+O)
+- **Arama:** tüm notlarda tam metin (Ctrl+Shift+F), hızlı geçiş (Ctrl+O). İşleçler:
+  `"tam ifade"`, `-hariç`, `tag:etiket` (ya da `#etiket`), `path:klasör`, `file:ad`, `/regex/`, `a OR b`
 - **Graf görünümü** (Ctrl+Shift+G): sürükle, tekerlekle yakınlaştır, düğüme tıklayıp notu aç
 - **Günlük not** (Ctrl+Shift+D): `Günlük/YYYY-AA-GG.md`
 - **Görseller:** `![[resim.png]]` ve `![](göreli/yol.png)`
@@ -100,6 +110,7 @@ macOS'ta Ctrl yerine Cmd.
 
 ```
 shared/links.js        Bağlantı ayrıştırma, çözümleme, yeniden yazma (ana süreç + arayüz ortak)
+shared/search.js       Arama sorgusu ayrıştırma ve eşleştirme
 electron/main.js       Pencere, IPC, vault-file:// protokolü
 electron/vault.js      Dosya işlemleri, yeniden adlandırma, dosya izleyici
 electron/vault-index.js  Bellekteki indeks: geri bağlantılar, arama, graf
@@ -108,6 +119,7 @@ src/main.ts            Arayüz durumu ve bağlama
 src/editor.ts          CodeMirror kurulumu, wikilink süsleme ve tamamlama
 src/live.ts            Canlı önizleme (sözdizimi ağacından CodeMirror süslemeleri)
 src/preview.ts         markdown-it ile önizleme
+src/callouts.ts        Bilgi kutusu türleri
 src/graph.ts           d3-force + canvas graf
 src/ui.ts              Pencereler, hızlı geçiş, bağlam menüsü, bildirimler
 src/icons.ts           İkon seti
@@ -119,5 +131,4 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Eklenti sistemi, bölünmüş paneller, blok bağlantıları
-(`[[Not#^blok]]`), matematik/diyagram işleme ve mobil sürüm.
+Eklenti sistemi, yan yana iki düzenlenebilir bölme, matematik/diyagram işleme ve mobil sürüm.
