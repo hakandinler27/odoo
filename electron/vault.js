@@ -3,6 +3,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import chokidar from 'chokidar';
 import { isNotePath } from '../shared/links.js';
+import { History } from './history.js';
 import { VaultIndex } from './vault-index.js';
 
 const isIgnoredName = (name) => name.startsWith('.') || name === 'node_modules';
@@ -20,6 +21,8 @@ export class Vault extends EventEmitter {
     super();
     this.root = path.resolve(root);
     this.name = path.basename(this.root);
+    /** Dosya kurtarma: notların eski sürümleri (.defter/history). */
+    this.history = new History(this.root);
   }
 
   /** Kasa içi göreli yolu doğrular ve mutlak yola çevirir. */
@@ -134,6 +137,7 @@ export class Vault extends EventEmitter {
     if (!isNotePath(rel)) throw new Error('Yalnızca .md dosyaları yazılabilir');
     const abs = this.abs(rel);
     await fs.mkdir(path.dirname(abs), { recursive: true });
+    await this.history.beforeWrite(rel, content); // Hata fırlatmaz; kayıt geçmiş yüzünden bozulmaz.
     await fs.writeFile(abs, content, 'utf8');
     this.index.setNote(rel, content);
   }
@@ -194,6 +198,7 @@ export class Vault extends EventEmitter {
 
     await fs.mkdir(path.dirname(absTo), { recursive: true });
     await fs.rename(absFrom, absTo);
+    await this.history.rename(from, to);
     this.index.applyRename(mapping);
     for (const [oldPath, content] of edits) {
       await this.write(mapping.get(oldPath) ?? oldPath, content);

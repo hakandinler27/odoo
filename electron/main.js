@@ -80,6 +80,7 @@ function registerIpc() {
   handle('entry:rename', (from, to) => requireVault().rename(from, to));
   handle('entry:delete', async (rel) => {
     const v = requireVault();
+    await v.history.snapshotTree(rel); // Silinen notlar “Dosya kurtarma”dan geri getirilebilsin.
     await shell.trashItem(v.abs(rel));
     v.forget(rel);
   });
@@ -88,6 +89,12 @@ function registerIpc() {
   handle('index:outgoing', (rel) => requireVault().index.outgoing(rel));
   handle('index:search', (q) => requireVault().index.search(String(q)));
   handle('index:graph', () => requireVault().index.graph());
+
+  handle('history:list', (rel) => requireVault().history.list(String(rel)));
+  handle('history:read', (rel, id) => requireVault().history.read(String(rel), String(id)));
+  handle('history:deleted', () => requireVault().history.deleted());
+  handle('history:snapshot', (rel, content) => requireVault().history.snapshot(String(rel), String(content)));
+  handle('history:remove', (rel) => requireVault().history.remove(String(rel)));
 
   handle('plugins:list', () => listPlugins(requireVault().root));
   handle('plugins:createSample', () => createSamplePlugin(requireVault().root));

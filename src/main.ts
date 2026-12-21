@@ -16,6 +16,7 @@ import { highlightTerms as queryTerms } from '../shared/search.js';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { showGraph } from './graph';
 import { setupHover } from './hover';
+import { deletedNotesDialog, noteHistoryDialog, type HistoryHost } from './history';
 import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
 import { createPlugins } from './plugins';
@@ -1001,6 +1002,18 @@ async function deleteEntry(n: TreeNode) {
   await dropMissingTabs();
 }
 
+/** Dosya kurtarma penceresinin (history.ts) komutun verildiği bölmeye erişimi. */
+function historyHost(): HistoryHost {
+  const pane = activePane();
+  return {
+    currentPath: () => pane.path,
+    currentText: () => pane.editor.text(),
+    replaceText: (text) => pane.editor.setText(text),
+    refresh,
+    open: (path) => openNote(path, { focus: true }),
+  };
+}
+
 // ---------- Sağ panel ----------
 
 async function renderSide() {
@@ -1252,6 +1265,8 @@ const palette: { id: string; label: string; keys?: string; run: () => unknown }[
   { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: copyBlockLink },
   { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => current && renameEntry(current, true) },
   { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => current && deleteEntry({ type: 'file', name: noteName(current), path: current }) },
+  { id: 'history', label: 'Dosya kurtarma: bu notun eski sürümleri', run: () => noteHistoryDialog(historyHost()) },
+  { id: 'history-deleted', label: 'Dosya kurtarma: silinen notlar', run: () => deletedNotesDialog(historyHost()) },
   { id: 'mode-live', label: 'Görünüm: Canlı önizleme', run: () => setMode('live') },
   { id: 'mode-edit', label: 'Görünüm: Kaynak', run: () => setMode('edit') },
   { id: 'mode-split', label: 'Görünüm: Bölünmüş', run: () => setMode('split') },

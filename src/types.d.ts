@@ -30,6 +30,20 @@ export interface PluginInfo {
   version: string;
   css: string;
 }
+export interface HistoryEntry {
+  /** Sürüm kimliği (zaman damgalı dosya adı). */
+  id: string;
+  /** Sürümün alındığı an (epoch ms). */
+  time: number;
+  /** Bayt cinsinden boyut. */
+  size: number;
+}
+export interface DeletedNote {
+  path: string;
+  /** Son sürümün zamanı (epoch ms). */
+  time: number;
+  count: number;
+}
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -45,6 +59,14 @@ export interface Api {
   outgoing(path: string): Promise<{ target: string; path: string | null }[]>;
   search(query: string): Promise<{ path: string; hits: LineHit[] }[]>;
   graph(): Promise<GraphData>;
+  /** Dosya kurtarma: notun saklanan sürümleri, yeniden eskiye. */
+  listHistory(path: string): Promise<HistoryEntry[]>;
+  readHistory(path: string, id: string): Promise<string>;
+  /** Geçmişi olup kasada artık bulunmayan notlar. */
+  deletedNotes(): Promise<DeletedNote[]>;
+  /** Verilen metni koşulsuz bir sürüm olarak saklar (geri yüklemeden önce). */
+  snapshotNote(path: string, content: string): Promise<void>;
+  removeHistory(path: string): Promise<void>;
   listPlugins(): Promise<PluginInfo[]>;
   createSamplePlugin(): Promise<string>;
   openPluginFolder(): Promise<string>;
