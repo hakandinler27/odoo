@@ -230,7 +230,7 @@ test('kasa: canvas dosyaları ağaçta görünür ama not olarak indekslenmez', 
   const tree = await v.tree();
   assert.deepEqual(tree.map((n) => [n.name, n.path]), [['alt', 'alt'], ['img', 'img'], ['Ana', 'Ana.md'], ['Pano', 'Pano.canvas']]);
   assert.deepEqual(tree[0].children.map((n) => n.path), ['alt/İç.canvas']);
-  assert.deepEqual(tree[1].children, []);
+  assert.deepEqual(tree[1].children.map((n) => n.path), ['img/a.png']); // Ek dosyalar (görsel vb.) da listelenir.
 });
 
 test('kasa: canvas oluşturma, yazma ve okuma', async () => {

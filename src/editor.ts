@@ -19,6 +19,7 @@ import {
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
 import { BLOCK_ID_RE, filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
+import { isMediaPath } from '../shared/media.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
 import './styles/markdown-extras.css';
 
@@ -41,7 +42,7 @@ export interface Anchors {
 }
 
 export const NOTE_DRAG_TYPE = 'application/x-defter-path';
-const isAttachable = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp|avif|pdf)$/i.test(f.name);
+const isAttachable = (f: File) => f.type.startsWith('image/') || isMediaPath(f.name);
 
 const WIKILINK = /!?\[\[([^\[\]\n]+?)\]\]/g;
 const TAG = /(?<=^|\s)#(?!\d+(?:\s|$))[\p{L}\p{N}_][\p{L}\p{N}_/-]*/gu;

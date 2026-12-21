@@ -11,6 +11,8 @@ import { INLINE_MATH_RE, mathHtml, renderDiagram } from './rich';
 export interface LiveHost {
   /** Gösterilebilir bir görselse adresini, değilse null döndürür. */
   imageUrl(target: string): string | null;
+  /** Ses/video/PDF gömmesi (`![[klip.mp4|400]]`, `![[belge.pdf#page=3]]`); gömülemiyorsa null. size: `|` sonrası. */
+  mediaEmbed(target: string, size: string): { key: string; dom(): HTMLElement } | null;
   /** inSide: Alt ile tıklandıysa bağlantı yan panelde açılır. */
   openLink(target: string, newTab: boolean, inSide?: boolean): void;
   openUrl(href: string, newTab: boolean): void;
@@ -106,6 +108,32 @@ class Image extends WidgetType {
     img.alt = this.alt;
     img.title = this.alt;
     return img;
+  }
+}
+
+/** Ses, video ve PDF gömmeleri; içeriği uygulama (fileview.ts) üretir. */
+class Media extends WidgetType {
+  constructor(readonly spec: { key: string; dom(): HTMLElement }) {
+    super();
+  }
+  eq(other: Media) {
+    return other.spec.key === this.spec.key;
+  }
+  toDOM(view: EditorView) {
+    const el = document.createElement('span');
+    el.className = 'cm-media';
+    // Oynatıcıya tıklamak imleci satıra taşımaz; kaynak satırı düzenlemek için küçük bir düğme.
+    const edit = document.createElement('button');
+    edit.className = 'embed-edit';
+    edit.textContent = '✎';
+    edit.title = 'Gömme satırını düzenle';
+    edit.onmousedown = (e) => {
+      e.preventDefault();
+      view.dispatch({ selection: { anchor: view.posAtDOM(el) } });
+      view.focus();
+    };
+    el.append(this.spec.dom(), edit);
+    return el;
   }
 }
 
@@ -256,6 +284,11 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
           continue;
         }
         const raw = m[1].split('|')[0].trim();
+        const media = embed ? host.mediaEmbed(raw, alias) : null;
+        if (media) {
+          out.push(Decoration.replace({ widget: new Media(media) }).range(start, end));
+          continue;
+        }
         if (embed && host.canEmbed(target)) {
           out.push(Decoration.replace({ widget: new Embed(raw, host.embedVersion(), host) }).range(start, end));
           continue;
@@ -412,6 +445,11 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
               const marks = node.node.getChildren('LinkMark');
               const alt = marks.length >= 2 ? doc.sliceString(marks[0].to, marks[1].from) : '';
               out.push(Decoration.replace({ widget: new Image(src, alt) }).range(node.from, node.to));
+            } else {
+              const marks = node.node.getChildren('LinkMark');
+              const size = marks.length >= 2 ? doc.sliceString(marks[0].to, marks[1].from) : '';
+              const media = host.mediaEmbed(doc.sliceString(url.from, url.to), size);
+              if (media) out.push(Decoration.replace({ widget: new Media(media) }).range(node.from, node.to));
             }
             return false;
           }

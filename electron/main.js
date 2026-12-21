@@ -5,14 +5,17 @@ import { pathToFileURL } from 'node:url';
 import { createSamplePlugin, listPlugins, pluginDir, servePlugin } from './plugins.js';
 import { listSnippets, snippetDir } from './snippets.js';
 import { readData, writeData } from './data.js';
+import { isStreamedPath } from '../shared/media.js';
+import { serveFile } from './serve.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const here = import.meta.dirname;
 
 // Kasadaki görselleri arayüze güvenli biçimde sunmak için özel şema.
+// stream: <video>/<audio> bu şemadan akış (Range istekleriyle sarma) yapabilsin.
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'vault-file', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'vault-file', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
   // Eklenti kodu bu şemadan ES modülü olarak yüklenir (sayfadan farklı köken olduğu için CORS gerekir).
   { scheme: 'defter-plugin', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
@@ -78,7 +81,7 @@ function registerIpc() {
   handle('folder:create', (rel) => requireVault().mkdir(rel));
   handle('attachment:save', (name, bytes, dir) => {
     const data = Buffer.from(bytes);
-    if (data.length > 50 * 1024 * 1024) throw new Error('Dosya çok büyük (en çok 50 MB)');
+    if (data.length > 500 * 1024 * 1024) throw new Error('Dosya çok büyük (en çok 500 MB)');
     // dir: ayarlardaki ek klasörü (verilmezse kasanın varsayılanı).
     const folder = typeof dir === 'string' ? dir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').trim() : '';
     return requireVault().saveAttachment(name, data, folder || undefined);
@@ -178,6 +181,8 @@ function registerProtocol() {
   protocol.handle('vault-file', (request) => {
     try {
       const rel = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, '');
+      // Ses, video ve PDF Range destekli akışla sunulur (sarma için 206 yanıtları gerekir).
+      if (isStreamedPath(rel)) return serveFile(requireVault().abs(rel), request);
       return net.fetch(pathToFileURL(requireVault().abs(rel)).toString());
     } catch {
       return new Response('Bulunamadı', { status: 404 });
@@ -223,6 +228,7 @@ function createWindow() {
       preload: path.join(here, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      plugins: true, // Chromium'un yerleşik PDF görüntüleyicisi (gömülü PDF'ler) için.
     },
   });
   // Arayüz hiçbir zaman başka bir sayfaya gitmesin; dış bağlantılar tarayıcıda açılır.

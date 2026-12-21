@@ -13,9 +13,11 @@ import {
   splitLink,
 } from '../shared/links.js';
 import { isCanvasPath } from '../shared/canvas.js';
+import { isMediaPath, pdfPage } from '../shared/media.js';
 import { highlightTerms as queryTerms } from '../shared/search.js';
 import { createCanvasView } from './canvas';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
+import { createFileView, fillMedia, mediaSpec } from './fileview';
 import { exportNote, type ExportKind } from './export';
 import { showGraph } from './graph';
 import { setupHover } from './hover';
@@ -117,6 +119,14 @@ function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof creat
       const resolved = resolve(decoded, path());
       return resolved && IMAGE_EXT.test(resolved) ? vaultUrl(resolved) : null;
     },
+    mediaEmbed(target, size) {
+      let decoded = target;
+      try {
+        decoded = decodeURI(target);
+      } catch {}
+      const link = splitLink(decoded);
+      return mediaSpec(link.target ? resolve(link.target, path()) : null, link.heading, size);
+    },
     canEmbed(target) {
       const resolved = target ? resolve(target, path()) : path();
       return !!resolved && isNotePath(resolved);
@@ -134,7 +144,7 @@ function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof creat
           const ext = (/\.[a-z0-9]+$/i.exec(file.name)?.[0] ?? '.png').toLowerCase();
           const name = pasted && /^image\.[a-z]+$/i.test(file.name) ? `Yapıştırılan görsel ${stamp()}${ext}` : file.name;
           const rel = await api.saveAttachment(name, await file.arrayBuffer(), prefs().attachmentDir);
-          out.push((ext === '.pdf' ? '' : '!') + `[[${basename(rel)}]]`);
+          out.push(`![[${basename(rel)}]]`);
         } catch (err) {
           toast(message(err), 'error');
         }
@@ -239,7 +249,7 @@ const canvasView = createCanvasView($('stage'), {
   kind: (path) => (snap.notes.some((n) => n.path === path) ? 'note' : snap.files.includes(path) ? 'file' : null),
   notes: () => snap.notes,
   open: (path, inNewTab) =>
-    void (isNotePath(path) || isCanvasPath(path) ? openNote(path, { newTab: inNewTab }) : api.openFile(path)),
+    void (isNotePath(path) || isCanvasPath(path) || isMediaPath(path) ? openNote(path, { newTab: inNewTab }) : api.openFile(path)),
   openExternal: (url) => void api.openExternal(url),
   saveAttachment: (name, bytes) => api.saveAttachment(name, bytes),
   onState(unsaved, error) {
@@ -248,7 +258,10 @@ const canvasView = createCanvasView($('stage'), {
   },
   enabled: () => !closeGraph,
 });
-const isCanvasFile = (p: string) => isCanvasPath(p) && snap.files.includes(p);
+/** Ek dosya sekmeleri (görsel, ses, video, PDF) de aynı düzenle, `current` boşken bu görünümle açılır. */
+const fileView = createFileView($('stage'));
+// Not olmayıp sekmede açılabilen dosya: canvas ya da ek dosya.
+const isCanvasFile = (p: string) => (isCanvasPath(p) || isMediaPath(p)) && snap.files.includes(p);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -468,16 +481,17 @@ function stash() {
 /** Etkin sekmenin notunu ekrana getirir. Saklı durum diskle aynıysa geri alma geçmişi korunur. */
 async function showActive(text?: string) {
   const t = tab();
-  if (t.path && text == null) {
+  const media = !!t.path && isMediaPath(t.path); // Ek dosyalar metin olarak okunmaz.
+  if (t.path && text == null && !media) {
     text = (await api.readNote(t.path).catch(() => null)) ?? undefined;
     if (text == null) t.path = t.state = null;
   }
   const canvas = !!t.path && isCanvasPath(t.path);
-  current = canvas ? null : t.path;
+  current = canvas || media ? null : t.path;
   dirty = false;
   hideGraph();
   let restored = false;
-  if (t.path && text != null && !canvas) {
+  if (t.path && text != null && !canvas && !media) {
     restored = !!t.state && t.state.doc.toString() === text;
     if (restored) editor.restore(t.state!, t.scroll);
     else editor.load(text);
@@ -490,6 +504,7 @@ async function showActive(text?: string) {
     $('status-links').textContent = '';
   }
   await canvasView.show(canvas ? t.path : null, text);
+  fileView.show(media ? t.path : null);
   $('empty').hidden = !!t.path;
   $('note-dir').textContent = t.path && dirname(t.path) ? dirname(t.path) + ' / ' : '';
   $('note-title').textContent = t.path ? noteName(t.path) : '';
@@ -557,7 +572,7 @@ async function openNote(
   await save();
   let text: string;
   try {
-    text = await api.readNote(path);
+    text = isMediaPath(path) ? '' : await api.readNote(path);
   } catch {
     return toast(`Açılamadı: ${path}`, 'error');
   }
@@ -565,7 +580,7 @@ async function openNote(
   if (existing === active) {
     // Zaten ekranda: yeniden yükleme, geri alma geçmişi korunsun.
     hideGraph();
-    if (isCanvasPath(path)) return;
+    if (isCanvasPath(path) || isMediaPath(path)) return;
     if (opts.line != null) editor.gotoLine(opts.line);
     if (mode !== 'preview') editor.focus();
     return;
@@ -586,7 +601,7 @@ async function openNote(
     t.state = null;
   }
   await showActive(text);
-  if (isCanvasPath(path)) return;
+  if (isCanvasPath(path) || isMediaPath(path)) return;
   $('preview').scrollTop = 0;
   if (opts.line != null) editor.gotoLine(opts.line);
   if (opts.focus && mode !== 'preview') editor.focusEnd();
@@ -618,6 +633,11 @@ async function openLink(raw: string, from = current ?? '', inNewTab = false) {
   const { target, heading } = splitLink(raw);
   const resolved = target ? resolve(target, from) : from;
   if (resolved && isCanvasPath(resolved)) return openNote(resolved, { newTab: inNewTab });
+  if (resolved && isMediaPath(resolved)) {
+    // Ek dosya görüntüleyici sekmesinde açılır; `[[belge.pdf#page=3]]` o sayfaya gider.
+    await openNote(resolved, { newTab: inNewTab });
+    return fileView.gotoPage(pdfPage(heading));
+  }
   if (resolved && !isNotePath(resolved)) return void api.openFile(resolved);
   if (resolved) {
     await openNote(resolved, { newTab: inNewTab });
@@ -669,6 +689,7 @@ function renderSideHeader() {
 /** Notu yan bölmede açar. line verilirse imleç o satıra gider. */
 async function openSide(path: string, line = -1, history = true) {
   if (isCanvasPath(path)) return toast('Canvas yan bölmede açılamaz.');
+  if (isMediaPath(path)) return toast('Bu dosya yan bölmede açılamaz.');
   await saveSide();
   if (side?.path !== path) {
     // Not ana bölmede de açıksa oradaki (belki henüz kaydedilmemiş) metin esas alınır.
@@ -704,7 +725,7 @@ async function reloadSideIfChanged() {
 async function openSideLink(raw: string, from: string) {
   const { target, heading } = splitLink(raw);
   const resolved = target ? resolve(target, from) : from;
-  if (!resolved) return openLink(raw, from);
+  if (!resolved || isMediaPath(resolved)) return openLink(raw, from);
   if (!isNotePath(resolved)) return void api.openFile(resolved);
   await openSide(resolved);
   const line = heading ? locate(sideEditor.text(), heading) : null;
@@ -770,6 +791,7 @@ async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: strin
 async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
   const diagrams = fillDiagrams(root); // Dışa aktarma, çizimlerin bitmesini de bekler.
   plugins.process(root, from);
+  fillMedia(root);
   await Promise.all(
     [...root.querySelectorAll<HTMLElement>('.embed[data-embed]:not([data-done])')].map((el) => {
       el.dataset.done = '1';
@@ -920,7 +942,8 @@ function renderTree() {
             className:
               'tree-row file' +
               (isCanvasPath(n.path) ? ' is-canvas' : '') +
-              (n.path === current || n.path === canvasView.path() ? ' active' : ''),
+              (isMediaPath(n.path) ? ' is-media' : '') +
+              (n.path === current || n.path === canvasView.path() || n.path === fileView.path() ? ' active' : ''),
             title: n.path,
             onclick: (e: MouseEvent) => void openNote(n.path, { newTab: e.ctrlKey || e.metaKey }),
             onauxclick: (e: MouseEvent) => e.button === 1 && void openNote(n.path, { newTab: true }),
@@ -1369,7 +1392,7 @@ async function openGraph(local: boolean) {
     settings: key ? { load: () => store.get<unknown>(key, null), save: (value) => store.set(key, value) } : undefined,
     onOpen: (node) => {
       if (node.kind === 'tag') return void (hideGraph(), searchFor('tag:' + node.label.slice(1)));
-      if (node.kind === 'attachment') return void api.openFile(node.id);
+      if (node.kind === 'attachment') return void (isMediaPath(node.id) ? openNote(node.id) : api.openFile(node.id));
       void (node.exists ? openNote(node.id) : openLink(node.label, ''));
     },
   });
@@ -1394,7 +1417,7 @@ async function quickSwitch() {
       { label: noteName(n.path), detail: dirname(n.path), value: n.path },
       ...n.aliases.map((a) => ({ label: a, detail: `→ ${noteName(n.path)}`, value: n.path })),
     ])
-    .concat(snap.files.filter((p) => isCanvasPath(p) && p !== tab().path).map((p) => ({ label: basename(p), detail: dirname(p), value: p })))
+    .concat(snap.files.filter((p) => (isCanvasPath(p) || isMediaPath(p)) && p !== tab().path).map((p) => ({ label: basename(p), detail: dirname(p), value: p })))
     .sort((a, b) => (rank.get(a.value) ?? 1e9) - (rank.get(b.value) ?? 1e9) || a.label.localeCompare(b.label, 'tr'));
   const res = await quickPick('Not ara ya da oluştur…', items);
   if (!res) return;
@@ -1762,6 +1785,7 @@ async function start(info: VaultInfo | null) {
   side = null;
   sideDirty = false;
   await canvasView.show(null); // Önceki kasanın panosu kapanır.
+  fileView.show(null);
   setMode(mode);
   await refresh();
   await loadPlugins();

@@ -3,6 +3,7 @@ import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import { HIGHLIGHT_RE, stripComments } from '../shared/extras.js';
 import { BLOCK_ID_RE, isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
+import { isStreamedPath } from '../shared/media.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { mathHtml } from './rich';
 import './styles/markdown-extras.css';
@@ -97,6 +98,10 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
     return true;
   });
 
+  // Ses, video ve PDF gömmeleri: yer tutucu sonradan fillMedia() (fileview.ts) ile doldurulur.
+  const mediaSlot = (path: string, fragment: string, size: string) =>
+    `<span class="media-slot" data-media="${esc(path)}" data-fragment="${esc(fragment)}" data-size="${esc(size)}"></span>`;
+
   md.renderer.rules.wikilink = (tokens, idx, _opts, env) => {
     const from = String(env?.path ?? '');
     const { inner, embed } = tokens[idx].meta as { inner: string; embed: boolean };
@@ -106,6 +111,7 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
     if (embed && resolved && IMAGE_EXT.test(resolved)) {
       return `<img src="${esc(vaultUrl(resolved))}" alt="${esc(alias || target)}">`;
     }
+    if (embed && resolved && isStreamedPath(resolved)) return mediaSlot(resolved, heading, alias);
     // Not gömme: içerik sonradan (eşzamansız) doldurulur.
     if (embed && resolved && isNotePath(resolved)) return `<span class="embed" data-embed="${esc(raw)}"></span>`;
     const shown = heading.replace(/^\^/, '');
@@ -209,6 +215,10 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
       try {
         decoded = decodeURI(src);
       } catch {}
+      // `![](klip.mp4)` / `![](belge.pdf#page=2)`: görsel yerine ses/video/PDF gömmesi.
+      const hash = decoded.indexOf('#');
+      const media = resolve(hash < 0 ? decoded : decoded.slice(0, hash), String(env?.path ?? ''));
+      if (media && isStreamedPath(media)) return mediaSlot(media, hash < 0 ? '' : decoded.slice(hash + 1), tokens[idx].content);
       const resolved = resolve(decoded, String(env?.path ?? ''));
       if (resolved) tokens[idx].attrSet('src', vaultUrl(resolved));
     }
