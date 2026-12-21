@@ -12,6 +12,7 @@ import {
   RESERVED_KEYS,
   validateCombo,
 } from '../shared/hotkeys.js';
+import { syncSection } from './gitsync';
 import { icon } from './icons';
 import './styles/settings.css';
 import type { SnippetInfo } from './types';
@@ -333,12 +334,13 @@ export function initSettings(appHost: SettingsHost) {
 
 // ---------- Ayarlar penceresi ----------
 
-type SectionId = 'appearance' | 'editor' | 'hotkeys' | 'snippets' | 'about';
+type SectionId = 'appearance' | 'editor' | 'hotkeys' | 'snippets' | 'sync' | 'about';
 const SECTIONS: [SectionId, string][] = [
   ['appearance', 'Görünüm'],
   ['editor', 'Editör'],
   ['hotkeys', 'Kısayollar'],
   ['snippets', 'CSS parçacıkları'],
+  ['sync', 'Eşitleme'],
   ['about', 'Hakkında / Güncelleme'],
 ];
 let lastSection: SectionId = 'appearance';
@@ -708,7 +710,7 @@ export function openSettings(section: SectionId = lastSection) {
           body.scrollTop = top;
         };
         body.replaceChildren(
-          ...(id === 'appearance' ? appearanceSection(redraw) : id === 'editor' ? editorSection(redraw) : id === 'hotkeys' ? hotkeySection() : id === 'about' ? updateSection() : snippetSection()),
+          ...(id === 'appearance' ? appearanceSection(redraw) : id === 'editor' ? editorSection(redraw) : id === 'hotkeys' ? hotkeySection() : id === 'sync' ? syncSection() : id === 'about' ? updateSection() : snippetSection()),
         );
       };
       for (const [id, label] of SECTIONS) nav.append(h('button', { dataset: { section: id }, onclick: () => show(id) }, label));

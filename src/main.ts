@@ -36,6 +36,7 @@ import { createTreeTools } from './tree-tools';
 import { createWorkspaces } from './workspaces';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
 import { initUpdate, updateCommands } from './update';
+import { initGitSync, syncNow, syncVaultOpened } from './gitsync';
 import { autosave, commandForKey, dailyName, initSettings, keyHint, keysOf, loadSnippets, openSettings, prefs } from './settings';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, promptText, quickPick, toast } from './ui';
 
@@ -1786,6 +1787,8 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'forward', label: 'İleri', keys: 'Alt+→', run: () => navigate(tab().fwd, tab().back) },
   { id: 'settings', label: 'Ayarlar', keys: 'Ctrl+,', run: () => openSettings() },
   { id: 'hotkeys', label: 'Kısayolları düzenle', run: () => openSettings('hotkeys') },
+  { id: 'sync', label: 'Şimdi eşitle', run: () => syncNow() },
+  { id: 'sync-settings', label: 'Eşitleme ayarları', run: () => openSettings('sync') },
   { id: 'snippets-reload', label: 'CSS parçacıklarını yeniden yükle', run: () => loadSnippets() },
   { id: 'plugins', label: 'Eklentiler', run: pluginDialog },
   { id: 'plugins-reload', label: 'Eklentileri yeniden yükle', run: loadPlugins },
@@ -2009,13 +2012,16 @@ async function dropMissingTabs() {
   else await showActive();
 }
 
-api.onVaultChanged(async (paths) => {
+async function vaultChanged(paths: string[]) {
   await refresh();
   await dropMissingTabs();
   if (current && paths.includes(current)) await reloadIfChanged();
   await reloadSidesIfChanged(paths);
   canvasView.vaultChanged(paths);
-});
+}
+api.onVaultChanged(vaultChanged);
+// Git ile eşitleme (src/gitsync.ts): yalnız ana pencere eşitler; ek pencereler kaydetme isteklerine uyar.
+initGitSync({ popout: !!POPOUT, vaultRoot: () => vault?.root ?? null, save, reload: vaultChanged, openSettings: () => openSettings('sync') });
 // Başka bir pencere yer imlerini ya da çalışma alanlarını yazdı: eski listeyle üzerine yazmamak için yeniden oku.
 api.onDataChanged((name) => void (name === 'bookmarks.json' ? bookmarks.load() : workspaces.load()));
 // Ana süreç bu (ek) pencereyi kapatmak istiyor: önce kaydet.
@@ -2061,6 +2067,7 @@ async function start(info: VaultInfo | null) {
   await loadPlugins();
   void bookmarks.load(); // .defter/bookmarks.json ve workspaces.json
   void workspaces.load();
+  void syncVaultOpened();
   void runSearch();
   if (POPOUT) {
     // Ek pencere yalnız kendisine verilen dosyayla açılır.

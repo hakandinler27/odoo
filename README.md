@@ -245,6 +245,62 @@ Eklentinin kaydettiği her şey kapatıldığında geri alınır. Eklenti kodu a
 Node.js'e ve kasa dışındaki dosyalara erişemez, ama kasadaki notları okuyup değiştirebilir.
 Obsidian eklentileriyle uyumlu değildir; API bu uygulamaya özgüdür.
 
+## Eşitleme (git)
+
+Kasa, git ile bir uzak depoya (ör. özel bir GitHub deposu) eşitlenebilir; böylece notlar birden çok
+bilgisayar arasında dolaşır. Ayarlar → **Eşitleme** bölümünden kurulur.
+
+Ön koşullar (hepsi uygulamanın dışında yapılır):
+
+- Bilgisayarda **git** kurulu olmalı (<https://git-scm.com>). Windows'ta PATH'te yoksa Git for
+  Windows'un olağan kurulum klasörlerine de bakılır. Git bulunamazsa bölüm bunu söyler ve kapalı kalır.
+- Bir **uzak depo** (boş bir depo en kolayıdır) ve adresi: `https://…`, `ssh://…` ya da
+  `git@sunucu:kullanıcı/depo.git`. Başka biçimler (yerel yol, `http://`, `ext::…`) kabul edilmez.
+- **Kimlik doğrulama** git'in kendi düzeniyle çalışıyor olmalı: HTTPS için kimlik yöneticisi
+  (Git Credential Manager), SSH için aracıya eklenmiş bir anahtar. Uygulama parola ya da erişim
+  anahtarı sormaz, saklamaz; adrese gömülü parolayı da reddeder. Bir uçbirimde `git ls-remote <adres>`
+  soru sormadan çalışıyorsa uygulamada da çalışır.
+
+Kurulum: **Depoyu başlat** (`git init`, yoksa `.gitignore`, ilk kayıt) → adresi yazıp **Kaydet** →
+**Şimdi eşitle**. İkinci bilgisayarda depoyu `git clone` ile indirip klasörü kasa olarak açmak yeter.
+`user.name` / `user.email` hiç ayarlı değilse yalnız o depo için `Defter` / `defter@localhost` yazılır.
+
+**Şimdi eşitle** (alt köşedeki düğme, komut paleti ya da ayarlar) sırasıyla şunları yapar:
+
+1. Açık notları kaydeder.
+2. Değişiklik varsa hepsini kaydeder (`git add -A`, `git commit`; ileti: `Defter: 2026-12-21 14:32 (3 dosya)`).
+3. Uzak depoyu getirir (`git fetch`) ve oradaki yeni kayıtları birleştirir (`git merge`; rebase yok).
+4. Gönderir (`git push`; ilk seferde izlenen dalı da ayarlar).
+
+Sonuç tek cümleyle bildirilir (güncel / N kayıt gönderildi / N kayıt alındı / çakışma / kimlik
+doğrulanamadı / uzak depo yok / sunucuya ulaşılamadı); git'in ham çıktısı ayarlardaki **Ayrıntı**
+kutusunda durur. Çekilen değişiklikler açık notlara, dosya ağacına ve indekse hemen yansır.
+Alt köşedeki düğme durumu gösterir: dönen ok (sürüyor), nokta (eşitlenmemiş değişiklik var),
+kırmızı (hata ya da çakışma). İstenirse 5/10/30/60 dakikada bir ve/veya açılışta kendiliğinden
+eşitler (varsayılan kapalı). Yalnız ana pencere eşitler ve aynı anda tek eşitleme çalışır.
+Kapanışta eşitleme bilinçli olarak yoktur: kapanırken ağ beklenmez, çakışma da sorulamaz.
+
+**Çakışmalar.** Aynı dosya iki tarafta da değişmişse ve git kendisi birleştiremiyorsa birleştirme
+hemen geri alınır: kasa eşitlemeden önceki haliyle kalır, notlara çakışma işaretleri yazılmaz,
+hiçbir şey gönderilmez. Açılan pencerede her dosya için seçim yapılır:
+
+- **Benimkini tut** — bu bilgisayardaki sürüm kalır.
+- **Uzaktakini al** — uzak depodaki sürüm alınır.
+- **İkisini de tut** (varsayılan) — buradaki sürüm yerinde kalır, uzaktaki yanına
+  `Ad (çakışma 2026-12-21).md` adıyla yazılır.
+
+**Uygula ve eşitle** birleştirmeyi bu seçimlerle tamamlar ve gönderir; **Vazgeç** hiçbir şeyi
+değiştirmez (yarım kalmış bir birleştirme varsa `git merge --abort` ile geri alır). Seçilmeyen
+sürüm de kaybolmaz: git geçmişinde durur. Uygulama `reset --hard`, `clean`, `push --force` gibi
+yıkıcı komutları hiçbir yerde çalıştırmaz.
+
+**Eşitlenmeyenler.** Uygulamanın yazdığı `.gitignore` şunları dışarıda bırakır: `.defter/history/`
+(dosya kurtarmanın eski sürümleri; bilgisayara özeldir), `.trash/`, `.DS_Store`, `Thumbs.db`,
+`desktop.ini`. Eklentiler, CSS parçacıkları, yer imleri ve çalışma alanları
+(`.defter/plugins`, `.defter/snippets`, `bookmarks.json`, `workspaces.json`) eşitlenir. Kasada zaten
+bir `.gitignore` varsa ona dokunulmaz. Pencere düzeni, tema ve öteki ayarlar kasada değil
+bilgisayarda durur, eşitlenmez.
+
 ## Yapı
 
 ```
@@ -281,6 +337,9 @@ src/tableview.ts       Veritabanı görünümü
 src/fileview.ts        PDF/ses/video/görsel gömme ve görüntüleyici sekmesi
 src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları, ağaç araçları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
+shared/gitsync.js      Git eşitleme: adres doğrulama, durum ayrıştırma, iletiler
+electron/gitsync.js    Git eşitleme: git'i çalıştırma, birleştirme, çakışma çözümü
+src/gitsync.ts         Git eşitleme arayüzü (düğme, çakışma penceresi, ayarlar bölümü)
 src/export.ts          PDF dışa aktarma ve yazdırma
 shared/diff.js         Satır ve kelime farkı (Myers)
 src/compare.ts         İki notu karşılaştırma penceresi

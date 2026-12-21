@@ -184,6 +184,65 @@ export interface Api {
   onDataChanged(cb: (name: DataFile) => void): () => void;
   /** Ana süreç pencereyi kapatmadan önce kaydetmesini ister. */
   onFlush(cb: () => void): () => void;
+  // Git ile eşitleme (electron/gitsync.js).
+  gitStatus(): Promise<GitStatus>;
+  gitInit(): Promise<GitResult>;
+  /** Boş metin uzak depo adresini kaldırır. */
+  gitSetRemote(url: string): Promise<GitResult>;
+  /** Kaydet -> getir -> birleştir -> gönder. Çakışmada hiçbir şey birleştirilmez; `conflicts` döner. */
+  gitSync(): Promise<GitResult>;
+  gitResolve(choices: Record<string, GitChoice>): Promise<GitResult>;
+  /** Yarım kalmış birleştirmeyi geri alır (git merge --abort). */
+  gitAbort(): Promise<GitResult>;
+  gitFlushed(id: number): Promise<void>;
+  /** Ana süreç eşitlemeden önce kaydetmeyi ister; block: birleştirme bitene kadar düzenleme dursun. */
+  onGitFlush(cb: (req: { id: number; block: boolean }) => void): () => void;
+  /** Birleştirme bitti: değişen notlar yeniden okunur, düzenleme açılır. */
+  onGitMerged(cb: (req: { id: number; files: string[] }) => void): () => void;
+  onGitState(cb: (state: { busy: boolean }) => void): () => void;
+}
+export type GitChoice = 'mine' | 'theirs' | 'both';
+export interface GitConflict {
+  path: string;
+  kind: string;
+}
+export interface GitStatus {
+  /** git kurulu mu / kasa bir depo mu. */
+  git: boolean;
+  repo: boolean;
+  busy: boolean;
+  branch: string | null;
+  detached: boolean;
+  /** origin adresi (parola varsa gizlenmiş). */
+  remote: string | null;
+  upstream: string | null;
+  /** Son getirmeye göre; izlenen dal yoksa null. */
+  ahead: number | null;
+  behind: number | null;
+  changed: number;
+  files: { path: string; code: string; from?: string }[];
+  conflicts: GitConflict[];
+  merging: boolean;
+  rebasing: boolean;
+  lastSync: string | null;
+  lastResult: { outcome: string; message: string; at: string } | null;
+  error?: string;
+}
+export interface GitResult {
+  ok: boolean;
+  /** up-to-date, synced, conflict, auth, offline, timeout, no-remote, no-git, no-repo, busy, … */
+  outcome: string;
+  committed: number;
+  pushed: number;
+  pulled: number;
+  /** Çekmeyle değişen dosyalar. */
+  files: string[];
+  conflicts: GitConflict[];
+  /** Çakışma uygulamanın dışında başlamış, yarım bir birleştirmeden geliyor. */
+  merging?: boolean;
+  message: string;
+  /** Git'in ham çıktısı (kısaltılmış). */
+  detail: string;
 }
 declare global {
   interface Window {
