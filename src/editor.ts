@@ -3,8 +3,9 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, Transaction } from '@codemirror/state';
+import { Compartment, EditorState, type Range, Transaction } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -18,6 +19,7 @@ import {
 import { tags as t } from '@lezer/highlight';
 import { BLOCK_ID_RE, filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
+import './styles/markdown-extras.css';
 
 export interface EditorHost extends LiveHost {
   /** [[ yazınca önerilecek notlar */
@@ -56,7 +58,60 @@ const highlight = HighlightStyle.define([
   { tag: t.monospace, fontFamily: 'var(--mono)', fontSize: '0.88em' },
   { tag: t.quote, color: 'var(--muted)' },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--muted)' },
+  // Kod bloklarındaki (ve frontmatter'daki) dil öğeleri; renkler styles/markdown-extras.css'te tanımlıdır.
+  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: 'var(--hl-comment)', fontStyle: 'italic' },
+  { tag: [t.keyword, t.modifier, t.operatorKeyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword], color: 'var(--hl-keyword)' },
+  { tag: [t.string, t.special(t.string), t.character, t.attributeValue], color: 'var(--hl-string)' },
+  { tag: [t.regexp, t.escape], color: 'var(--hl-regexp)' },
+  { tag: [t.number, t.bool, t.null, t.atom, t.unit, t.color], color: 'var(--hl-number)' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.macroName, t.labelName], color: 'var(--hl-function)' },
+  { tag: [t.definition(t.variableName), t.special(t.variableName), t.self], color: 'var(--hl-variable)' },
+  { tag: [t.typeName, t.className, t.namespace, t.standard(t.name)], color: 'var(--hl-type)' },
+  { tag: [t.propertyName, t.attributeName], color: 'var(--hl-property)' },
+  { tag: [t.tagName, t.angleBracket], color: 'var(--hl-tag)' },
+  { tag: [t.operator, t.derefOperator, t.definitionOperator], color: 'var(--hl-operator)' },
+  { tag: t.inserted, color: 'var(--hl-inserted)' },
+  { tag: [t.deleted, t.invalid], color: 'var(--hl-deleted)' },
 ]);
+
+/** Kod bloğu satırları: iç içe dil ayrıştırması eşaralıklı yazıyı parçalamasın diye satır sınıfı verilir. */
+const codeBlockLine = Decoration.line({ class: 'cm-code-line' });
+function codeLines(view: EditorView): DecorationSet {
+  const doc = view.state.doc;
+  const out: Range<Decoration>[] = [];
+  let last = -1;
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(view.state).iterate({
+      from,
+      to,
+      enter: (node) => {
+        if (node.name !== 'FencedCode' && node.name !== 'CodeBlock') return undefined;
+        const end = Math.min(node.to, to);
+        for (let pos = Math.max(node.from, from); pos <= end; ) {
+          const line = doc.lineAt(pos);
+          if (line.from > last) out.push(codeBlockLine.range((last = line.from)));
+          pos = line.to + 1;
+        }
+        return false;
+      },
+    });
+  }
+  return Decoration.set(out);
+}
+const codeLinePlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = codeLines(view);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
+        this.decorations = codeLines(u.view);
+      }
+    }
+  },
+  { decorations: (v) => v.decorations },
+);
 
 function linkAt(state: EditorState, pos: number): string | null {
   for (let n: { name: string; parent: any } | null = syntaxTree(state).resolveInner(pos, 1); n; n = n.parent) {
@@ -151,8 +206,10 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     history(),
     drawSelection(),
     EditorView.lineWrapping,
-    yamlFrontmatter({ content: markdown({ base: markdownLanguage }) }),
+    // Kod bloklarının içi kendi diliyle renklendirilir (dil ayrıştırıcıları ihtiyaç olunca yüklenir).
+    yamlFrontmatter({ content: markdown({ base: markdownLanguage, codeLanguages: languages }) }),
     syntaxHighlighting(highlight),
+    codeLinePlugin,
     highlightSelectionMatches(),
     search({ top: true }),
     autocompletion({ override: [complete], icons: false }),

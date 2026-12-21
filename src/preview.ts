@@ -1,7 +1,11 @@
+import hljs from 'highlight.js/lib/common';
 import MarkdownIt from 'markdown-it';
+import footnote from 'markdown-it-footnote';
+import { HIGHLIGHT_RE, stripComments } from '../shared/extras.js';
 import { BLOCK_ID_RE, isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { mathHtml } from './rich';
+import './styles/markdown-extras.css';
 
 export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 const TAG = /^#(?!\d+(?:\s|$))([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/u;
@@ -10,10 +14,73 @@ export const vaultUrl = (path: string) => 'vault-file://v/' + path.split('/').ma
 
 type Resolve = (target: string, from: string) => string | null;
 
+// Aynı anda birden çok işlenmiş kök (önizleme, yan bölme, gömülü notlar) bulunabildiği için
+// dipnot kimlikleri her işlemede ayrı bir önekle üretilir.
+let renderSeq = 0;
+const MARK_RE = new RegExp('^' + HIGHLIGHT_RE.source);
+
+/** Kod bloğunu diline göre renklendirir; dil bilinmiyorsa boş döner (düz, kaçışlı metin kullanılır). */
+function highlightCode(code: string, lang: string): string {
+  const name = lang.toLowerCase();
+  if (!name || !hljs.getLanguage(name)) return '';
+  try {
+    return hljs.highlight(code, { language: name, ignoreIllegals: true }).value;
+  } catch {
+    return '';
+  }
+}
+
+// Dipnot göndermesi ve geri dönüş bağlantıları sayfa içi (#) adreslerdir; genel tıklama işleyicisi
+// bunları yok saydığından burada, yakalama aşamasında ele alınır.
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'click',
+    (e) => {
+      const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('.footnote-ref > a, a.footnote-backref');
+      const id = link?.getAttribute('href')?.slice(1);
+      if (!link || !id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const target = document.getElementById(id);
+      if (!target) return;
+      // Gönderme küçük bir <a>; vurgu görünür olsun diye üst öğesi (<sup>) işaretlenir.
+      const shown = target.closest<HTMLElement>('.footnote-ref') ?? target;
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      shown.classList.remove('footnote-flash');
+      void shown.offsetWidth;
+      shown.classList.add('footnote-flash');
+    },
+    true,
+  );
+}
+
 /** Markdown'ı HTML'e çevirir. Ham HTML kapalıdır; notlardaki içerik betik çalıştıramaz. */
 export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) => boolean = () => false) {
-  const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
+  const md = new MarkdownIt({ html: false, linkify: true, breaks: true, highlight: highlightCode });
   const esc = md.utils.escapeHtml;
+
+  // Dipnotlar: `[^kimlik]` göndermesi, `[^kimlik]: metin` tanımı ve satır içi `^[metin]`.
+  md.use(footnote);
+  md.renderer.rules.footnote_caption = (tokens, idx) => String((tokens[idx].meta as { id: number }).id + 1);
+
+  // Vurgu: `==metin==` -> <mark>. İçindeki kalın/italik/bağlantı gibi işaretler de işlenir.
+  md.inline.ruler.before('emphasis', 'mark', (state, silent) => {
+    const start = state.pos;
+    if (state.src.charCodeAt(start) !== 0x3d /* = */ || state.src.charCodeAt(start - 1) === 0x3d) return false;
+    const m = MARK_RE.exec(state.src.slice(start, state.posMax));
+    if (!m) return false;
+    if (!silent) {
+      const max = state.posMax;
+      state.pos = start + 2;
+      state.posMax = start + m[0].length - 2;
+      state.push('mark_open', 'mark', 1);
+      state.md.inline.tokenize(state);
+      state.push('mark_close', 'mark', -1);
+      state.posMax = max;
+    }
+    state.pos = start + m[0].length;
+    return true;
+  });
 
   md.inline.ruler.before('link', 'wikilink', (state, silent) => {
     const src = state.src;
@@ -224,11 +291,13 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
     return rows.length ? `<div class="props">${rows.join('')}</div>` : '';
   };
 
+  // `%%yorum%%` okuma görünümünde gösterilmez; satır sayısı korunarak işlemeden önce çıkarılır.
   const render = (source: string, path: string) => {
     const fm = splitFrontmatter(source);
-    return properties(fm.data) + md.render(fm.body, { path, offset: fm.lines });
+    return properties(fm.data) + md.render(stripComments(fm.body), { path, offset: fm.lines, docId: String(++renderSeq) });
   };
   /** Tek satırlık içerik (tablo hücresi gibi) için satır içi işleme. */
-  const inline = (source: string, path: string) => md.renderInline(source, { path });
+  const inline = (source: string, path: string) =>
+    md.renderInline(stripComments(source), { path, docId: String(++renderSeq) });
   return Object.assign(render, { inline });
 }

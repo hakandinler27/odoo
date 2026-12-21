@@ -3,6 +3,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { type EditorState, type Extension, type Range, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
+import { commentRanges, FOOTNOTE_DEF_RE, FOOTNOTE_REF_RE, HIGHLIGHT_RE } from '../shared/extras.js';
 import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { INLINE_MATH_RE, mathHtml, renderDiagram } from './rich';
@@ -36,6 +37,18 @@ const quoteLine = Decoration.line({ class: 'cm-live-quote' });
 const inlineCode = Decoration.mark({ class: 'cm-inline-code' });
 const taskDone = Decoration.mark({ class: 'cm-task-done' });
 const frontmatterLine = Decoration.line({ class: 'cm-frontmatter' });
+const highlightMark = Decoration.mark({ class: 'cm-highlight' });
+const commentMark = Decoration.mark({ class: 'cm-comment' });
+const footnoteRef = Decoration.mark({ class: 'cm-footnote-ref' });
+const footnoteDef = Decoration.mark({ class: 'cm-footnote-def' });
+
+/** `%%yorum%%` aralıkları (belge başına bir kez hesaplanır). */
+const commentCache = new WeakMap<Text, [number, number][]>();
+function comments(doc: Text) {
+  let out = commentCache.get(doc);
+  if (!out) commentCache.set(doc, (out = commentRanges(doc.toString())));
+  return out;
+}
 
 class Bullet extends WidgetType {
   eq() {
@@ -198,8 +211,15 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
   const overlaps = (from: number, to: number) => wikilinks.some(([a, b]) => from < b && to > a);
   const blocks = mathBlocks(state);
   const mathLine = Decoration.line({ class: 'cm-codeblock' });
+  // Yorumlar gizlenmez (düzenlenebilir kalsın diye) ama soluk gösterilir; içlerindeki işaretlere dokunulmaz.
+  const hidden = comments(doc);
+  const inComment = (pos: number) => hidden.some(([a, b]) => pos >= a && pos < b);
+  for (const [a, b] of hidden) wikilinks.push([a, b]);
 
   for (const { from, to } of view.visibleRanges) {
+    for (const [a, b] of hidden) {
+      if (a < to && b > from) out.push(commentMark.range(Math.max(a, from), Math.min(b, to)));
+    }
     for (let pos = from; pos <= to; ) {
       const line = doc.lineAt(pos);
       const block = blocks.find((b) => line.from >= b.from && line.from <= b.to);
@@ -250,6 +270,34 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
             Decoration.mark({ class: 'cm-live-link', attributes: { 'data-wiki': raw } }).range(textFrom, end - 2),
           );
         }
+      }
+      // Vurgu (`==metin==`): işaretler imleç satırda değilken gizlenir. Aralık `wikilinks`e eklenmez ki
+      // içindeki kalın/italik işaretleri ve bağlantılar her zamanki gibi işlensin.
+      for (const m of line.text.matchAll(HIGHLIGHT_RE)) {
+        const start = line.from + m.index;
+        const end = start + m[0].length;
+        if (inCode(start) || inCode(end - 1) || overlaps(start, start + 2) || overlaps(end - 2, end)) continue;
+        out.push(highlightMark.range(start + 2, end - 2));
+        if (reveal.has(line.number)) continue;
+        hideRange(start, start + 2);
+        hideRange(end - 2, end);
+      }
+      // Dipnot: tanım (`[^1]: metin`) olduğu gibi kalır, yalnız etiketi renklenir; gönderme (`[^1]`)
+      // imleç satırda değilken küçük bir üst simge olarak gösterilir.
+      const def = FOOTNOTE_DEF_RE.exec(line.text);
+      if (def && !inCode(line.from) && !inComment(line.from)) {
+        wikilinks.push([line.from, line.from + def[0].length]);
+        out.push(footnoteDef.range(line.from + def.index, line.from + def[0].length));
+      }
+      for (const m of line.text.matchAll(FOOTNOTE_REF_RE)) {
+        const start = line.from + m.index;
+        const end = start + m[0].length;
+        if (inCode(start) || overlaps(start, end)) continue;
+        wikilinks.push([start, end]);
+        if (reveal.has(line.number)) continue;
+        hideRange(start, start + 2);
+        hideRange(end - 1, end);
+        out.push(footnoteRef.range(start + 2, end - 1));
       }
       // Blok kimliği (`metin ^kimlik`) imleç satırda değilken gizlenir.
       const blockId = reveal.has(line.number) ? null : BLOCK_ID_RE.exec(line.text);

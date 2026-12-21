@@ -1,0 +1,83 @@
+/* Markdown ekleri: dipnot, vurgu, yorum ve kod renklendirme. */
+
+/* Kod renkleri: editördeki HighlightStyle ile okuma görünümündeki highlight.js sınıfları ortak kullanır. */
+:root {
+  --hl-comment: #7f8694;
+  --hl-keyword: #c792ea;
+  --hl-string: #a5d6a0;
+  --hl-regexp: #f0a35e;
+  --hl-number: #f0a35e;
+  --hl-function: #82aaff;
+  --hl-variable: #e6c07b;
+  --hl-type: #5fd0c5;
+  --hl-property: #8fc7f2;
+  --hl-tag: #f07f8a;
+  --hl-operator: #9fb4c9;
+  --hl-inserted: #7fd18c;
+  --hl-deleted: #f07f8a;
+  --mark-bg: rgba(255, 208, 0, 0.32);
+}
+:root[data-theme='light'] {
+  --hl-comment: #7a8190;
+  --hl-keyword: #8431c5;
+  --hl-string: #2f7d32;
+  --hl-regexp: #b5540d;
+  --hl-number: #b5540d;
+  --hl-function: #2459c9;
+  --hl-variable: #946200;
+  --hl-type: #0b7d76;
+  --hl-property: #1b6aa5;
+  --hl-tag: #c2283a;
+  --hl-operator: #55617a;
+  --hl-inserted: #23803a;
+  --hl-deleted: #c2283a;
+  --mark-bg: rgba(255, 214, 0, 0.5);
+}
+
+/* ---------- Okuma görünümü ---------- */
+
+.markdown mark { background: var(--mark-bg); color: inherit; border-radius: 3px; padding: 1px 2px; }
+
+.markdown .footnote-ref { font-size: 0.75em; line-height: 0; }
+.markdown .footnote-ref > a { padding: 0 2px; border-radius: 3px; }
+.markdown .footnotes-sep { margin-top: 2.2em; }
+.markdown .footnotes { font-size: 0.9em; color: var(--muted); }
+.markdown .footnotes p { margin-top: 0.3em; margin-bottom: 0.3em; }
+.markdown .footnote-backref { margin-left: 4px; font-family: var(--mono); }
+.markdown .footnote-item { border-radius: 4px; }
+.markdown .footnote-flash { animation: footnote-flash 1.4s ease-out; }
+@keyframes footnote-flash {
+  from { background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); }
+  to { background: transparent; box-shadow: 0 0 0 3px transparent; }
+}
+
+.markdown .hljs-comment, .markdown .hljs-quote { color: var(--hl-comment); font-style: italic; }
+.markdown .hljs-keyword, .markdown .hljs-selector-tag, .markdown .hljs-doctag { color: var(--hl-keyword); }
+.markdown .hljs-string, .markdown .hljs-char, .markdown .hljs-template-tag { color: var(--hl-string); }
+.markdown .hljs-regexp, .markdown .hljs-link { color: var(--hl-regexp); }
+.markdown .hljs-number, .markdown .hljs-literal, .markdown .hljs-symbol, .markdown .hljs-bullet { color: var(--hl-number); }
+.markdown .hljs-title, .markdown .hljs-title.function_, .markdown .hljs-section { color: var(--hl-function); }
+.markdown .hljs-variable, .markdown .hljs-template-variable { color: var(--hl-variable); }
+.markdown .hljs-type, .markdown .hljs-built_in, .markdown .hljs-title.class_, .markdown .hljs-selector-class, .markdown .hljs-selector-id { color: var(--hl-type); }
+.markdown .hljs-attr, .markdown .hljs-attribute, .markdown .hljs-property, .markdown .hljs-selector-attr, .markdown .hljs-selector-pseudo { color: var(--hl-property); }
+.markdown .hljs-name, .markdown .hljs-tag { color: var(--hl-tag); }
+.markdown .hljs-operator, .markdown .hljs-punctuation, .markdown .hljs-meta { color: var(--hl-operator); }
+.markdown .hljs-params, .markdown .hljs-subst { color: var(--text); }
+.markdown .hljs-addition { color: var(--hl-inserted); }
+.markdown .hljs-deletion { color: var(--hl-deleted); }
+.markdown .hljs-emphasis { font-style: italic; }
+.markdown .hljs-strong { font-weight: 700; }
+
+/* ---------- Editör / canlı önizleme ---------- */
+
+.cm-highlight { background: var(--mark-bg); border-radius: 3px; padding: 1px 0; }
+.cm-comment, .cm-comment span { color: var(--faint) !important; }
+.cm-comment { font-style: italic; }
+.cm-footnote-ref { color: var(--accent); font-size: 0.75em; vertical-align: super; line-height: 0; padding: 0 1px; }
+.cm-footnote-def { color: var(--accent); font-family: var(--mono); font-size: 0.88em; }
+
+/* Kod bloğu satırı eşaralıklıdır; içindeki renkli parçalar yazı tipini ve boyutunu satırdan alır. */
+.cm-editor .cm-line.cm-code-line { font-family: var(--mono); font-size: 0.88em; }
+.cm-editor .cm-line.cm-code-line span { font-family: inherit; font-size: inherit; }
+/* Canlı önizlemede frontmatter tek renk kalır. */
+.cm-editor .cm-line.cm-frontmatter span:not(.cm-tag):not(.cm-wikilink):not(.cm-live-link) { color: inherit; }
