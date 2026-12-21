@@ -9,7 +9,7 @@
     "dev": "node scripts/dev.js",
     "build": "vite build",
     "start": "vite build && electron .",
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
     "typecheck": "tsc --noEmit",
     "dist:win": "vite build && electron-builder --win --x64 --publish never"
   },

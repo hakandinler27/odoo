@@ -1,0 +1,208 @@
+/* Dokunmatik yerleşim. Her kural `html.mobile` altındadır; sınıfı yalnız mobil açılış (src/mobile/boot.ts)
+   ekler, masaüstü etkilenmez. Öğeler masaüstüyle aynıdır: paneller çekmeceye, sekmeler alt sayfaya dönüşür. */
+
+html.mobile,
+html.mobile body { height: var(--m-vh, 100dvh); overscroll-behavior: none; }
+html.mobile body {
+  /* Ayarlardaki arayüz yazı boyutu geçerli kalır; dokunmatik için biraz büyütülür. */
+  font-size: calc(var(--ui-size, 13.5px) + 1.5px);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+html.mobile ::-webkit-scrollbar { width: 4px; height: 4px; }
+
+/* Tek sütun: yan paneller ızgaradan çıkar (aşağıda çekmece olurlar). */
+html.mobile #app,
+html.mobile #app.no-left,
+html.mobile #app.no-right,
+html.mobile #app.no-left.no-right { grid-template-columns: minmax(0, 1fr); }
+html.mobile #app > main { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+html.mobile #welcome { padding-top: calc(24px + env(safe-area-inset-top)); }
+
+/* Masaüstüne özgü olanlar: boyutlandırma tutamaçları, sekme çubuğu, yan bölmeler, kısayol ipuçları, üzerine gelince önizleme. */
+html.mobile .resizer,
+html.mobile #tabbar,
+html.mobile #mode-btns,
+html.mobile #side-btn,
+html.mobile #nav-fwd,
+html.mobile .side-pane,
+html.mobile kbd,
+html.mobile .modal .hints,
+html.mobile .hover-card,
+html.mobile .graph-hint { display: none !important; }
+
+/* ---------- Çekmeceler ---------- */
+html.mobile #left,
+html.mobile #right,
+html.mobile #app.no-left #left,
+html.mobile #app.no-right #right {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: min(86vw, 340px);
+  z-index: 12;
+  visibility: visible;
+  transition: transform 0.2s ease;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: none;
+}
+html.mobile #left { left: 0; transform: translateX(-102%); border-right: 1px solid var(--border); padding-left: env(safe-area-inset-left); }
+html.mobile #right { right: 0; transform: translateX(102%); border-left: 1px solid var(--border); padding-right: env(safe-area-inset-right); }
+html.mobile.m-left #left,
+html.mobile.m-right #right { transform: none; box-shadow: var(--shadow); }
+#m-backdrop { display: none; }
+html.mobile #m-backdrop { position: fixed; inset: 0; z-index: 11; background: rgba(0, 0, 0, 0.45); }
+html.mobile.m-left #m-backdrop,
+html.mobile.m-right #m-backdrop { display: block; }
+
+/* ---------- Dokunma hedefleri ---------- */
+html.mobile .icon-btn { width: 40px; height: 40px; flex: none; }
+html.mobile .icon-btn > .icon { width: 20px; height: 20px; }
+html.mobile input:not([type='checkbox']),
+html.mobile select,
+html.mobile textarea { font-size: 16px; }
+html.mobile input:not([type='checkbox']) { padding: 9px 12px; }
+html.mobile .toolbar { padding: 6px 6px 4px; gap: 0; }
+html.mobile .tabs { margin: 0 8px 6px; }
+html.mobile .tabs.segmented button { padding: 8px 2px; font-size: 13px; }
+html.mobile .segmented button { padding: 7px 12px; font-size: 13.5px; }
+html.mobile .pane { padding: 2px 6px 24px; }
+html.mobile .tree-row { height: 40px; font-size: 15px; padding: 0 10px; gap: 5px; }
+html.mobile .tree-row.file { padding-left: 30px; }
+html.mobile .tree-children { margin-left: 18px; }
+html.mobile .result { padding: 10px; }
+html.mobile .result .line { font-size: 13px; padding: 5px 0 5px 8px; }
+html.mobile #left footer { padding: 6px; }
+html.mobile #vault-btn { min-height: 40px; }
+html.mobile .right-scroll { font-size: 14.5px; }
+html.mobile .right-scroll section > div > * { min-height: 34px; }
+
+/* ---------- Üst çubuk ---------- */
+html.mobile #topbar { height: 48px; padding: 0 4px; gap: 0; }
+html.mobile #toggle-left.on,
+html.mobile #toggle-right.on { color: var(--muted); background: transparent; }
+html.mobile #crumbs { justify-content: flex-start; padding: 0 4px; font-size: 16px; }
+html.mobile #note-dir { display: none; }
+html.mobile #note-title { padding: 6px; }
+html.mobile #m-tabs-btn .m-tab-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1.8px solid currentColor;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+html.mobile #statusbar { height: 22px; padding: 0 12px; }
+html.mobile.m-editing #statusbar,
+html.mobile.m-kb #statusbar { display: none; }
+
+/* ---------- Editör ve önizleme ---------- */
+html.mobile .cm-editor .cm-scroller { font-size: calc(var(--editor-size, 15.5px) + 0.5px); line-height: 1.65; }
+html.mobile .cm-editor .cm-content { padding: 14px 0 45vh; }
+html.mobile .cm-editor .cm-line { padding: 0 16px; }
+html.mobile .cm-editor .cm-line.cm-codeblock { background-position: 8px 0; background-size: calc(100% - 16px) 100%; }
+html.mobile .cm-editor .cm-line.cm-live-quote { background-position: 16px 0; padding-left: 30px; }
+html.mobile .cm-live-task,
+html.mobile .markdown li.task input { width: 20px; height: 20px; vertical-align: -4px; margin-right: 8px; }
+html.mobile #preview { padding: 16px 16px 45vh; }
+html.mobile #preview.markdown { font-size: calc(var(--editor-size, 15.5px) + 0.5px); }
+html.mobile .cm-tooltip-autocomplete ul { font-size: 15px; max-height: 40vh !important; }
+html.mobile .cm-tooltip-autocomplete ul li { padding: 9px 12px !important; }
+html.mobile .empty-actions { width: min(300px, 86vw); }
+html.mobile .empty-actions button { padding: 12px; font-size: 15px; }
+html.mobile .canvas-viewport,
+html.mobile #graph canvas { touch-action: none; }
+
+/* ---------- Klavye üstü araç çubuğu ---------- */
+#m-toolbar { display: none; }
+html.mobile #m-toolbar:not([hidden]) {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--bg-side);
+  border-top: 1px solid var(--border);
+}
+html.mobile #m-toolbar::-webkit-scrollbar { display: none; }
+html.mobile #m-toolbar button { flex: none; min-width: 42px; height: 40px; padding: 0 8px; font-size: 18px; line-height: 1; color: var(--text); }
+html.mobile #m-toolbar button.b { font-weight: 700; }
+html.mobile #m-toolbar button.i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; }
+html.mobile #m-toolbar button[data-act='link'] { font-family: var(--mono); font-size: 15px; letter-spacing: -1px; }
+
+/* ---------- Pencereler, menüler, bildirimler ---------- */
+html.mobile .overlay { padding: calc(10px + env(safe-area-inset-top)) 8px 8px; backdrop-filter: none; }
+html.mobile .modal { width: 100%; max-width: 580px; max-height: calc(var(--m-vh, 100dvh) - 20px - env(safe-area-inset-top)); overflow-y: auto; }
+html.mobile .modal h4 { font-size: 14px; }
+html.mobile .modal .list { max-height: min(46vh, calc(var(--m-vh, 100dvh) - 150px)); }
+html.mobile .modal .list .row { padding: 12px 10px; font-size: 15px; }
+html.mobile .modal .actions { flex-wrap: wrap; }
+html.mobile .modal .actions button { min-height: 40px; padding: 8px 14px; }
+
+/* Büyük pencereler (ayarlar, dosya kurtarma, karşılaştırma) ekranı doldurur. */
+html.mobile .overlay:has(> .modal.settings) { padding-top: calc(10px + env(safe-area-inset-top)); }
+html.mobile .modal.settings,
+html.mobile .modal.history,
+html.mobile .modal.compare { width: 100%; height: calc(var(--m-vh, 100dvh) - 20px - env(safe-area-inset-top)); margin-top: 0; }
+/* Ayarlar: bölüm listesi yatay bir şerit olur, ayar satırları dar ekranda alt alta kırılır. */
+html.mobile .modal.settings { display: flex; flex-direction: column; overflow: hidden; }
+html.mobile .settings-nav { flex: none; flex-direction: row; gap: 4px; padding: 8px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+html.mobile .settings-nav::-webkit-scrollbar { display: none; }
+html.mobile .modal.settings .settings-nav h4 { display: none; }
+html.mobile .settings-nav button { flex: none; padding: 9px 12px; white-space: nowrap; }
+html.mobile .settings-main { flex: 1; }
+html.mobile .settings-main > header { padding: 6px 6px 6px 16px; }
+html.mobile .settings-body { padding: 4px 16px 24px; }
+html.mobile .setting { flex-wrap: wrap; gap: 8px 16px; }
+html.mobile .setting .info { flex: 1 1 55%; }
+html.mobile .setting .control { max-width: 100%; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-start; }
+html.mobile .settings .desc { font-size: 13px; }
+html.mobile .settings input.switch { width: 44px; height: 26px; border-radius: 13px; }
+html.mobile .settings input.switch::after { width: 20px; height: 20px; }
+html.mobile .settings input.switch:checked::after { transform: translateX(18px); }
+html.mobile .swatches { justify-content: flex-start; gap: 12px; }
+html.mobile .swatches .swatch { width: 30px; height: 30px; }
+html.mobile .swatches input[type='color'] { width: 34px; height: 34px; padding: 0; }
+html.mobile .modal.plugins button { min-height: 38px; }
+html.mobile .ctx-menu { min-width: 220px; max-width: calc(100vw - 16px); max-height: calc(var(--m-vh, 100dvh) - 16px); overflow-y: auto; padding: 6px; border-radius: 12px; }
+html.mobile .ctx-menu div { padding: 12px 14px; font-size: 15px; }
+html.mobile #toasts { left: 12px; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); align-items: center; }
+
+/* Alt sayfa (⋮ menüsü, sekmeler) */
+html.mobile .m-sheet-overlay { position: fixed; inset: 0; z-index: 18; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.45); animation: fade 0.12s; }
+html.mobile .m-sheet {
+  width: 100%;
+  max-height: 82%;
+  overflow-y: auto;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  padding: 6px 8px calc(10px + env(safe-area-inset-bottom));
+  box-shadow: var(--shadow);
+}
+html.mobile .m-sheet-title { padding: 8px 10px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--faint); }
+html.mobile .m-sheet hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+html.mobile .m-item { display: block; width: 100%; text-align: left; padding: 13px 12px; font-size: 15.5px; }
+html.mobile .m-modes { display: flex; margin: 2px 4px 8px; }
+html.mobile .m-modes button { flex: 1; padding: 10px 4px; font-size: 14.5px; }
+html.mobile .m-tab { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; min-height: 48px; border-radius: var(--radius); font-size: 15.5px; }
+html.mobile .m-tab.active { background: var(--accent-soft); color: var(--accent); }
+html.mobile .m-tab-title { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.mobile .m-tab-path { flex: 1; min-width: 0; color: var(--faint); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.mobile .m-tab-close { flex: none; width: 40px; height: 40px; padding: 0; font-size: 22px; line-height: 1; color: var(--muted); }
+
+/* Kasalar penceresi */
+html.mobile .vault-list .row { align-items: center; }
+html.mobile .vault-list .row > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+html.mobile .vault-list .vault-del { color: var(--danger); border: 1px solid var(--border); }
+html.mobile .vault-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+html.mobile .vault-actions button { border: 1px solid var(--border); min-height: 44px; }
+html.mobile .vault-list .vault-del { min-height: 36px; }
+html.mobile .vault-note { margin: 12px 4px 2px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }

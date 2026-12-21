@@ -391,6 +391,100 @@ dışa aktarmada temizlenir.
 Sınırlar: canvas dosyaları ve notlara gömülmemiş ekler siteye girmez; tablo bloklarındaki
 “bağlantılar / geri bağlantılar” sütunları kasadaki sayıları gösterir.
 
+## Mobil (Android)
+
+Aynı arayüz ve aynı not mantığı, [Capacitor](https://capacitorjs.com) kabuğu içinde Android'de de
+çalışacak biçimde derlenebilir. **Bu sürüm henüz gerçek bir telefonda çalıştırılmadı**: arayüz
+yalnızca masaüstü Chromium'da telefon boyutunda (Pixel 7 öykünmesi, dokunmatik) denendi, APK ise
+bu depoda hiç derlenmedi (derleme ortamında Android SDK yoktu). İlk kurulumda pürüz çıkması beklenir.
+
+### APK'yı edinme ve kurma
+
+1. GitHub'da **Actions → "Android APK (hata ayıklama)" → Run workflow**. İş bitince sayfanın altındaki
+   `Defter-Android` paketini indir; içinden `app-debug.apk` çıkar.
+2. APK'yı telefona aktar (kablo, e-posta, bulut…), dosya yöneticisinden dokun ve "bilinmeyen
+   kaynaklardan yükleme"ye izin ver. Android 8 (API 26) ve üstü gerekir.
+3. APK depodaki sabit hata ayıklama anahtarıyla (`mobile/android/app/debug.keystore`) imzalanır;
+   bu yüzden sonraki derlemeler eskisinin üzerine, notlar silinmeden kurulur. Uygulamayı
+   **kaldırırsan notlar da silinir** — önce zip olarak dışa aktar.
+
+Kendi bilgisayarında derlemek için Node 24+, JDK 21 ve Android SDK gerekir:
+
+```
+npm ci                      # depo kökünde
+cd mobile && npm ci
+npm run apk                 # www/ derle → cap sync → gradlew assembleDebug
+```
+
+`npm run dev` (mobile/ içinde) aynı arayüzü tarayıcıda açar; Capacitor yokken notlar tarayıcının
+IndexedDB deposunda tutulur. Bu yol yalnızca geliştirme ve deneme içindir.
+
+### Notlar telefonda nerede durur, nasıl taşınır
+
+Kasalar uygulamanın **özel deposunda** (`files/vaults/<kasa adı>/`) durur; depolama izni istenmez,
+başka uygulamalar bu klasörü göremez. Telefonda bir klasörü kasa olarak seçmek (SAF) **yoktur**.
+Notları taşımanın yolu zip'tir — sol çekmecenin altındaki kasa adına dokununca açılan pencereden:
+
+- **Zip'ten içe aktar**: bilgisayardaki kasa klasörünü zip'le, telefona gönder, burada seç. Yeni bir
+  kasa olarak açılır (var olan kasanın üzerine yazmaz).
+- **Zip olarak dışa aktar**: kasayı (`.defter/` ve `.trash/` dahil) zip'leyip Android paylaşım
+  penceresine verir; Drive'a, e-postaya ya da dosyalara kaydedebilirsin.
+
+Masaüstüyle otomatik eşitleme yoktur. Masaüstündeki git eşitlemesi telefonda çalışmaz (uygulama
+içinde git yok); iki yönlü taşıma elle, zip'le yapılır ve çakışmaları birleştirmez.
+
+### Telefonda çalışanlar
+
+Not oluşturma/düzenleme (canlı önizleme, kaynak, okuma), wikilink'ler ve tamamlama, geri
+bağlantılar, etiketler, arama, hızlı geçiş, komut paleti, yer imleri, günlük not, şablonlar,
+yeniden adlandırınca bağlantıların güncellenmesi, dosya kurtarma (eski sürümler), graf (tek
+parmakla sürükleme, iki parmakla yakınlaştırma), canvas (iki parmakla kaydırma/yakınlaştırma),
+veritabanı görünümü, ayarlar ve temalar, CSS parçacıkları, gömülü görseller/PDF/ses/video.
+
+Dokunmatik düzen: tek sütun; dosya ağacı ve sağ panel kenardan kaydırılarak ya da üst çubuktaki
+düğmelerle açılan çekmecelerdir; sekmeler üstteki sayaç düğmesinden açılan listeden değiştirilir;
+`⋮` menüsünde komut paleti, hızlı geçiş, arama ve görünüm kipleri vardır; uzun basma sağ tık
+menüsünü açar; klavye açıkken üstünde biçim çubuğu (geri al/yinele, kalın, italik, başlık, liste,
+görev, `[[`, `#`, girinti) görünür. Android geri tuşu sırayla açık pencereyi, çekmeceyi kapatır,
+sonra gezinme geçmişinde geri gider.
+
+### Telefonda olmayanlar
+
+- Yan bölmeler, bölünmüş görünüm ve ek pencereler (menülerden çıkarıldı).
+- PDF'e aktarma ve yazdırma (cihazda "desteklenmiyor" bildirimi verir).
+- Otomatik güncelleme: yeni APK'yı elle kurarsın.
+- Git eşitlemesi ve site yayınlama gibi masaüstüne özgü işlemler: çağrılırsa hata vermek yerine
+  "mobil sürümde yok" bildirimi gösterir.
+- "Sistemde aç / klasörde göster": bunun yerine dosya Android paylaşım penceresine verilir.
+- Dosya izleme: uygulama dışından değişen dosya olmaz; yine de uygulamaya dönünce ve kasa
+  penceresindeki **Yenile** ile kasa yeniden taranır.
+- Eklentiler yalnızca tek dosyalıksa çalışır (kod blob olarak yüklenir, `import './baska.js'`
+  çözülmez); eklenti/parçacık klasörünü dosya yöneticisinde açmak yoktur.
+- Dosya ağacında sürükle-bırakla taşıma (dokunmatikte HTML5 sürükleme yok): "Yeniden adlandır /
+  taşı" kullanılır.
+- Çöp kutusu sistemin değil kasanın içindeki `.trash/` klasörüdür.
+
+Bilinen riskler: kenar kaydırma hareketi Android'in hareketle gezinmesiyle çakışabilir (üst
+çubuktaki düğmeler her zaman çalışır); klavye açılınca yerleşim ve çentik boşlukları gerçek cihazda
+doğrulanmadı; çok büyük kasalarda ilk tarama yavaş olabilir (her dosya köprü üzerinden okunur).
+
+### iOS
+
+Denenmedi. Gerekenler: Xcode kurulu bir Mac, `cd mobile && npm i @capacitor/ios && npx cap add ios`,
+ardından Xcode'dan imzalayıp cihaza yüklemek (ücretsiz Apple hesabıyla 7 günde bir yeniden imzalama
+gerekir). Kod tarafında `mobile/src/capacitor.ts` aynı eklentileri kullandığı için değişiklik
+beklenmez, ama doğrulanmadı.
+
+### Mobil kodun yeri
+
+```
+shared/core/           Kasa mantığı (dosya sistemi arayüzü üzerinden; Node'a bağlı değil) + zip
+electron/node-fs.js    Masaüstü için dosya sistemi bağdaştırıcısı
+src/vault-url.ts       vault-file:// ve eklenti adresleri için tek yardımcı
+src/mobile/            window.api'nin mobil karşılığı, dokunmatik kabuk, biçim çubuğu, mobile.css
+mobile/                Capacitor projesi: kendi package.json'ı, Vite girişi, android/
+```
+
 ## Yapı
 
 ```
@@ -461,7 +555,7 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Obsidian eklentileriyle tam uyumluluk (yalnız yukarıdaki alt küme) ve mobil sürüm.
+Obsidian eklentileriyle tam uyumluluk (yalnız yukarıdaki alt küme) ve iOS sürümü.
 
 Bölmeler Obsidian'daki kadar serbest değildir: ana bölmenin sağına en çok üç yan bölme dizilir.
 İstenen yerden yatay/dikey bölünen bölme ağaçları, yan bölmelerin içinde sekmeler ve sekmeleri

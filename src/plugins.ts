@@ -2,6 +2,7 @@
 // kaydettikleri her şeyi (komut, işleyici, öğe, stil) eklenti kapatılınca geri alır.
 import { comboOf, normalizeKeys } from '../shared/hotkeys.js';
 import type { PluginInfo } from './types';
+import { pluginModuleUrl } from './vault-url';
 
 type Fn = (...args: any[]) => unknown;
 export type PluginEvent = 'note-open' | 'note-change' | 'note-save' | 'vault-change';
@@ -164,7 +165,7 @@ export function createPlugins(host: PluginHost) {
     loaded.set(info.id, { info, dispose });
     try {
       // Her yüklemede farklı adres: dosya değiştiyse yeni sürüm alınır.
-      const url = `defter-plugin://p/${info.entry.split('/').map(encodeURIComponent).join('/')}?v=${Date.now()}`;
+      const url = await pluginModuleUrl(info.entry);
       const mod = await import(/* @vite-ignore */ url);
       const activate = mod.activate ?? mod.default;
       if (typeof activate !== 'function') throw new Error('"activate" adlı bir işlev dışa aktarılmalı');

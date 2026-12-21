@@ -7,12 +7,14 @@ import { isStreamedPath } from '../shared/media.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { propsHtml } from './props';
 import { mathHtml } from './rich';
+import { vaultUrl } from './vault-url';
 import './styles/markdown-extras.css';
 
 export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 const TAG = /^#(?!\d+(?:\s|$))([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/u;
 
-export const vaultUrl = (path: string) => 'vault-file://v/' + path.split('/').map(encodeURIComponent).join('/');
+// Kasa dosyası adresleri tek yerden üretilir (src/vault-url.ts); eski içe aktarmalar için buradan da verilir.
+export { vaultUrl };
 
 type Resolve = (target: string, from: string) => string | null;
 

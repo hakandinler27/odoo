@@ -1,0 +1,25 @@
+{
+  "name": "defter-mobile",
+  "version": "0.1.0",
+  "description": "Defter'in Android kabuğu (Capacitor). Arayüz ve not mantığı depo kökündeki src/ ve shared/ ile ortaktır.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --config vite.config.ts",
+    "dev": "vite --config vite.config.ts",
+    "sync": "cap sync android",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "apk": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/app-launcher": "^9.0.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

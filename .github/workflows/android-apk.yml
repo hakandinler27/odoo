@@ -1,0 +1,60 @@
+name: Android APK (hata ayıklama)
+
+# Yalnız elle başlatılır. Gizli anahtar gerektirmez: APK depodaki sabit hata ayıklama anahtarıyla imzalanır.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Capacitor 9 CLI Node >= 24 ister.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      # Capacitor 9 / Android Gradle Plugin 9 JDK 21 ister (17 yetmez).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # SDK lisanslarını kabul eder; eksik platform ve build-tools paketlerini Gradle kendisi indirir.
+      - uses: android-actions/setup-android@v3
+
+      # Arayüz kökteki bağımlılıklarla (vite, codemirror, markdown-it…) derlenir; Electron ikilisi gerekmez.
+      - name: Kök bağımlılıklar
+        run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+      - name: Mobil bağımlılıklar
+        working-directory: mobile
+        run: npm ci
+
+      - name: Web varlıklarını derle
+        working-directory: mobile
+        run: npm run build
+
+      - name: Android projesine eşitle
+        working-directory: mobile
+        run: npx cap sync android
+
+      - name: APK derle
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Defter-Android
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
