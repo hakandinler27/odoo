@@ -77,6 +77,11 @@ export interface ReplaceResult {
   failed: { path: string; error: string }[];
   reason?: string;
 }
+/** `.defter/snippets/<name>.css` dosyası */
+export interface SnippetInfo {
+  name: string;
+  css: string;
+}
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -85,7 +90,7 @@ export interface Api {
   writeNote(path: string, content: string): Promise<void>;
   createNote(path: string, content?: string): Promise<string>;
   createFolder(path: string): Promise<void>;
-  saveAttachment(name: string, bytes: ArrayBuffer): Promise<string>;
+  saveAttachment(name: string, bytes: ArrayBuffer, dir?: string): Promise<string>;
   rename(from: string, to: string): Promise<string[]>;
   remove(path: string): Promise<void>;
   backlinks(path: string): Promise<{ path: string; lines: LineHit[] }[]>;
@@ -115,6 +120,8 @@ export interface Api {
   openPluginFolder(): Promise<string>;
   openExternal(url: string): Promise<void>;
   openFile(path: string): Promise<string>;
+  listSnippets(): Promise<SnippetInfo[]>;
+  openSnippetFolder(): Promise<string>;
   onVaultChanged(cb: (paths: string[]) => void): () => void;
 }
 declare global {

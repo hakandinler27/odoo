@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSamplePlugin, listPlugins, pluginDir, servePlugin } from './plugins.js';
+import { listSnippets, snippetDir } from './snippets.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -74,10 +75,12 @@ function registerIpc() {
   handle('note:write', (rel, content) => requireVault().write(rel, String(content)));
   handle('note:create', (rel, content) => requireVault().create(rel, content ?? ''));
   handle('folder:create', (rel) => requireVault().mkdir(rel));
-  handle('attachment:save', (name, bytes) => {
+  handle('attachment:save', (name, bytes, dir) => {
     const data = Buffer.from(bytes);
     if (data.length > 50 * 1024 * 1024) throw new Error('Dosya çok büyük (en çok 50 MB)');
-    return requireVault().saveAttachment(name, data);
+    // dir: ayarlardaki ek klasörü (verilmezse kasanın varsayılanı).
+    const folder = typeof dir === 'string' ? dir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').trim() : '';
+    return requireVault().saveAttachment(name, data, folder || undefined);
   });
   handle('entry:rename', (from, to) => requireVault().rename(from, to));
   handle('entry:delete', async (rel) => {
@@ -156,6 +159,12 @@ function registerIpc() {
     if (/^(https?|mailto):/i.test(url)) return shell.openExternal(url);
   });
   handle('shell:openFile', (rel) => shell.openPath(requireVault().abs(rel)));
+  handle('snippets:list', () => listSnippets(requireVault().root));
+  handle('snippets:openFolder', async () => {
+    const dir = snippetDir(requireVault().root);
+    await fs.mkdir(dir, { recursive: true });
+    return shell.openPath(dir);
+  });
 }
 
 function registerProtocol() {

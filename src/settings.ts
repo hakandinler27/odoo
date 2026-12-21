@@ -1,0 +1,726 @@
+// Ayarlar: uygulama genelindeki tercihler (localStorage), özelleştirilebilir kısayollar,
+// kasadaki CSS parçacıkları ve bunların düzenlendiği pencere.
+import {
+  assign,
+  buildTable,
+  comboOf,
+  conflictsFor,
+  editorUse,
+  findCommand,
+  formatKeys,
+  isAltGr,
+  RESERVED_KEYS,
+  validateCombo,
+} from '../shared/hotkeys.js';
+import { icon } from './icons';
+import './styles/settings.css';
+import type { SnippetInfo } from './types';
+import { h, openModal, toast } from './ui';
+
+type Theme = 'system' | 'light' | 'dark';
+type ViewMode = 'live' | 'edit' | 'split' | 'preview';
+
+export interface Prefs {
+  /** Vurgu rengi (#rrggbb); boşsa temanın kendi moru. */
+  accent: string;
+  uiFontSize: number;
+  /** Editör ve okuma görünümü yazı boyutu. */
+  fontSize: number;
+  fontFamily: 'system' | 'serif' | 'mono' | 'custom';
+  fontCustom: string;
+  /** Satırlar okunabilir bir genişlikte tutulsun mu (kapalıysa bölmenin tamamı kullanılır). */
+  readable: boolean;
+  lineWidth: number;
+  /** Oturum başında açılacak görünüm; 'last' en son kullanılanı sürdürür. */
+  defaultMode: 'last' | ViewMode;
+  spellcheck: boolean;
+  lineNumbers: boolean;
+  autosaveDelay: number;
+  attachmentDir: string;
+  templateDir: string;
+  dailyDir: string;
+  dailyFormat: string;
+  /** Komut kimliği -> kısayol; boş metin "kısayol kaldırıldı" demektir. */
+  hotkeys: Record<string, string>;
+}
+
+/** Her varsayılan, ayarlar ekranı gelmeden önceki davranışla aynıdır. */
+export const DEFAULTS: Prefs = {
+  accent: '',
+  uiFontSize: 13.5,
+  fontSize: 15.5,
+  fontFamily: 'system',
+  fontCustom: '',
+  readable: true,
+  lineWidth: 720,
+  defaultMode: 'last',
+  spellcheck: false,
+  lineNumbers: false,
+  autosaveDelay: 400,
+  attachmentDir: 'Ekler',
+  templateDir: 'Şablonlar',
+  dailyDir: 'Günlük',
+  dailyFormat: 'YYYY-MM-DD',
+  hotkeys: {},
+};
+
+export interface SettingsCommand {
+  id: string;
+  label: string;
+  keys?: string | string[];
+  /** Eklentiden gelen komut (listede rozetle gösterilir). */
+  plugin?: boolean;
+}
+
+export interface SettingsHost {
+  /** Kısayol atanabilen bütün komutlar, varsayılan kısayollarıyla. Çözümlemede öndeki kazanır. */
+  commands(): SettingsCommand[];
+  vaultRoot(): string | null;
+  /** Tema değişti: düğme ikonu ve temaya bağlı çizimler yenilensin. */
+  themeChanged(): void;
+  /** Tercihler değişti: editör seçenekleri ve klasör adları yeniden okunsun. */
+  changed(): void;
+}
+
+const KEY = 'settings';
+const INVALID_NAME = /[\\:*?"<>|#^[\]]/;
+const clamp = (value: unknown, min: number, max: number, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
+
+/** Klasör adını düzeltir ("/Ekler/" -> "Ekler"); kasada kullanılamayacaksa null döner. */
+function cleanDir(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const parts = value.replace(/\\/g, '/').split('/').map((p) => p.trim()).filter(Boolean);
+  if (!parts.length || parts.some((p) => p.startsWith('.') || INVALID_NAME.test(p))) return null;
+  return parts.join('/');
+}
+
+const DATE_TOKENS = /YYYY|YY|MM|DD|M|D/g;
+export function formatDate(format: string, d = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const values: Record<string, string> = {
+    YYYY: String(d.getFullYear()),
+    YY: String(d.getFullYear()).slice(-2),
+    MM: pad(d.getMonth() + 1),
+    M: String(d.getMonth() + 1),
+    DD: pad(d.getDate()),
+    D: String(d.getDate()),
+  };
+  return format.replace(DATE_TOKENS, (token) => values[token]);
+}
+/** Günlük not adı biçimi geçerli mi: tarih içermeli ve dosya adı (ya da alt klasör/ad) olabilmeli. */
+function cleanDateFormat(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim() || !/YYYY|YY|MM|DD|M|D/.test(value)) return null;
+  return cleanDir(formatDate(value.trim())) ? value.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') : null;
+}
+
+function sanitize(raw: Partial<Record<keyof Prefs, unknown>>): Prefs {
+  const d = DEFAULTS;
+  const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T) =>
+    allowed.includes(value as T) ? (value as T) : fallback;
+  const hotkeys: Record<string, string> = {};
+  if (raw.hotkeys && typeof raw.hotkeys === 'object') {
+    for (const [id, keys] of Object.entries(raw.hotkeys as object)) if (typeof keys === 'string') hotkeys[id] = keys;
+  }
+  return {
+    accent: typeof raw.accent === 'string' && /^#[0-9a-f]{6}$/i.test(raw.accent) ? raw.accent.toLowerCase() : '',
+    uiFontSize: clamp(raw.uiFontSize, 11, 20, d.uiFontSize),
+    fontSize: clamp(raw.fontSize, 11, 28, d.fontSize),
+    fontFamily: oneOf(raw.fontFamily, ['system', 'serif', 'mono', 'custom'] as const, d.fontFamily),
+    fontCustom: typeof raw.fontCustom === 'string' ? raw.fontCustom.replace(/["'`;{}<>\\]/g, '').trim().slice(0, 120) : '',
+    readable: typeof raw.readable === 'boolean' ? raw.readable : d.readable,
+    lineWidth: Math.round(clamp(raw.lineWidth, 400, 1600, d.lineWidth)),
+    defaultMode: oneOf(raw.defaultMode, ['last', 'live', 'edit', 'split', 'preview'] as const, d.defaultMode),
+    spellcheck: typeof raw.spellcheck === 'boolean' ? raw.spellcheck : d.spellcheck,
+    lineNumbers: typeof raw.lineNumbers === 'boolean' ? raw.lineNumbers : d.lineNumbers,
+    autosaveDelay: Math.round(clamp(raw.autosaveDelay, 100, 60000, d.autosaveDelay)),
+    attachmentDir: cleanDir(raw.attachmentDir) ?? d.attachmentDir,
+    templateDir: cleanDir(raw.templateDir) ?? d.templateDir,
+    dailyDir: cleanDir(raw.dailyDir) ?? d.dailyDir,
+    dailyFormat: cleanDateFormat(raw.dailyFormat) ?? d.dailyFormat,
+    hotkeys,
+  };
+}
+
+function load(): Prefs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return sanitize(raw && typeof raw === 'object' ? raw : {});
+  } catch {
+    return sanitize({});
+  }
+}
+
+let current = load();
+let host: SettingsHost | null = null;
+
+/** Geçerli tercihler. */
+export const prefs = (): Readonly<Prefs> => current;
+
+function update(patch: Partial<Prefs>) {
+  current = sanitize({ ...current, ...patch });
+  localStorage.setItem(KEY, JSON.stringify(current));
+  applyAppearance();
+  host?.changed();
+}
+
+/** Bugünün (ya da verilen günün) günlük not adı. */
+export const dailyName = (d = new Date()) => formatDate(current.dailyFormat, d);
+
+/** Otomatik kaydetme için gecikmeli çağrı; gecikme her seferinde ayarlardan okunur. */
+export function autosave(fn: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return () => {
+    clearTimeout(timer);
+    timer = setTimeout(fn, current.autosaveDelay);
+  };
+}
+
+// ---------- Görünüm ----------
+
+// Tema, alt köşedeki ay/güneş düğmesiyle aynı anahtarda durur: kayıt yoksa sistem teması izlenir.
+function getTheme(): Theme {
+  try {
+    const value = JSON.parse(localStorage.getItem('theme') ?? 'null');
+    return value === 'light' || value === 'dark' ? value : 'system';
+  } catch {
+    return 'system';
+  }
+}
+function setTheme(theme: Theme) {
+  if (theme === 'system') localStorage.removeItem('theme');
+  else localStorage.setItem('theme', JSON.stringify(theme));
+  host?.themeChanged();
+}
+
+const ACCENTS: [string, string][] = [
+  ['', 'Mor (varsayılan)'],
+  ['#3b82f6', 'Mavi'],
+  ['#0d9488', 'Turkuaz'],
+  ['#16a34a', 'Yeşil'],
+  ['#d97706', 'Kehribar'],
+  ['#ea580c', 'Turuncu'],
+  ['#dc2626', 'Kırmızı'],
+  ['#db2777', 'Pembe'],
+];
+const DEFAULT_ACCENT = '#6a56e8';
+const FONTS: Record<Prefs['fontFamily'], string> = {
+  system: '',
+  serif: "Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', serif",
+  mono: 'var(--mono)',
+  custom: '',
+};
+
+type Rgb = [number, number, number];
+const toRgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => a.map((v, i) => Math.round(v + (b[i] - v) * t)) as Rgb;
+const toHex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+
+/** Görünüm tercihlerini CSS değişkenleri olarak kök öğeye yazar. */
+function applyAppearance() {
+  const root = document.documentElement;
+  const set = (name: string, value: string | null) => (value ? root.style.setProperty(name, value) : root.style.removeProperty(name));
+  set('--ui-size', current.uiFontSize + 'px');
+  set('--editor-size', current.fontSize + 'px');
+  const custom = current.fontCustom
+    .split(',')
+    .map((f) => f.trim())
+    .filter(Boolean)
+    .map((f) => `'${f}'`)
+    .join(', ');
+  set('--editor-font', current.fontFamily === 'custom' ? (custom ? `${custom}, var(--font)` : null) : FONTS[current.fontFamily] || null);
+  // Kapalıyken sınır görüş alanından geniş olur, yani satırlar bölmeyi doldurur.
+  set('--line-width', current.readable ? current.lineWidth + 'px' : '100vw');
+  // Vurgu rengi temaya göre türetilir: koyu temada biraz açılır, açık temada düğmeler için koyulaştırılır.
+  if (current.accent) {
+    const light = root.dataset.theme === 'light';
+    const base = toRgb(current.accent);
+    const accent = light ? base : mix(base, [255, 255, 255], 0.25);
+    set('--accent', toHex(accent));
+    set('--accent-strong', toHex(light ? mix(base, [0, 0, 0], 0.12) : base));
+    set('--accent-soft', `rgba(${accent.join(', ')}, ${light ? 0.11 : 0.15})`);
+  } else {
+    for (const name of ['--accent', '--accent-strong', '--accent-soft']) set(name, null);
+  }
+}
+applyAppearance();
+new MutationObserver(applyAppearance).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ---------- Kısayollar ----------
+
+const commands = () => host?.commands() ?? [];
+const table = () => buildTable(commands(), current.hotkeys);
+
+/** Klavye olayına bağlı komutun kimliği (yoksa null). */
+export function commandForKey(e: KeyboardEvent): string | null {
+  const combo = comboOf(e);
+  if (!combo || validateCombo(combo)) return null;
+  return findCommand(table(), combo, isAltGr(e));
+}
+
+/** Komutun geçerli kısayolları, gösterilecek biçimde ("Ctrl+P"). */
+export function keysOf(id: string): string[] {
+  return (table().find((b) => b.id === id)?.keys ?? []).map(formatKeys);
+}
+/** İpuçlarında kullanılacak tek kısayol ('' olabilir). */
+export const keyHint = (id: string) => keysOf(id)[0] ?? '';
+
+/** Düğme ipuçlarındaki ve boş ekrandaki kısayol yazılarını geçerli atamalara göre yeniler. */
+const HINTED: [string, string, string][] = [
+  ['new-note', 'new', 'Yeni not'],
+  ['daily', 'daily', 'Bugünün notu'],
+  ['graph-btn', 'graph', 'Graf görünümü'],
+  ['switch-btn', 'switch', 'Hızlı geçiş'],
+  ['tab-new', 'tab', 'Yeni sekme'],
+  ['nav-back', 'back', 'Geri'],
+  ['nav-fwd', 'forward', 'İleri'],
+  ['settings-btn', 'settings', 'Ayarlar'],
+];
+function refreshHints() {
+  for (const [elId, cmd, title] of HINTED) {
+    const el = document.getElementById(elId);
+    const keys = keyHint(cmd);
+    if (el) el.title = keys ? `${title} (${keys})` : title;
+  }
+  for (const btn of document.querySelectorAll<HTMLElement>('.empty-actions [data-cmd]')) {
+    for (const old of btn.querySelectorAll('kbd')) old.remove();
+    const keys = (table().find((b) => b.id === btn.dataset.cmd)?.keys ?? [])[0];
+    if (keys) btn.append(...kbds(keys));
+  }
+}
+
+/** "Ctrl+Shift+P" -> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd> */
+function kbds(combo: string): HTMLElement[] {
+  const parts = combo.split('+');
+  return parts.map((p) => h('kbd', {}, formatKeys(p)));
+}
+
+// ---------- CSS parçacıkları ----------
+
+const snippetKey = (root: string) => 'snippets:' + root;
+function enabledSnippets(root: string): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(snippetKey(root)) ?? '[]');
+    return Array.isArray(list) ? list.filter((n) => typeof n === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Kasadaki parçacıkları okur ve etkin olanları sayfaya uygular (öncekiler kaldırılır). */
+export async function loadSnippets(): Promise<SnippetInfo[]> {
+  const root = host?.vaultRoot() ?? null;
+  const list = root ? await window.api.listSnippets().catch(() => [] as SnippetInfo[]) : [];
+  if ((host?.vaultRoot() ?? null) !== root) return []; // Bu arada kasa değişti; yeni yükleme uygular.
+  for (const el of document.head.querySelectorAll('style[data-snippet]')) el.remove();
+  const enabled = root ? enabledSnippets(root) : [];
+  for (const snippet of list) {
+    if (!enabled.includes(snippet.name)) continue;
+    const el = h('style', { dataset: { snippet: snippet.name } });
+    el.textContent = snippet.css;
+    document.head.append(el);
+  }
+  return list;
+}
+
+// ---------- Kurulum ----------
+
+export function initSettings(appHost: SettingsHost) {
+  host = appHost;
+  refreshHints();
+}
+
+// ---------- Ayarlar penceresi ----------
+
+type SectionId = 'appearance' | 'editor' | 'hotkeys' | 'snippets';
+const SECTIONS: [SectionId, string][] = [
+  ['appearance', 'Görünüm'],
+  ['editor', 'Editör'],
+  ['hotkeys', 'Kısayollar'],
+  ['snippets', 'CSS parçacıkları'],
+];
+let lastSection: SectionId = 'appearance';
+
+function setting(name: string, desc: string | null, ...control: (Node | null | false)[]) {
+  return h(
+    'div',
+    { className: 'setting' },
+    h('div', { className: 'info' }, h('div', { className: 'name' }, name), desc ? h('div', { className: 'desc' }, desc) : null),
+    h('div', { className: 'control' }, ...control),
+  );
+}
+
+type BoolKey = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs];
+type NumKey = { [K in keyof Prefs]: Prefs[K] extends number ? K : never }[keyof Prefs];
+type TextKey = 'attachmentDir' | 'templateDir' | 'dailyDir' | 'dailyFormat';
+
+function toggle(key: BoolKey, label: string, after?: () => void) {
+  const box = h('input', { type: 'checkbox', className: 'switch', checked: current[key], ariaLabel: label });
+  box.onchange = () => {
+    update({ [key]: box.checked });
+    after?.();
+  };
+  return box;
+}
+
+function segmented<T extends string>(value: T, options: [T, string][], pick: (value: T) => void) {
+  const el = h('div', { className: 'segmented' });
+  for (const [id, label] of options) {
+    const btn = h('button', { className: id === value ? 'active' : '', dataset: { value: id } }, label);
+    btn.onclick = () => {
+      for (const b of el.children) b.classList.toggle('active', b === btn);
+      pick(id);
+    };
+    el.append(btn);
+  }
+  return el;
+}
+
+function select<T extends string>(value: T, options: [T, string][], pick: (value: T) => void, label: string) {
+  const el = h('select', { ariaLabel: label });
+  for (const [id, text] of options) el.append(h('option', { value: id, selected: id === value }, text));
+  el.onchange = () => pick(el.value as T);
+  return el;
+}
+
+function slider(key: NumKey, min: number, max: number, step: number, label: string, disabled = false) {
+  const out = h('span', { className: 'value' }, `${current[key]} px`);
+  const input = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(current[key]), disabled, ariaLabel: label });
+  input.oninput = () => {
+    update({ [key]: Number(input.value) });
+    out.textContent = `${current[key]} px`;
+  };
+  return [input, out] as const;
+}
+
+/** Metin ayarı: Enter ya da odaktan çıkınca uygulanır; geçersizse eski değer kalır ve neden yazılır. */
+function textSetting(name: string, desc: string, key: TextKey, clean: (value: string) => string | null, problem: string, note?: () => string) {
+  const input = h('input', { value: current[key], spellcheck: false, placeholder: DEFAULTS[key], ariaLabel: name });
+  const hint = h('div', { className: 'desc' }, note?.() ?? '');
+  input.onchange = () => {
+    const value = input.value.trim() ? clean(input.value) : DEFAULTS[key];
+    hint.classList.toggle('bad', value == null);
+    if (value == null) return void (hint.textContent = problem);
+    update({ [key]: value });
+    input.value = current[key];
+    hint.textContent = note?.() ?? '';
+  };
+  input.onkeydown = (e) => e.key === 'Enter' && input.blur();
+  const el = setting(name, desc, input);
+  el.querySelector('.info')!.append(hint);
+  return el;
+}
+
+const resetButton = (label: string, run: () => void) => {
+  const btn = h('button', { className: 'subtle', onclick: run }, label);
+  btn.prepend(icon('reset', 13));
+  return h('div', { className: 'settings-foot' }, btn);
+};
+
+function appearanceSection(redraw: () => void): HTMLElement[] {
+  const swatches = h('div', { className: 'swatches' });
+  for (const [color, label] of ACCENTS) {
+    const btn = h('button', { className: 'swatch' + (color === current.accent ? ' active' : ''), title: label, ariaLabel: label });
+    btn.style.setProperty('--swatch', color || DEFAULT_ACCENT);
+    btn.onclick = () => (update({ accent: color }), redraw());
+    swatches.append(btn);
+  }
+  const isCustom = !!current.accent && !ACCENTS.some(([c]) => c === current.accent);
+  const picker = h('input', { type: 'color', value: current.accent || DEFAULT_ACCENT, title: 'Özel renk', ariaLabel: 'Özel vurgu rengi' });
+  picker.classList.toggle('active', isCustom);
+  picker.oninput = () => {
+    update({ accent: picker.value });
+    for (const b of swatches.querySelectorAll('.swatch')) b.classList.remove('active');
+    picker.classList.add('active');
+  };
+  swatches.append(picker);
+
+  const fontName = h('input', { value: current.fontCustom, spellcheck: false, placeholder: 'Yazı tipi adı, ör. Inter', ariaLabel: 'Özel yazı tipi adı' });
+  fontName.onchange = () => update({ fontCustom: fontName.value });
+  fontName.onkeydown = (e) => e.key === 'Enter' && fontName.blur();
+
+  const width = slider('lineWidth', 480, 1400, 20, 'Satır genişliği', !current.readable);
+
+  return [
+    setting(
+      'Tema',
+      'Sistem seçiliyken işletim sisteminin açık / koyu ayarı izlenir.',
+      segmented<Theme>(getTheme(), [['system', 'Sistem'], ['light', 'Açık'], ['dark', 'Koyu']], setTheme),
+    ),
+    setting('Vurgu rengi', 'Bağlantılar, etiketler, seçili öğeler ve düğmeler bu rengi kullanır.', swatches),
+    setting('Arayüz yazı boyutu', 'Paneller, sekmeler ve menüler.', ...slider('uiFontSize', 12, 18, 0.5, 'Arayüz yazı boyutu')),
+    setting('Not yazı boyutu', 'Editör ve okuma görünümü.', ...slider('fontSize', 12, 24, 0.5, 'Not yazı boyutu')),
+    setting(
+      'Not yazı tipi',
+      current.fontFamily === 'custom' ? 'Bilgisayarında kurulu bir yazı tipinin adını yaz; birden fazlaysa virgülle ayır.' : 'Editör ve okuma görünümünde kullanılır.',
+      select(
+        current.fontFamily,
+        [['system', 'Sistem varsayılanı'], ['serif', 'Serif'], ['mono', 'Eş aralıklı'], ['custom', 'Özel…']],
+        (fontFamily) => (update({ fontFamily }), redraw()),
+        'Not yazı tipi',
+      ),
+      current.fontFamily === 'custom' && fontName,
+    ),
+    setting(
+      'Okunabilir satır genişliği',
+      'Geniş pencerede satırlar ortalanır ve aşağıdaki genişliği geçmez. Kapalıyken metin bölmeyi doldurur.',
+      toggle('readable', 'Okunabilir satır genişliği', () => (width[0].disabled = !current.readable)),
+    ),
+    setting('Satır genişliği', 'Editör ve okuma görünümü için en fazla metin genişliği.', ...width),
+    resetButton('Görünümü varsayılana döndür', () => {
+      const { accent, uiFontSize, fontSize, fontFamily, fontCustom, readable, lineWidth } = DEFAULTS;
+      update({ accent, uiFontSize, fontSize, fontFamily, fontCustom, readable, lineWidth });
+      setTheme('system');
+      redraw();
+    }),
+  ];
+}
+
+function editorSection(redraw: () => void): HTMLElement[] {
+  const delay = h('input', { type: 'number', min: '100', max: '60000', step: '100', value: String(current.autosaveDelay), ariaLabel: 'Otomatik kaydetme gecikmesi' });
+  delay.onchange = () => {
+    update({ autosaveDelay: Number(delay.value) || DEFAULTS.autosaveDelay });
+    delay.value = String(current.autosaveDelay);
+  };
+  const invalid = 'Geçersiz klasör adı: nokta ile başlayamaz ve \\ : * ? " < > | # ^ [ ] içeremez.';
+  const moved = 'Var olan dosyalar taşınmaz; yalnız bundan sonrası için geçerlidir.';
+  return [
+    setting(
+      'Başlangıç görünümü',
+      'Uygulama açıldığında kullanılacak görünüm.',
+      select(
+        current.defaultMode,
+        [['last', 'Son kullanılan'], ['live', 'Canlı önizleme'], ['edit', 'Kaynak'], ['split', 'Bölünmüş'], ['preview', 'Oku']],
+        (defaultMode) => update({ defaultMode }),
+        'Başlangıç görünümü',
+      ),
+    ),
+    setting('Yazım denetimi', 'Yanlış yazılan kelimelerin altı editörde çizilir.', toggle('spellcheck', 'Yazım denetimi')),
+    setting('Satır numaraları', 'Kaynak ve Bölünmüş görünümde satır numaralarını gösterir.', toggle('lineNumbers', 'Satır numaraları')),
+    setting('Otomatik kaydetme gecikmesi', 'Yazmayı bıraktıktan kaç milisaniye sonra kaydedilsin (100–60000).', delay, h('span', { className: 'value' }, 'ms')),
+    textSetting('Ekler klasörü', `Yapıştırılan ve bırakılan görseller ile PDF'ler buraya kaydedilir. ${moved}`, 'attachmentDir', cleanDir, invalid),
+    textSetting('Şablonlar klasörü', '“Şablon ekle” ve “Şablondan yeni not” bu klasördeki notları listeler.', 'templateDir', cleanDir, invalid),
+    textSetting('Günlük notlar klasörü', `Bugünün notu burada oluşturulur. ${moved}`, 'dailyDir', cleanDir, invalid),
+    textSetting(
+      'Günlük not adı biçimi',
+      'YYYY yıl, MM ay, DD gün (YY, M, D kısa yazımlar). Alt klasör için / kullanılabilir: YYYY/MM/DD.',
+      'dailyFormat',
+      cleanDateFormat,
+      'Biçim en az bir tarih parçası içermeli ve geçerli bir dosya adı üretmeli.',
+      () => `Bugün: ${current.dailyDir}/${dailyName()}.md`,
+    ),
+    resetButton('Editör ayarlarını varsayılana döndür', () => {
+      const { defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat } = DEFAULTS;
+      update({ defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat });
+      redraw();
+    }),
+  ];
+}
+
+function hotkeySection(): HTMLElement[] {
+  let recording: string | null = null;
+  const filter = h('input', { type: 'search', placeholder: 'Komut ya da kısayol ara…', spellcheck: false, ariaLabel: 'Kısayollarda ara' });
+  const list = h('div', { className: 'hotkey-list' });
+  const count = h('span', { className: 'desc' });
+  const resetAll = h('button', { className: 'subtle' }, 'Tümünü sıfırla');
+  resetAll.prepend(icon('reset', 13));
+  resetAll.onclick = () => save({});
+
+  function save(hotkeys: Record<string, string>) {
+    recording = null;
+    update({ hotkeys });
+    refreshHints();
+    draw();
+  }
+  const set = (id: string, keys: string | null) => save(assign(commands(), current.hotkeys, id, keys));
+
+  function draw() {
+    const all = commands();
+    const bindings = table();
+    const label = (id: string) => all.find((c) => c.id === id)?.label ?? id;
+    const custom = bindings.filter((b) => b.custom).length;
+    count.textContent = custom ? `${custom} özel atama` : 'Tümü varsayılan';
+    resetAll.disabled = !Object.keys(current.hotkeys).length;
+    const q = filter.value.trim().toLocaleLowerCase('tr');
+    const rows = all
+      .map((cmd) => ({ cmd, binding: bindings.find((b) => b.id === cmd.id)! }))
+      .filter(({ cmd, binding }) => !q || cmd.label.toLocaleLowerCase('tr').includes(q) || binding.keys.some((k) => formatKeys(k).toLowerCase().includes(q)))
+      .map(({ cmd, binding }) => {
+        const message = h('div', { className: 'hotkey-msg' });
+        // Çakışmalar her zaman gösterilir; editör tuşu uyarısı yalnız kullanıcının kendi atamaları için.
+        const notes = binding.keys
+          .flatMap((k) => [
+            ...conflictsFor(bindings, cmd.id, k).map((other) => `${formatKeys(k)}: “${label(other)}” ile çakışıyor`),
+            binding.custom && editorUse(k) ? `${formatKeys(k)}: “${editorUse(k)}” kısayolunun yerine geçer` : null,
+          ])
+          .filter(Boolean)
+          .join(' · ');
+
+        const keyBtn = h('button', { className: 'hotkey', dataset: { id: cmd.id } });
+        // Kayıt durumu yerinde değiştirilir; liste baştan çizilmez ki o sırada başka bir düğmeye yapılan tıklama kaybolmasın.
+        const fill = () => {
+          const active = recording === cmd.id;
+          keyBtn.classList.toggle('recording', active);
+          keyBtn.title = active ? '' : 'Değiştirmek için tıkla';
+          message.classList.remove('bad');
+          message.textContent = notes;
+          if (active) keyBtn.replaceChildren('Tuşlara bas…');
+          else if (!binding.keys.length) keyBtn.replaceChildren(h('span', { className: 'none' }, 'Atanmamış'));
+          else keyBtn.replaceChildren(...binding.keys.flatMap((k, i) => [i ? h('span', { className: 'or' }, 'ya da') : '', h('span', { className: 'combo' }, ...kbds(k))]));
+        };
+        fill();
+        const finish = (keys: string | null) => {
+          set(cmd.id, keys);
+          list.querySelector<HTMLElement>(`.hotkey[data-id="${CSS.escape(cmd.id)}"]`)?.focus();
+        };
+        keyBtn.onclick = () => {
+          if (recording === cmd.id) return;
+          recording = cmd.id;
+          fill();
+          keyBtn.focus();
+        };
+        keyBtn.onblur = () => {
+          if (recording !== cmd.id) return;
+          recording = null;
+          fill();
+        };
+        keyBtn.onkeydown = (e) => {
+          if (recording !== cmd.id) return;
+          const bare = !e.ctrlKey && !e.metaKey && !e.altKey;
+          if (bare && e.key === 'Tab') return; // Odak ilerler, kayıt biter.
+          e.preventDefault();
+          e.stopPropagation(); // Esc pencereyi kapatmasın.
+          if (bare && e.key === 'Escape') {
+            recording = null;
+            return fill();
+          }
+          if (bare && !e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete')) return finish('');
+          const combo = comboOf(e);
+          if (!combo) return;
+          const problem = validateCombo(combo);
+          if (problem) {
+            message.classList.add('bad');
+            message.textContent =
+              problem === 'reserved'
+                ? `${formatKeys(combo)} “${RESERVED_KEYS[combo]}” için ayrılmış; başka bir kısayol dene.`
+                : 'Kısayol Ctrl ya da Alt içermeli (ya da bir F tuşu olmalı).';
+            return;
+          }
+          finish(combo);
+        };
+
+        const clear = h('button', { className: 'icon-btn', title: 'Kısayolu kaldır', disabled: !binding.keys.length, onclick: () => set(cmd.id, '') });
+        clear.append(icon('x', 13));
+        const reset = h('button', { className: 'icon-btn', title: 'Varsayılana döndür', disabled: !binding.custom, onclick: () => set(cmd.id, null) });
+        reset.append(icon('reset', 13));
+        return h(
+          'div',
+          { className: 'hotkey-row' + (binding.custom ? ' custom' : '') + (notes ? ' conflict' : '') },
+          h('div', { className: 'info' }, h('div', { className: 'name' }, cmd.label, cmd.plugin ? h('span', { className: 'badge' }, 'eklenti') : null), message),
+          keyBtn,
+          clear,
+          reset,
+        );
+      });
+    list.replaceChildren(...(rows.length ? rows : [h('div', { className: 'tree-empty' }, 'Eşleşen komut yok.')]));
+  }
+  filter.oninput = draw;
+  draw();
+  return [
+    h(
+      'div',
+      { className: 'settings-note' },
+      'Kısayola tıkla ve yeni tuşlara bas. Esc vazgeçer, Backspace kısayolu kaldırır. Kopyala, yapıştır ve geri al gibi temel kısayollar değiştirilemez.',
+    ),
+    h('div', { className: 'hotkey-tools' }, filter, count, resetAll),
+    list,
+  ];
+}
+
+function snippetSection(): HTMLElement[] {
+  const rows = h('div', { className: 'snippet-list' });
+  const root = host?.vaultRoot() ?? null;
+  let list: SnippetInfo[] = [];
+  const draw = () => {
+    const enabled = root ? enabledSnippets(root) : [];
+    rows.replaceChildren(
+      ...(list.length
+        ? list.map((snippet) => {
+            const box = h('input', { type: 'checkbox', className: 'switch', checked: enabled.includes(snippet.name) });
+            box.onchange = async () => {
+              if (!root) return;
+              // Dosyası silinmiş parçacıklar listeden düşer.
+              const next = enabledSnippets(root).filter((n) => n !== snippet.name && list.some((s) => s.name === n));
+              if (box.checked) next.push(snippet.name);
+              localStorage.setItem(snippetKey(root), JSON.stringify(next));
+              await loadSnippets();
+            };
+            const lines = snippet.css.split('\n').length;
+            return h(
+              'label',
+              { className: 'snippet-row', dataset: { snippet: snippet.name } },
+              h('div', { className: 'info' }, h('div', { className: 'name' }, snippet.name), h('div', { className: 'desc' }, `${snippet.name}.css · ${lines} satır`)),
+              box,
+            );
+          })
+        : [h('div', { className: 'tree-empty' }, 'Bu kasada CSS parçacığı yok. Klasörü açıp içine bir .css dosyası koy, sonra “Yeniden yükle” de.')]),
+    );
+  };
+  const reload = async (notify: boolean) => {
+    list = await loadSnippets();
+    draw();
+    if (notify) toast('CSS parçacıkları yeniden yüklendi');
+  };
+  void reload(false);
+  return [
+    h(
+      'div',
+      { className: 'settings-note' },
+      'Parçacıklar bu kasadaki .defter/snippets klasöründe duran .css dosyalarıdır ve uygulamanın görünümünü değiştirir. Etkinleştirdiklerin bu kasa için hatırlanır. Yalnızca içeriğini bildiğin dosyaları etkinleştir.',
+    ),
+    rows,
+    h(
+      'div',
+      { className: 'actions' },
+      h('button', { onclick: () => void window.api.openSnippetFolder() }, 'Klasörü aç'),
+      h('button', { onclick: () => void reload(true) }, 'Yeniden yükle'),
+    ),
+  ];
+}
+
+/** Ayarlar penceresini açar (verilmezse en son bakılan bölümle). */
+export function openSettings(section: SectionId = lastSection) {
+  openModal(
+    (close) => {
+      const title = h('h3');
+      const body = h('div', { className: 'settings-body' });
+      const nav = h('nav', { className: 'settings-nav' }, h('h4', {}, 'Ayarlar'));
+      const show = (id: SectionId) => {
+        lastSection = id;
+        for (const b of nav.querySelectorAll('button')) b.classList.toggle('active', b.dataset.section === id);
+        title.textContent = SECTIONS.find(([s]) => s === id)![1];
+        body.dataset.section = id;
+        const redraw = () => {
+          const top = body.scrollTop;
+          show(id);
+          body.scrollTop = top;
+        };
+        body.replaceChildren(
+          ...(id === 'appearance' ? appearanceSection(redraw) : id === 'editor' ? editorSection(redraw) : id === 'hotkeys' ? hotkeySection() : snippetSection()),
+        );
+      };
+      for (const [id, label] of SECTIONS) nav.append(h('button', { dataset: { section: id }, onclick: () => show(id) }, label));
+      const closeBtn = h('button', { className: 'icon-btn', title: 'Kapat (Esc)', onclick: close });
+      closeBtn.append(icon('x', 15));
+      show(section);
+      queueMicrotask(() => nav.querySelector<HTMLElement>('button.active')?.focus());
+      return h(
+        'div',
+        { className: 'modal settings' },
+        nav,
+        h('div', { className: 'settings-main' }, h('header', {}, title, closeBtn), body),
+      );
+    },
+    () => {},
+  );
+}

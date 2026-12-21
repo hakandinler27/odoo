@@ -26,6 +26,7 @@ import { initReplace } from './replace';
 import { fillDiagrams } from './rich';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
+import { autosave, commandForKey, dailyName, initSettings, keyHint, keysOf, loadSnippets, openSettings, prefs } from './settings';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, promptText, quickPick, toast } from './ui';
 
 type Mode = 'live' | 'edit' | 'split' | 'preview';
@@ -39,8 +40,9 @@ interface Tab {
   back: string[];
   fwd: string[];
 }
-const TEMPLATE_DIR = 'Şablonlar';
-const DAILY_DIR = 'Günlük';
+// Klasör adları ayarlardan gelir; applyPrefs() değişince günceller.
+let TEMPLATE_DIR = prefs().templateDir;
+let DAILY_DIR = prefs().dailyDir;
 
 const newTab = (path: string | null = null): Tab => ({ path, state: null, scroll: 0, back: [], fwd: [] });
 
@@ -76,6 +78,7 @@ let sideSaving: Promise<void> = Promise.resolve();
 let lastPane: 'main' | 'side' = 'main';
 let mode: Mode = store.get<Mode>('mode', 'live');
 if (!MODES.includes(mode)) mode = 'live';
+if (prefs().defaultMode !== 'last') mode = prefs().defaultMode as Mode; // Ayarlardaki başlangıç görünümü
 let closeGraph: (() => void) | null = null;
 let recent: string[] = [];
 let tabs: Tab[] = [newTab()];
@@ -125,7 +128,7 @@ function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof creat
         try {
           const ext = (/\.[a-z0-9]+$/i.exec(file.name)?.[0] ?? '.png').toLowerCase();
           const name = pasted && /^image\.[a-z]+$/i.test(file.name) ? `Yapıştırılan görsel ${stamp()}${ext}` : file.name;
-          const rel = await api.saveAttachment(name, await file.arrayBuffer());
+          const rel = await api.saveAttachment(name, await file.arrayBuffer(), prefs().attachmentDir);
           out.push((ext === '.pdf' ? '' : '!') + `[[${basename(rel)}]]`);
         } catch (err) {
           toast(message(err), 'error');
@@ -174,6 +177,14 @@ function setPane(pane: 'main' | 'side') {
   lastPane = pane;
   $('side-pane').classList.toggle('focused', pane === 'side');
 }
+/** Ayarlardaki editör seçeneklerini ve klasör adlarını uygular (açılışta ve her değişiklikte). */
+function applyPrefs() {
+  const p = prefs();
+  TEMPLATE_DIR = p.templateDir;
+  DAILY_DIR = p.dailyDir;
+  for (const ed of [editor, sideEditor]) ed.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
+}
+applyPrefs();
 /** Komutların uygulanacağı bölme: yan bölme açıksa ve en son oraya odaklanıldıysa orası. */
 const activePane = () =>
   side && lastPane === 'side' ? { editor: sideEditor, path: side.path as string | null } : { editor, path: current };
@@ -321,7 +332,7 @@ function saveSide(): Promise<void> {
     );
   return sideSaving;
 }
-const scheduleSideSave = debounce(() => void saveSide(), 400);
+const scheduleSideSave = autosave(() => void saveSide());
 
 function saveMain(): Promise<void> {
   if (!dirty || !current) return saving;
@@ -346,7 +357,7 @@ function saveMain(): Promise<void> {
     );
   return saving;
 }
-const scheduleSave = debounce(() => void save(), 400);
+const scheduleSave = autosave(() => void save());
 const message = (err: unknown) =>
   String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -389,7 +400,7 @@ function renderOutline() {
 function renderTabs() {
   $('tabs').replaceChildren(
     ...tabs.map((t, i) => {
-      const close = h('button', { className: 'tab-close', title: 'Sekmeyi kapat (Ctrl+W)' });
+      const close = h('button', { className: 'tab-close', title: `Sekmeyi kapat${keyHint('close-tab') && ` (${keyHint('close-tab')})`}` });
       close.append(icon('x', 12));
       close.onclick = (e) => {
         e.stopPropagation();
@@ -1304,9 +1315,9 @@ async function newFromTemplate() {
 }
 
 async function dailyNote() {
-  const name = today();
-  const template = await api.readNote(`${TEMPLATE_DIR}/${DAILY_DIR}.md`).catch(() => null);
-  const path = await api.createNote(`${DAILY_DIR}/${name}.md`, template != null ? expandTemplate(template, name) : `# ${name}\n\n`);
+  const name = dailyName();
+  const template = await api.readNote(`${TEMPLATE_DIR}/${basename(DAILY_DIR)}.md`).catch(() => null);
+  const path = await api.createNote(`${DAILY_DIR}/${name}.md`, template != null ? expandTemplate(template, basename(name)) : `# ${basename(name)}\n\n`);
   await refresh();
   await openNote(path, { focus: true });
 }
@@ -1324,7 +1335,10 @@ function exportActive(kind: ExportKind) {
   return exportNote(kind, pane.path, pane.editor.text(), { render, fill: (el, path) => fillEmbeds(el, path, [path]) });
 }
 
-const palette: { id: string; label: string; keys?: string; run: () => unknown }[] = [
+/** keys: varsayılan kısayol(lar); kullanıcı Ayarlar > Kısayollar'dan değiştirebilir. hidden: palette listelenmez. */
+const palette: { id: string; label: string; keys?: string | string[]; hidden?: boolean; run: () => unknown }[] = [
+  { id: 'palette', label: 'Komut paleti', keys: ['Ctrl+P', 'Ctrl+Shift+P'], hidden: true, run: () => commandPalette() },
+  { id: 'save', label: 'Kaydet', keys: 'Ctrl+S', run: () => save() },
   { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(current ? dirname(current) : '') },
   { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
   { id: 'insert-template', label: 'Şablon ekle', run: insertTemplate },
@@ -1337,6 +1351,8 @@ const palette: { id: string; label: string; keys?: string; run: () => unknown }[
   { id: 'tab', label: 'Yeni sekme', keys: 'Ctrl+T', run: addTab },
   { id: 'close-tab', label: 'Sekmeyi kapat', keys: 'Ctrl+W', run: () => closeTab(active) },
   { id: 'close-others', label: 'Diğer sekmeleri kapat', run: () => closeOtherTabs(active) },
+  { id: 'tab-next', label: 'Sonraki sekme', keys: 'Ctrl+Tab', run: () => cycleTab(1) },
+  { id: 'tab-prev', label: 'Önceki sekme', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
   { id: 'side', label: 'Bu notu yan bölmede aç', run: () => (current ? openSide(current) : toast('Önce bir not aç.')) },
   { id: 'side-swap', label: 'Yan bölmedeki notla yer değiştir', run: swapSide },
   { id: 'side-close', label: 'Yan bölmeyi kapat', run: closeSide },
@@ -1357,19 +1373,25 @@ const palette: { id: string; label: string; keys?: string; run: () => unknown }[
   { id: 'theme', label: 'Açık / koyu tema', run: () => $('theme-btn').click() },
   { id: 'back', label: 'Geri', keys: 'Alt+←', run: () => navigate(tab().back, tab().fwd) },
   { id: 'forward', label: 'İleri', keys: 'Alt+→', run: () => navigate(tab().fwd, tab().back) },
+  { id: 'settings', label: 'Ayarlar', keys: 'Ctrl+,', run: () => openSettings() },
+  { id: 'hotkeys', label: 'Kısayolları düzenle', run: () => openSettings('hotkeys') },
+  { id: 'snippets-reload', label: 'CSS parçacıklarını yeniden yükle', run: () => loadSnippets() },
   { id: 'plugins', label: 'Eklentiler', run: pluginDialog },
   { id: 'plugins-reload', label: 'Eklentileri yeniden yükle', run: loadPlugins },
   { id: 'vault', label: 'Kasayı değiştir', run: () => chooseVault() },
 ];
 
+/** Kısayol atanabilen bütün komutlar. Eklenti komutları önde: aynı varsayılan kısayolda eskisi gibi onlar kazanır. */
+const allCommands = () => [
+  ...plugins.commands().map((c) => ({ id: 'plugin:' + c.id, label: c.name, keys: c.keys, hidden: false, plugin: true, run: () => plugins.run(c) })),
+  ...palette,
+];
+
 async function commandPalette() {
-  const all = [
-    ...palette,
-    ...plugins.commands().map((c) => ({ id: 'plugin:' + c.id, label: c.name, keys: c.keys, run: () => plugins.run(c) })),
-  ];
+  const all = allCommands().filter((c) => !c.hidden).sort((a, b) => Number('plugin' in a) - Number('plugin' in b));
   const res = await quickPick(
     'Komut ara…',
-    all.map((c) => ({ label: c.label, detail: c.keys ?? '', value: c.id })),
+    all.map((c) => ({ label: c.label, detail: keysOf(c.id).join(' · '), value: c.id })),
     { create: false },
   );
   if (res && 'value' in res) await all.find((c) => c.id === res.value)?.run();
@@ -1460,6 +1482,16 @@ async function pluginDialog() {
 }
 $('plugins-btn').onclick = () => void pluginDialog();
 
+// ---------- Ayarlar ----------
+
+initSettings({
+  commands: allCommands,
+  vaultRoot: () => vault?.root ?? null,
+  themeChanged: () => (applyTheme(), rerender()), // Diyagramlar temaya göre çizilir.
+  changed: applyPrefs,
+});
+$('settings-btn').onclick = () => openSettings();
+
 const commands: Record<string, () => unknown> = {
   new: () => newNote(current ? dirname(current) : ''),
   switch: quickSwitch,
@@ -1482,32 +1514,13 @@ window.addEventListener(
   (e) => {
     if (isModalOpen() || !vault) return;
     if (e.key === 'Escape' && closeGraph) return hideGraph();
-    const run = (fn: () => unknown) => {
-      e.preventDefault();
-      e.stopPropagation();
-      void fn();
-    };
-    if (plugins.handleKey(e)) return void (e.preventDefault(), e.stopPropagation());
-    if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      if (e.key === 'ArrowLeft') run(() => navigate(tab().back, tab().fwd));
-      else if (e.key === 'ArrowRight') run(() => navigate(tab().fwd, tab().back));
-      return;
-    }
-    if (e.ctrlKey && e.key === 'Tab') return run(() => cycleTab(e.shiftKey ? -1 : 1));
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const key = e.key.toLowerCase();
-    if (e.shiftKey) {
-      if (key === 'f') run(() => showSide('search'));
-      else if (key === 'g') run(toggleGraph);
-      else if (key === 'd') run(dailyNote);
-      else if (key === 'p') run(commandPalette);
-    } else if (key === 'o') run(quickSwitch);
-    else if (key === 'p') run(commandPalette);
-    else if (key === 'n') run(commands.new);
-    else if (key === 's') run(save);
-    else if (key === 't') run(addTab);
-    else if (key === 'w') run(() => closeTab(active));
-    else if (key === 'e') run(nextMode);
+    // Kısayollar tek tablodan çözülür: komutların varsayılanları + Ayarlar > Kısayollar'daki atamalar.
+    const id = commandForKey(e);
+    const cmd = id ? allCommands().find((c) => c.id === id) : null;
+    if (!cmd) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void cmd.run();
   },
   true,
 );
@@ -1599,6 +1612,7 @@ async function start(info: VaultInfo | null) {
   $('welcome').hidden = !!vault;
   $('app').hidden = !vault;
   plugins.unloadAll();
+  void loadSnippets(); // Etkin CSS parçacıkları kasaya göre yeniden uygulanır.
   if (!vault) return;
   $('vault-name').textContent = vault.name;
   $('vault-btn').title = `${vault.root}\nKasayı değiştirmek için tıkla`;

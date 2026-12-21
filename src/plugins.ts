@@ -1,5 +1,6 @@
 // Eklenti yöneticisi: kasadaki eklentileri yükler, onlara `defter` API'sini verir ve
 // kaydettikleri her şeyi (komut, işleyici, öğe, stil) eklenti kapatılınca geri alır.
+import { comboOf, normalizeKeys } from '../shared/hotkeys.js';
 import type { PluginInfo } from './types';
 
 type Fn = (...args: any[]) => unknown;
@@ -33,19 +34,8 @@ export interface PluginHost {
   changed(): void;
 }
 
-/** Klavye olayını "Ctrl+Alt+T" biçimine çevirir. */
-function comboOf(e: KeyboardEvent): string {
-  const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-  return [(e.ctrlKey || e.metaKey) && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', key].filter(Boolean).join('+');
-}
-const normalizeKeys = (keys: string) => {
-  const parts = keys.split('+').map((p) => p.trim()).filter(Boolean);
-  const key = parts.pop() ?? '';
-  const has = (name: string) => parts.some((p) => p.toLowerCase() === name);
-  return [(has('ctrl') || has('cmd') || has('mod')) && 'Ctrl', has('alt') && 'Alt', has('shift') && 'Shift', key.length === 1 ? key.toUpperCase() : key]
-    .filter(Boolean)
-    .join('+');
-};
+// Kısayol yardımcıları ortak modülde; ayarlar ekranı da aynılarını kullanır.
+export { comboOf, normalizeKeys };
 
 export function createPlugins(host: PluginHost) {
   const loaded = new Map<string, { info: PluginInfo; dispose: (() => void)[] }>();

@@ -12,6 +12,7 @@ import {
   drawSelection,
   EditorView,
   keymap,
+  lineNumbers,
   MatchDecorator,
   ViewPlugin,
   type ViewUpdate,
@@ -201,6 +202,14 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
   const liveExtension = livePreview(host);
   const liveSlot = new Compartment();
   let live = false;
+  // Ayarlardan gelen seçenekler: satır numaraları yalnız ham (kaynak) görünümde gösterilir.
+  const optionSlot = new Compartment();
+  let options = { lineNumbers: false, spellcheck: false };
+  const optionExtension = () => [
+    options.lineNumbers && !live ? lineNumbers() : [],
+    EditorView.contentAttributes.of({ spellcheck: options.spellcheck ? 'true' : 'false' }),
+  ];
+  const slots = () => [liveSlot.reconfigure(live ? liveExtension : []), optionSlot.reconfigure(optionExtension())];
 
   const base = [
     history(),
@@ -278,7 +287,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
   ];
 
   const makeState = (doc: string) =>
-    EditorState.create({ doc, extensions: [...base, liveSlot.of(live ? liveExtension : [])] });
+    EditorState.create({ doc, extensions: [...base, liveSlot.of(live ? liveExtension : []), optionSlot.of(optionExtension())] });
   const view = new EditorView({ parent, state: makeState('') });
 
   return {
@@ -345,12 +354,17 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     scrollTop: () => view.scrollDOM.scrollTop,
     restore(state: EditorState, scrollTop: number) {
       view.setState(state);
-      view.dispatch({ effects: liveSlot.reconfigure(live ? liveExtension : []) });
+      view.dispatch({ effects: slots() });
       requestAnimationFrame(() => (view.scrollDOM.scrollTop = scrollTop));
     },
     setLive(on: boolean) {
       live = on;
-      view.dispatch({ effects: liveSlot.reconfigure(on ? liveExtension : []) });
+      view.dispatch({ effects: slots() });
+    },
+    /** Ayarlardaki editör seçeneklerini uygular (açık not ve geri alma geçmişi korunur). */
+    configure(next: Partial<typeof options>) {
+      options = { ...options, ...next };
+      view.dispatch({ effects: optionSlot.reconfigure(optionExtension()) });
     },
     focus: () => view.focus(),
     /** Yeni oluşturulan notlarda yazmaya hazır olmak için imleci sona koyar. */

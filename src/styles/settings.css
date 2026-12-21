@@ -1,0 +1,90 @@
+/* Ayarlardan gelen görünüm değişkenleri (src/settings.ts kök öğeye yazar).
+   Seçiciler, style.css'teki karşılıklarını yükleme sırasından bağımsız ezecek kadar özgüldür. */
+html body { font-size: var(--ui-size, 13.5px); }
+html .cm-editor .cm-scroller { font-family: var(--editor-font, var(--font)); font-size: var(--editor-size, 15.5px); }
+html .cm-editor .cm-content { max-width: calc(var(--line-width, 720px) + 80px); }
+#preview.markdown { font-family: var(--editor-font, inherit); font-size: var(--editor-size, 15.5px); }
+#preview.markdown > * { max-width: var(--line-width, 720px); }
+
+/* Satır numaraları (kaynak görünümü) */
+/* Numaralar küçük yazılır; satır yüksekliği metninkiyle (1.7 / 0.72) eşit tutulur ki aynı hizada dursunlar. */
+html .cm-editor .cm-gutters { background: transparent; border-right: 0; color: var(--faint); font-family: var(--mono); font-size: 0.72em; line-height: 2.361; user-select: none; }
+html .cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 2px 0 14px; min-width: 34px; }
+
+/* Ayarlar penceresi */
+.overlay:has(> .modal.settings) { padding-top: 9vh; }
+.modal.settings { width: min(900px, 94vw); height: min(660px, 82vh); padding: 0; display: grid; grid-template-columns: 184px minmax(0, 1fr); overflow: hidden; }
+.settings-nav { display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; background: var(--bg-side); border-right: 1px solid var(--border); }
+.modal.settings .settings-nav h4 { margin: 0 10px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 600; }
+.settings-nav button { text-align: left; padding: 6px 10px; color: var(--muted); }
+.settings-nav button:hover { color: var(--text); }
+.settings-nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.settings-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.settings-main > header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 10px 22px; border-bottom: 1px solid var(--border); }
+.settings-main > header h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 22px 18px; }
+
+.setting { display: flex; align-items: center; gap: 24px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.setting .info { flex: 1; min-width: 0; }
+.settings .name { font-weight: 500; }
+.settings .desc { color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 2px; }
+.settings .desc:empty { display: none; }
+.settings .desc.bad, .settings .hotkey-msg.bad { color: var(--danger); }
+.setting .control { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; max-width: 56%; }
+.setting .control .value { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }
+.setting .control input:where(:not([type='checkbox'], [type='range'], [type='color'])) { width: 200px; padding: 5px 9px; }
+.setting .control input[type='number'] { width: 96px; }
+.setting .control input[type='range'] { width: 170px; padding: 0; border: 0; background: none; box-shadow: none; accent-color: var(--accent-strong); cursor: pointer; }
+.setting .control input[type='range']:disabled { opacity: 0.4; cursor: default; }
+.settings select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 8px; outline: none; cursor: pointer; }
+.settings select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Anahtar (aç / kapa) */
+.settings input.switch { appearance: none; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; background: var(--bg-active); position: relative; cursor: pointer; transition: background 0.15s; }
+.settings input.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: transform 0.15s; }
+.settings input.switch:checked { background: var(--accent-strong); }
+.settings input.switch:checked::after { transform: translateX(14px); }
+
+/* Vurgu rengi */
+.swatches { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.swatches .swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.swatches .swatch:hover { background: var(--swatch); transform: scale(1.1); }
+.swatches .swatch.active, .swatches input[type='color'].active { box-shadow: 0 0 0 2px var(--bg-raised), 0 0 0 4px var(--swatch, var(--accent)); }
+.swatches input[type='color'] { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
+.swatches input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
+.swatches input[type='color']::-webkit-color-swatch { border: 0; border-radius: 50%; }
+
+.settings-foot { display: flex; justify-content: flex-end; padding-top: 14px; }
+.settings button.subtle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.settings button.subtle:hover { color: var(--text); }
+.settings-note { font-size: 12px; color: var(--muted); background: var(--bg-side); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 10px 0; line-height: 1.5; }
+
+/* Kısayollar */
+.settings-body[data-section='hotkeys'] { display: flex; flex-direction: column; overflow: hidden; }
+.hotkey-tools { flex: none; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.hotkey-tools input { flex: 1; }
+.hotkey-tools .desc { margin: 0; white-space: nowrap; }
+.hotkey-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 4px 0 0; }
+.hotkey-row { display: flex; align-items: center; gap: 4px; padding: 5px 4px 5px 8px; border-radius: var(--radius); }
+.hotkey-row:hover { background: var(--bg-hover); }
+.hotkey-row .info { flex: 1; min-width: 0; }
+.hotkey-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hotkey-row .badge { font-size: 10.5px; font-weight: 400; color: var(--muted); background: var(--bg-hover); border-radius: 8px; padding: 1px 7px; margin-left: 8px; }
+.hotkey-msg { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.hotkey-msg:empty { display: none; }
+.hotkey-row.conflict .hotkey-msg { color: var(--danger); }
+.hotkey { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 8px; margin-right: 4px; border: 1px solid transparent; font-size: 12px; }
+.hotkey:hover { border-color: var(--border); }
+.hotkey .combo { display: inline-flex; gap: 3px; }
+.hotkey .none { color: var(--faint); }
+.hotkey .or { color: var(--faint); font-size: 11px; }
+.hotkey-row.custom .hotkey kbd { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.hotkey.recording, .hotkey.recording:hover { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.hotkey-row .icon-btn { width: 24px; height: 24px; flex: none; }
+
+/* CSS parçacıkları */
+.snippet-list { max-height: 44vh; overflow-y: auto; }
+.snippet-row { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: var(--radius); cursor: pointer; }
+.snippet-row:hover { background: var(--bg-hover); }
+.snippet-row .info { flex: 1; min-width: 0; }
+.snippet-row .name { font-weight: 600; }
