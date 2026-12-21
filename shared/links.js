@@ -135,7 +135,11 @@ export function findBlock(content, id) {
   eachProseLine(content, (line, _masked, i) => {
     if (at < 0 && BLOCK_ID_RE.exec(line)?.[1].toLowerCase() === id.trim().toLowerCase()) at = i;
   });
-  if (at < 0) return null;
+  return at < 0 ? null : blockRange(lines, at);
+}
+
+/** Kimliğin bulunduğu satırdan bloğun satır aralığını çıkarır (bkz. findBlock). */
+function blockRange(lines, at) {
   const blank = (i) => !lines[i].trim();
   const isItem = (i) => /^\s*(?:[-*+]|\d+[.)])\s/.test(lines[i]);
   let to = at;
@@ -149,6 +153,60 @@ export function findBlock(content, id) {
   let from = to;
   while (from > 0 && !blank(from - 1) && !isItem(from) && !/^#{1,6}\s/.test(lines[from - 1])) from--;
   return { from, to };
+}
+
+/**
+ * Nottaki kimlikli blokları (satır sonu ` ^kimlik`) belge sırasıyla listeler; `[[Not#^` önerileri için.
+ * Aynı kimlik yinelenirse findBlock gibi yalnız ilki sayılır.
+ * @param {string} content
+ * @returns {{id: string, line: number, text: string}[]} line: kimliğin satırı, text: bloğun kimliksiz, tek satırlık metni
+ */
+export function listBlocks(content) {
+  const lines = content.split('\n');
+  const seen = new Set();
+  const out = [];
+  eachProseLine(content, (line, _masked, i) => {
+    const id = BLOCK_ID_RE.exec(line)?.[1];
+    if (!id || seen.has(id.toLowerCase())) return;
+    seen.add(id.toLowerCase());
+    const { from, to } = blockRange(lines, i);
+    const text = lines
+      .slice(from, to + 1)
+      .map((l) => l.replace(BLOCK_ID_RE, '').trim())
+      .filter(Boolean)
+      .join(' ');
+    out.push({ id, line: i, text });
+  });
+  return out;
+}
+
+/**
+ * İmleçten önceki satır metnine bakıp açık (henüz kapanmamış) bir `[[` bağlantısının hangi
+ * parçasının yazıldığını söyler: not adı, `#başlık` ya da `#^blok`.
+ * @param {string} before satırın imlece kadarki kısmı
+ * @returns {{kind: 'note' | 'heading' | 'block', target: string, query: string, from: number} | null}
+ *   target: bağlantının not kısmı ('' = bu not), query: o ana dek yazılan parça, from: query'nin `before` içindeki başlangıcı
+ */
+export function linkContext(before) {
+  const m = /\[\[([^\[\]|#\n]*)(?:#(\^?)([^\[\]|\n]*))?$/.exec(before);
+  if (!m) return null;
+  const query = m[3] ?? m[1];
+  const kind = m[3] == null ? 'note' : m[2] ? 'block' : 'heading';
+  return { kind, target: kind === 'note' ? '' : m[1].trim(), query, from: before.length - query.length };
+}
+
+/**
+ * Başlık/blok önerilerini yazılan parçaya göre süzer (büyük/küçük harf ve Türkçe İ/ı duyarsız,
+ * belge sırası korunur). Bloklar kimliğe ya da metne göre eşleşir.
+ * @template {{text: string, id?: string}} T
+ * @param {T[]} items
+ * @param {string} query
+ * @returns {T[]}
+ */
+export function filterAnchors(items, query) {
+  const q = fold(query.trim());
+  if (!q) return items;
+  return items.filter((it) => fold(it.text).includes(q) || (it.id != null && fold(it.id).includes(q)));
 }
 
 /**

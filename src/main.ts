@@ -7,6 +7,7 @@ import {
   findBlock,
   fold,
   isNotePath,
+  listBlocks,
   noteName,
   parseHeadings,
   splitLink,
@@ -88,6 +89,7 @@ function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof creat
   const path = () => (isSide ? side?.path : current) ?? '';
   return {
     completions: () => completions,
+    anchors: (target) => anchorsOf(target ? resolve(target, path()) : path()),
     resolve: (target) => resolve(target, path()),
     // Yan bölmedeki bağlantı yan bölmede açılır; Ctrl ile ana bölmede yeni sekmeye, Alt ile yan bölmeye.
     openLink: (target, inNewTab, inSide) =>
@@ -129,6 +131,11 @@ function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof creat
     },
     onChange,
   };
+}
+/** `[[Not#` / `[[Not#^` önerileri için notun başlıkları ve kimlikli blokları. */
+async function anchorsOf(path: string | null) {
+  const text = path && isNotePath(path) ? await readCached(path) : null;
+  return text == null ? null : { headings: parseHeadings(text), blocks: listBlocks(text) };
 }
 
 const editor: Editor = createEditor(

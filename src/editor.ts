@@ -16,18 +16,25 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
+import { BLOCK_ID_RE, filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
 
 export interface EditorHost extends LiveHost {
   /** [[ yazınca önerilecek notlar */
   completions(): { label: string; detail: string; insert?: string }[];
+  /** [[Not# / [[Not#^ yazınca önerilecek başlıklar ve kimlikli bloklar; target bağlantının not kısmı ('' = bu not). */
+  anchors(target: string): Promise<Anchors | null>;
   /** Yapıştırılan/bırakılan dosyaları kasaya kaydeder, eklenecek metni döndürür. */
   attach(files: File[], pasted: boolean): Promise<string>;
   /** Dosya ağacından sürüklenen not için bağlantı metni. */
   linkFor(path: string): string;
   resolve(target: string): string | null;
   onChange(): void;
+}
+
+export interface Anchors {
+  headings: { text: string; level: number }[];
+  blocks: { id: string; text: string }[];
 }
 
 export const NOTE_DRAG_TYPE = 'application/x-defter-path';
@@ -94,19 +101,46 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       { decorations: (v) => v.decorations },
     );
 
-  const complete = (ctx: CompletionContext) => {
-    const m = ctx.matchBefore(/\[\[[^\[\]|#\n]*/);
-    if (!m) return null;
+  const complete = async (ctx: CompletionContext) => {
+    const line = ctx.state.doc.lineAt(ctx.pos);
+    const link = linkContext(line.text.slice(0, ctx.pos - line.from));
+    if (!link) return null;
     const closed = ctx.state.sliceDoc(ctx.pos, ctx.pos + 2) === ']]';
-    return {
-      from: m.from + 2,
-      validFor: /^[^\[\]|#\n]*$/,
-      options: host.completions().map((n) => ({
-        label: n.label,
-        detail: n.detail,
-        apply: (n.insert ?? n.label) + (closed ? '' : ']]'),
-      })),
-    };
+    const from = line.from + link.from;
+    if (link.kind === 'note') {
+      return {
+        from,
+        validFor: /^[^\[\]|#\n]*$/,
+        options: host.completions().map((n) => ({
+          label: n.label,
+          detail: n.detail,
+          apply: (n.insert ?? n.label) + (closed ? '' : ']]'),
+        })),
+      };
+    }
+    // [[Not#başlık ya da [[Not#^blok. Hedef boşsa düzenlenen notun o anki metni kullanılır.
+    let anchors: Anchors | null;
+    if (link.target) anchors = await host.anchors(link.target).catch(() => null);
+    else {
+      const text = ctx.state.doc.toString();
+      anchors = { headings: parseHeadings(text), blocks: listBlocks(text) };
+    }
+    if (!anchors || ctx.aborted) return null;
+    const end = closed ? '' : ']]';
+    // Türkçe İ/ı için süzmeyi kendimiz yaparız; validFor olmadığından her tuşta yeniden sorulur.
+    const options =
+      link.kind === 'block'
+        ? filterAnchors(anchors.blocks, link.query).map((b) => ({
+            label: b.id,
+            detail: b.text.length > 60 ? b.text.slice(0, 60) + '…' : b.text,
+            apply: b.id + end,
+          }))
+        : filterAnchors(anchors.headings, link.query).map((hd) => ({
+            label: hd.text,
+            detail: 'H' + hd.level,
+            apply: hd.text + end,
+          }));
+    return { from, filter: false, options };
   };
 
   const liveExtension = livePreview(host);
