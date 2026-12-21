@@ -11,6 +11,7 @@ import {
   parseNote,
   rewriteLinks,
 } from '../shared/links.js';
+import { planVaultReplace } from '../shared/replace.js';
 import { matchNote, parseQuery } from '../shared/search.js';
 
 /** Kasanın bellekteki indeksi. Her zaman dosyalardan yeniden üretilebilir. */
@@ -146,6 +147,15 @@ export class VaultIndex {
       .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
       .slice(0, limit)
       .map(({ path, hits }) => ({ path, hits }));
+  }
+
+  /**
+   * Bul ve değiştir planı: sorguya uyan notlarda neyin değişeceği (kurallar için shared/replace.js).
+   * @param {{caseSensitive?: boolean, paths?: string[] | null, maxLines?: number}} [opts]
+   */
+  replacePlan(query, replacement, opts = {}) {
+    const notes = [...this.notes].map(([path, n]) => ({ path, content: n.content, tags: n.tags }));
+    return planVaultReplace(notes, String(query), String(replacement), opts);
   }
 
   /** `files`/`fileEdges`: notların bağlandığı ekler; graf bunları yalnızca istenirse gösterir. */

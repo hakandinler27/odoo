@@ -19,6 +19,8 @@ protocol.registerSchemesAsPrivileged([
 let win = null;
 /** @type {Vault | null} */
 let vault = null;
+/** En son dışa aktarılan PDF'in yolu ("Aç" düğmesi için). */
+let lastExport = null;
 
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
 
@@ -88,6 +90,48 @@ function registerIpc() {
   handle('index:backlinks', (rel) => requireVault().index.backlinks(rel));
   handle('index:outgoing', (rel) => requireVault().index.outgoing(rel));
   handle('index:search', (q) => requireVault().index.search(String(q)));
+  // Bul ve değiştir: önizleme yalnız okur; uygulama eşleşmeleri güncel içerikten yeniden hesaplar.
+  handle('replace:preview', (q, replacement, caseSensitive) => {
+    const plan = requireVault().index.replacePlan(q, replacement, { caseSensitive: !!caseSensitive });
+    return { reason: plan.reason ?? null, notes: plan.notes.map(({ content: _content, ...rest }) => rest) };
+  });
+  handle('replace:apply', (q, replacement, caseSensitive, paths) =>
+    requireVault().replaceAll(String(q), String(replacement), {
+      caseSensitive: !!caseSensitive,
+      paths: Array.isArray(paths) ? paths.map(String) : [],
+    }),
+  );
+  // Dışa aktarma: arayüz yazdırılacak içeriği #print-root içine hazırladıktan sonra çağırır.
+  handle('export:pdf', async (name) => {
+    const clean = String(name ?? '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'not';
+    const dir = (await readConfig()).exportDir || app.getPath('documents');
+    const res = await dialog.showSaveDialog(win, {
+      title: 'PDF olarak dışa aktar',
+      defaultPath: path.join(dir, clean + '.pdf'),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+    if (res.canceled || !res.filePath) return null;
+    const data = await win.webContents.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      margins: { top: 0.75, bottom: 0.8, left: 0.75, right: 0.75 }, // inç
+      generateTaggedPDF: true,
+      generateDocumentOutline: true,
+    });
+    await fs.writeFile(res.filePath, data);
+    lastExport = res.filePath;
+    await writeConfig({ exportDir: path.dirname(res.filePath) }).catch(() => {});
+    return res.filePath;
+  });
+  // Yalnızca az önce dışa aktarılan dosya açılabilir; arayüz keyfi bir yol veremez.
+  handle('export:open', () => (lastExport ? shell.openPath(lastExport) : 'Dosya yok'));
+  handle(
+    'export:print',
+    () =>
+      new Promise((resolve) => {
+        win.webContents.print({ printBackground: true }, (ok, reason) => resolve({ ok, reason: reason ?? '' }));
+      }),
+  );
   handle('index:graph', () => requireVault().index.graph());
   handle('index:unlinked', (rel) => requireVault().index.unlinkedMentions(rel));
   handle('index:linkMention', (rel, line, start, end, text, link) =>

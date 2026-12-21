@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import chokidar from 'chokidar';
 import { isNotePath, linkMention } from '../shared/links.js';
 import { History } from './history.js';
+import { planReplace, replaceTarget } from '../shared/replace.js';
 import { VaultIndex } from './vault-index.js';
 
 const isIgnoredName = (name) => name.startsWith('.') || name === 'node_modules';
@@ -218,6 +219,32 @@ export class Vault extends EventEmitter {
       await this.write(mapping.get(oldPath) ?? oldPath, content);
     }
     return [...edits.keys()].map((p) => mapping.get(p) ?? p);
+  }
+
+  /**
+   * Kasa genelinde bul ve değiştir. Hangi notların etkileneceği indeksten, eşleşmeler ise yazmadan
+   * hemen önce diskten okunan içerikten hesaplanır; böylece eskimiş bir önizleme uygulanamaz.
+   * @param {{caseSensitive?: boolean, paths?: string[] | null}} [opts] paths: yalnız bu notlar
+   * @returns {Promise<{notes: number, matches: number, changed: string[], failed: {path: string, error: string}[], reason?: string}>}
+   */
+  async replaceAll(query, replacement, { caseSensitive = false, paths = null } = {}) {
+    const result = { notes: 0, matches: 0, changed: [], failed: [] };
+    const plan = this.index.replacePlan(query, replacement, { caseSensitive, paths, maxLines: 0 });
+    if (plan.reason) return { ...result, reason: plan.reason };
+    const { clause } = replaceTarget(String(query));
+    for (const { path: rel } of plan.notes) {
+      try {
+        const next = planReplace(await this.read(rel), clause, String(replacement), { caseSensitive, maxLines: 0 });
+        if (!next.count) continue;
+        await this.write(rel, next.content);
+        result.notes++;
+        result.matches += next.count;
+        result.changed.push(rel);
+      } catch (err) {
+        result.failed.push({ path: rel, error: String(err?.message ?? err) });
+      }
+    }
+    return result;
   }
 
   /** İndeksten düşürür; dosyanın kendisini çağıran taraf (çöp kutusu) kaldırır. */

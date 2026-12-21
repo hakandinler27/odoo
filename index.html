@@ -35,6 +35,19 @@
         <div id="files-pane" class="pane"><div id="tree"></div></div>
         <div id="search-pane" class="pane" hidden>
           <input id="search-input" type="search" placeholder="Notlarda ara…" spellcheck="false" />
+          <div id="replace-box">
+            <button id="replace-toggle" data-icon="chevron" aria-expanded="false" aria-controls="replace-panel" title="Bulunan metni tüm notlarda değiştir">Değiştir</button>
+            <div id="replace-panel" hidden>
+              <div class="replace-row">
+                <input id="replace-input" type="text" placeholder="Yerine yazılacak metin…" spellcheck="false" />
+                <button id="replace-case" class="icon-btn" aria-pressed="false" title="Büyük/küçük harfe duyarlı (yalnızca değiştirirken)">Aa</button>
+              </div>
+              <div class="replace-row">
+                <span id="replace-hint"></span>
+                <button id="replace-all" disabled>Tümünü değiştir</button>
+              </div>
+            </div>
+          </div>
           <div id="search-results"></div>
         </div>
         <div id="tags-pane" class="pane" hidden></div>

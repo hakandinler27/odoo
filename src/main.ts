@@ -14,6 +14,7 @@ import {
 } from '../shared/links.js';
 import { highlightTerms as queryTerms } from '../shared/search.js';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
+import { exportNote, type ExportKind } from './export';
 import { showGraph } from './graph';
 import { setupHover } from './hover';
 import { deletedNotesDialog, noteHistoryDialog, type HistoryHost } from './history';
@@ -21,6 +22,7 @@ import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
 import { createPlugins } from './plugins';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
+import { initReplace } from './replace';
 import { fillDiagrams } from './rich';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
@@ -721,7 +723,7 @@ async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: strin
 }
 
 async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
-  void fillDiagrams(root);
+  const diagrams = fillDiagrams(root); // Dışa aktarma, çizimlerin bitmesini de bekler.
   plugins.process(root, from);
   await Promise.all(
     [...root.querySelectorAll<HTMLElement>('.embed[data-embed]:not([data-done])')].map((el) => {
@@ -729,6 +731,7 @@ async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
       return fillEmbed(el, el.dataset.embed!, from, seen);
     }),
   );
+  await diagrams;
 }
 
 /** Markdown bağlantısı: web adresi tarayıcıda, diğerleri not olarak açılır. */
@@ -1132,6 +1135,7 @@ function highlightTerms(text: string, terms: string[]): Node[] {
 }
 
 async function runSearch() {
+  replaceUi.sync();
   const q = $<HTMLInputElement>('search-input').value.trim();
   const box = $('search-results');
   if (!q) {
@@ -1183,6 +1187,17 @@ $('search-input').addEventListener('input', debounce(() => void runSearch(), 150
 $('search-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') $('search-results').querySelector<HTMLElement>('.result')?.click();
   if (e.key === 'Escape') (showSide('files'), editor.focus());
+});
+
+const replaceUi = initReplace({
+  save: () => save(),
+  // Dosya izleyicinin bildirimini beklemeden açık notları yeni içerikle eşitle.
+  async done(changed) {
+    await refresh();
+    if (current && changed.includes(current)) await reloadIfChanged();
+    if (side && changed.includes(side.path)) await reloadSideIfChanged();
+    await runSearch();
+  },
 });
 
 function searchFor(query: string) {
@@ -1302,6 +1317,13 @@ const nextMode = () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
 const toggleLeft = () => $('toggle-left').click();
 const toggleRight = () => $('toggle-right').click();
 
+/** Etkin bölmedeki notu PDF'e aktarır ya da yazdırır. */
+function exportActive(kind: ExportKind) {
+  const pane = activePane();
+  if (!pane.path) return toast('Önce bir not aç.');
+  return exportNote(kind, pane.path, pane.editor.text(), { render, fill: (el, path) => fillEmbeds(el, path, [path]) });
+}
+
 const palette: { id: string; label: string; keys?: string; run: () => unknown }[] = [
   { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(current ? dirname(current) : '') },
   { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
@@ -1320,6 +1342,8 @@ const palette: { id: string; label: string; keys?: string; run: () => unknown }[
   { id: 'side-close', label: 'Yan bölmeyi kapat', run: closeSide },
   { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: copyBlockLink },
   { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => current && renameEntry(current, true) },
+  { id: 'export-pdf', label: 'PDF olarak dışa aktar', run: () => exportActive('pdf') },
+  { id: 'print', label: 'Yazdır', run: () => exportActive('print') },
   { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => current && deleteEntry({ type: 'file', name: noteName(current), path: current }) },
   { id: 'history', label: 'Dosya kurtarma: bu notun eski sürümleri', run: () => noteHistoryDialog(historyHost()) },
   { id: 'history-deleted', label: 'Dosya kurtarma: silinen notlar', run: () => deletedNotesDialog(historyHost()) },

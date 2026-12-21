@@ -8,7 +8,7 @@ const KEYS = { tag: 'tag', etiket: 'tag', path: 'path', yol: 'path', file: 'file
  * Sorguyu VEYA ile ayrılmış gruplara böler; grup içindeki tüm koşullar sağlanmalıdır.
  *   kelime · "tam ifade" · -hariç · tag:proje · #proje · path:klasör · file:ad · /regex/ · a OR b
  * @param {string} query
- * @returns {{neg: boolean, kind: 'text' | 'regex' | 'tag' | 'path' | 'file', value: string, re?: RegExp}[][]}
+ * @returns {{neg: boolean, kind: 'text' | 'regex' | 'tag' | 'path' | 'file', value: string, raw?: string, re?: RegExp}[][]}
  */
 export function parseQuery(query) {
   const groups = [[]];
@@ -31,8 +31,9 @@ export function parseQuery(query) {
     } else if (regex != null) value = regex;
     if (kind === 'text' && phrase == null && /^#[\p{L}\p{N}_]/u.test(value)) kind = 'tag';
     if (kind === 'tag') value = value.replace(/^#/, '');
+    const raw = value; // Büyük/küçük harfe duyarlı değiştirme için yazıldığı hâli (shared/replace.js).
     value = fold(value);
-    if (value) groups.at(-1).push({ neg, kind, value });
+    if (value) groups.at(-1).push({ neg, kind, value, raw });
   }
   return groups.filter((g) => g.length);
 }

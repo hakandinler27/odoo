@@ -22,7 +22,8 @@ const cache = new Map<string, string>();
 
 /** Mermaid kaynağını çizip öğeye yerleştirir. Aynı kaynak (ve tema) için sonuç önbellekten gelir. */
 export async function renderDiagram(el: HTMLElement, source: string): Promise<void> {
-  const theme = document.documentElement.dataset.theme === 'light' ? 'default' : 'dark';
+  // Yazdırılacak içerik (#print-root) uygulama teması ne olursa olsun açık renkli çizilir.
+  const theme = el.closest('#print-root') || document.documentElement.dataset.theme === 'light' ? 'default' : 'dark';
   const key = theme + '\n' + source;
   let svg = cache.get(key);
   if (svg == null) {

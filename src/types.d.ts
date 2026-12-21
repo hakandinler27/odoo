@@ -54,6 +54,29 @@ export interface DeletedNote {
   time: number;
   count: number;
 }
+export interface ReplaceLine {
+  line: number;
+  before: string;
+  after: string;
+  /** Vurgulanacak [başlangıç, bitiş) aralıkları */
+  beforeMarks: [number, number][];
+  afterMarks: [number, number][];
+}
+export interface ReplaceNote {
+  path: string;
+  /** Eşleşme sayısı */
+  count: number;
+  /** Değişen satır sayısı (lines yalnız ilk birkaçını içerir) */
+  lineCount: number;
+  lines: ReplaceLine[];
+}
+export interface ReplaceResult {
+  notes: number;
+  matches: number;
+  changed: string[];
+  failed: { path: string; error: string }[];
+  reason?: string;
+}
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -68,6 +91,14 @@ export interface Api {
   backlinks(path: string): Promise<{ path: string; lines: LineHit[] }[]>;
   outgoing(path: string): Promise<{ target: string; path: string | null }[]>;
   search(query: string): Promise<{ path: string; hits: LineHit[] }[]>;
+  /** Bul ve değiştir önizlemesi. reason doluysa bu sorguyla değiştirme yapılamaz. */
+  replacePreview(query: string, replacement: string, caseSensitive: boolean): Promise<{ reason: string | null; notes: ReplaceNote[] }>;
+  replaceApply(query: string, replacement: string, caseSensitive: boolean, paths: string[]): Promise<ReplaceResult>;
+  /** Kaydetme penceresini açıp #print-root içeriğini PDF'e yazar; vazgeçilirse null. */
+  exportPdf(name: string): Promise<string | null>;
+  /** Son dışa aktarılan PDF'i açar; hata varsa iletisini döndürür. */
+  openExport(): Promise<string>;
+  print(): Promise<{ ok: boolean; reason: string }>;
   graph(): Promise<GraphData>;
   /** Dosya kurtarma: notun saklanan sürümleri, yeniden eskiye. */
   listHistory(path: string): Promise<HistoryEntry[]>;

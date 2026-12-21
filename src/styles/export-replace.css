@@ -1,0 +1,135 @@
+/* ---------- Bul ve değiştir (Ara sekmesi) ---------- */
+#replace-box { margin-top: 4px; }
+#replace-toggle { display: flex; align-items: center; gap: 3px; padding: 2px 8px 2px 3px; font-size: 12px; color: var(--muted); }
+#replace-toggle:hover { color: var(--text); }
+#replace-toggle .icon { width: 13px; height: 13px; color: var(--faint); transition: transform 0.12s; }
+#replace-toggle[aria-expanded='true'] .icon { transform: rotate(90deg); }
+#replace-toggle[aria-expanded='true'] { color: var(--text); }
+#replace-panel { display: grid; gap: 6px; padding: 5px 0 8px; border-bottom: 1px solid var(--border); animation: fade 0.12s; }
+.replace-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#replace-input { flex: 1; min-width: 0; }
+#replace-case { flex: none; font-size: 12.5px; font-weight: 600; letter-spacing: -0.02em; border: 1px solid transparent; }
+#replace-case[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-soft); }
+#replace-hint { flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); padding-left: 2px; }
+#replace-hint.warn { color: var(--faint); }
+#replace-all { flex: none; align-self: flex-start; font-size: 12px; padding: 4px 10px; border: 1px solid var(--border); white-space: nowrap; }
+#replace-all:not(:disabled) { color: var(--accent); border-color: var(--accent-soft); background: var(--accent-soft); }
+#replace-all:not(:disabled):hover { filter: brightness(1.1); }
+
+/* Onay penceresi */
+.modal.replace-dialog { width: min(680px, 92vw); }
+.replace-dialog h4 { margin-bottom: 6px; }
+.replace-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; padding: 0 4px; font-size: 14px; }
+.replace-summary .arrow { color: var(--faint); }
+.replace-summary .chip { font-size: 11px; color: var(--muted); background: var(--bg-hover); border-radius: 9px; padding: 0 8px; }
+.replace-dialog del, .replace-dialog ins { text-decoration: none; border-radius: 3px; padding: 0 2px; font-family: var(--mono); font-size: 0.92em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.replace-dialog del { background: rgba(233, 76, 86, 0.18); color: var(--danger); text-decoration: line-through; text-decoration-color: rgba(233, 76, 86, 0.55); }
+.replace-dialog ins { background: rgba(56, 176, 96, 0.2); color: #2f9d58; }
+:root:not([data-theme='light']) .replace-dialog ins { color: #6fd596; }
+.replace-dialog .empty { color: var(--faint); font-style: italic; }
+.replace-bar { display: flex; align-items: center; gap: 10px; margin: 10px 4px 6px; font-size: 12px; color: var(--muted); }
+.replace-bar .total { flex: 1; }
+.replace-bar button { font-size: 12px; padding: 2px 8px; color: var(--muted); }
+.replace-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.replace-note { padding: 7px 10px 8px; border-bottom: 1px solid var(--border); transition: opacity 0.12s; }
+.replace-note:last-child { border-bottom: 0; }
+.replace-note.off .replace-lines, .replace-note.off .name { opacity: 0.4; }
+.replace-note label { display: flex; align-items: center; gap: 9px; cursor: pointer; min-width: 0; }
+.replace-note input { width: 15px; height: 15px; flex: none; accent-color: var(--accent-strong); }
+.replace-note .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.replace-note .path { flex: 1; min-width: 0; color: var(--faint); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.replace-note .count { flex: none; margin-left: auto; font-size: 11px; color: var(--muted); background: var(--bg-hover); border-radius: 8px; padding: 0 7px; }
+.replace-lines { margin: 5px 0 0 24px; display: grid; gap: 4px; }
+.replace-line { display: flex; gap: 8px; font-size: 12px; line-height: 1.5; }
+.replace-line .ln { flex: none; width: 30px; text-align: right; color: var(--faint); font-family: var(--mono); font-size: 11px; padding-top: 1px; }
+.replace-line .text { flex: 1; min-width: 0; border-left: 2px solid var(--border); padding-left: 8px; }
+.replace-line .before, .replace-line .after { white-space: pre-wrap; overflow-wrap: anywhere; }
+.replace-line .before { color: var(--muted); }
+.replace-more { margin-left: 38px; font-size: 11.5px; color: var(--faint); }
+.replace-warn { margin: 10px 4px 0; font-size: 12px; color: var(--muted); }
+
+/* Düğmeli bildirim ("PDF kaydedildi — Aç") */
+.toast.toast-action { display: flex; align-items: center; gap: 12px; }
+.toast.toast-action span { min-width: 0; overflow-wrap: anywhere; }
+.toast.toast-action button { flex: none; color: var(--accent); border: 1px solid var(--border); padding: 3px 10px; }
+
+/* Dışa aktarma seçenekleri */
+.modal.export-dialog { width: min(420px, 90vw); }
+.export-dialog .note { margin: 0 4px 10px; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.export-dialog label { display: flex; align-items: center; gap: 9px; padding: 6px 4px; border-radius: var(--radius); cursor: pointer; }
+.export-dialog label:hover { background: var(--bg-hover); }
+.export-dialog label input { width: 15px; height: 15px; accent-color: var(--accent-strong); flex: none; }
+.export-dialog .actions .go { background: var(--accent-strong); color: #fff; border-color: transparent; }
+
+/* ---------- PDF / yazdırma ---------- */
+/* Yazdırılacak içerik ekranda görünmez ama ölçülebilir kalır (diyagramlar ve eklentiler yerleşim ister). */
+#print-root {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  width: 720px;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media print {
+  /* Uygulama koyu temada olsa bile kâğıt her zaman açık renklidir; ekran teması değişmediği için ekranda kırpışma olmaz. */
+  html:root,
+  html:root[data-theme] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-side: #f6f6f8;
+    --bg-raised: #ffffff;
+    --bg-hover: rgba(20, 20, 40, 0.055);
+    --bg-active: rgba(20, 20, 40, 0.1);
+    --border: #d9d9e0;
+    --text: #1d1e22;
+    --muted: #5d606a;
+    --faint: #8f929c;
+    --accent: #4a3cb5;
+    --accent-strong: #4a3cb5;
+    --accent-soft: rgba(74, 60, 181, 0.09);
+    --danger: #c2333d;
+    --code-bg: #f3f3f6;
+    --shadow: none;
+  }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > :not(#print-root) { display: none !important; }
+  #print-root {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    visibility: visible;
+    color: var(--text);
+    font-size: 11pt;
+    line-height: 1.6;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #print-root > * { max-width: none; }
+  #print-root .print-title { margin-top: 0; }
+
+  /* Sayfa sonları: başlık ardındaki içerikten kopmasın, bloklar ortadan bölünmesin. */
+  #print-root :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; break-inside: avoid; }
+  #print-root :is(pre, table, tr, img, blockquote, .callout, .diagram, .math-block, .props, .plugin-block) { break-inside: avoid; }
+  #print-root :is(p, li) { orphans: 3; widows: 3; }
+
+  /* Ekrandaki kaydırma kutuları kâğıtta taşmasın. */
+  #print-root pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; border: 1px solid var(--border); font-size: 9.5pt; }
+  #print-root table { display: table; overflow: visible; width: auto; max-width: 100%; }
+  #print-root :is(.diagram, .math-block) { overflow: visible; }
+  #print-root img, #print-root svg { max-width: 100%; }
+
+  /* Bağlantılar metinle aynı renkte, ince alt çizgiyle. */
+  #print-root a { color: inherit; text-decoration: underline; text-decoration-color: var(--faint); text-decoration-thickness: 0.5pt; text-underline-offset: 2px; }
+  #print-root a.wikilink.missing { opacity: 1; text-decoration-style: dashed; }
+  #print-root .tag { color: var(--muted); background: none; border: 0.5pt solid var(--border); }
+  #print-root .embed-title { color: var(--muted); }
+  #print-root .embed-edit { display: none; }
+  #print-root li.task input { accent-color: #555; }
+  #print-root summary.callout-title { list-style: none; }
+  #print-root summary.callout-title::-webkit-details-marker { display: none; }
+}
