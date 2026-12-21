@@ -87,7 +87,36 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Etiketler:** `#etiket`, `#iç/içe`; tıklayınca arama
 - **Arama:** tüm notlarda tam metin (Ctrl+Shift+F), hızlı geçiş (Ctrl+O). İşleçler:
   `"tam ifade"`, `-hariç`, `tag:etiket` (ya da `#etiket`), `path:klasör`, `file:ad`, `/regex/`, `a OR b`
-- **Graf görünümü** (Ctrl+Shift+G): sürükle, tekerlekle yakınlaştır, düğüme tıklayıp notu aç
+- **Graf görünümü** (Ctrl+Shift+G): sürükle, tekerlekle yakınlaştır, düğüme tıklayıp notu aç.
+  Ayar panelinde yerel graf (yalnız açık notun çevresi), arama işleçleriyle filtre, etiket ve ek
+  düğümleri, yetim/olmayan notları gizleme, sorguya göre renk grupları ve kuvvet ayarları vardır.
+- **Canvas:** `.canvas` dosyaları (JSON Canvas, Obsidian ile uyumlu) sonsuz bir pano olarak açılır.
+  Çift tıkla metin kartı ekle, ağaçtan not sürükle, görsel ya da bağlantı bırak; kartları taşı,
+  boyutlandır, renklendir, grupla, kenardaki noktalardan sürükleyerek oklarla bağla. Sürükle:
+  kaydır, Shift+sürükle: seç, Ctrl+tekerlek: yakınlaştır, Ctrl+Z geri al. Komut paleti → “Yeni canvas”.
+- **Başlık ve blok önerileri:** `[[Not#` yazınca o notun başlıkları, `[[Not#^` yazınca blokları
+  önerilir (`[[#` ve `[[^` açık not içindir); kimliği olmayan blok seçilirse kimlik eklenir.
+- **Üzerine gelince önizleme:** bir bağlantının üzerinde bekleyince hedef not (ya da bölüm/blok)
+  küçük bir kartta görünür.
+- **Dipnot, vurgu, yorum:** `metin[^1]` + `[^1]: açıklama`, `==vurgu==`, `%%yalnız editörde görünen
+  yorum%%`. Kod blokları dile göre renklendirilir.
+- **Etiket paneli:** sol panelde tüm etiketler iç içe ağaç olarak, sayılarıyla; tıklayınca arama.
+- **Bağlantısız anmalar:** sağ panelde, açık notun adının (ya da takma adının) bağlantı olmadan
+  geçtiği yerler; “Bağla” ile tek tıkla `[[bağlantı]]`ya çevrilir.
+- **Dosya kurtarma:** kaydederken notların eski sürümleri `.defter/history/` altında saklanır.
+  Komut paleti → “Bu notun eski sürümleri” ile karşılaştırıp geri yükle, “Silinen notları geri
+  getir” ile silinmiş bir notu kurtar.
+- **PDF ve yazdırma:** komut paleti → “PDF olarak dışa aktar” / “Yazdır”. Gömülü notlar, formüller
+  ve diyagramlar çıktıya dahildir; koyu temada bile çıktı açık renklidir.
+- **Kasa genelinde bul ve değiştir:** Ara sekmesinde “Değiştir”. Sorgudaki tek kelime, `"ifade"`
+  ya da `/regex/` (`$1` grupları) değiştirilir; `tag:`, `path:` gibi işleçler yalnız kapsamı
+  daraltır. Yazmadan önce her notta neyin değişeceği gösterilir ve notlar tek tek çıkarılabilir.
+- **Ayarlar** (Ctrl+,): tema, vurgu rengi, yazı tipi ve boyutu, satır genişliği, satır numaraları,
+  yazım denetimi, otomatik kaydetme süresi, ek/şablon/günlük klasörleri ve günlük not biçimi.
+- **Özelleştirilebilir kısayollar:** Ayarlar → Kısayollar'da her komutun (eklenti komutları dahil)
+  kısayolu değiştirilebilir; çakışmalar gösterilir.
+- **CSS parçacıkları:** `.defter/snippets/*.css` dosyaları Ayarlar → CSS parçacıkları'ndan açılıp
+  kapatılır.
 - **Günlük not** (Ctrl+Shift+D): `Günlük/YYYY-AA-GG.md`
 - **Görseller:** `![[resim.png]]` ve `![](göreli/yol.png)`
 - **Görev listeleri:** `- [ ]` / `- [x]`; önizlemede kutuya tıklayınca dosyada işaretlenir
@@ -107,10 +136,11 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 | Ctrl+Shift+F | Notlarda ara |
 | Ctrl+Shift+G | Graf |
 | Ctrl+Shift+D | Bugünün notu |
+| Ctrl+, | Ayarlar |
 | Alt+← / Alt+→ | Geri / ileri |
 | Ctrl+Tıklama / Ctrl+Enter | Editörde imlecin altındaki bağlantıyı aç |
 
-macOS'ta Ctrl yerine Cmd.
+Hepsi Ayarlar → Kısayollar'dan değiştirilebilir. macOS'ta Ctrl yerine Cmd.
 
 ## Eklentiler
 
@@ -162,7 +192,20 @@ electron/vault.js      Dosya işlemleri, yeniden adlandırma, dosya izleyici
 electron/vault-index.js  Bellekteki indeks: geri bağlantılar, arama, graf
 electron/plugins.js    Eklenti keşfi, defter-plugin:// şeması, örnek eklenti
 electron/preload.cjs   Arayüze açılan API (window.api)
+shared/canvas.js       Canvas (JSON Canvas) modeli
+shared/replace.js      Kasa genelinde bul-değiştir kuralları
+shared/hotkeys.js      Kısayol tablosu, çakışma ve doğrulama
+shared/graph.js        Graf süzme, yerel graf, renk grupları
+electron/history.js    Dosya kurtarma (eski sürümler)
+electron/snippets.js   CSS parçacıkları
 src/main.ts            Arayüz durumu ve bağlama
+src/canvas.ts          Canvas görünümü
+src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
+src/export.ts          PDF dışa aktarma ve yazdırma
+src/replace.ts         Bul-değiştir arayüzü
+src/hover.ts           Bağlantı önizleme kartı
+src/history.ts         Eski sürümler penceresi
+src/tags.ts            Etiket paneli ve bağlantısız anmalar
 src/editor.ts          CodeMirror kurulumu, wikilink süsleme ve tamamlama
 src/live.ts            Canlı önizleme (sözdizimi ağacından CodeMirror süslemeleri)
 src/preview.ts         markdown-it ile önizleme
