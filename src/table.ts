@@ -226,6 +226,11 @@ class TableUI {
     // Geri al / yinele editörün geçmişinden; tablo updateDOM üzerinden yeniden çizilir.
     else if (mod && !e.altKey && key === 'z') (e.shiftKey ? redo : undo)(this.view);
     else if (mod && !e.altKey && key === 'y') redo(this.view);
+    // Ctrl+A yalnız hücreyi seçer; tarayıcıya bırakılırsa bütün editör seçilir ve odak hücreden çıkar.
+    else if (mod && !e.altKey && !e.shiftKey && key === 'a') {
+      const cell = (e.target as HTMLElement).closest<HTMLElement>('.cm-table-cell');
+      if (cell) getSelection()?.selectAllChildren(cell);
+    }
     else handled = false;
     if (handled) {
       e.preventDefault();
