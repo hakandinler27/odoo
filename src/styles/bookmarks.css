@@ -1,0 +1,43 @@
+/* Sol paneldeki sekmeler: dördüncü sekme (Yer imleri) sığsın diye genişlik içeriğe göre paylaşılır. */
+#left .tabs button { flex: 1 1 auto; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Dosya ağacının üstündeki araç çubuğu: sıralama, tümünü daralt / genişlet */
+#tree-tools { position: sticky; top: -2px; z-index: 1; display: flex; align-items: center; gap: 1px; margin: -2px -2px 2px; padding: 0 0 2px 8px; background: var(--bg-side); }
+#tree-tools .tree-sort-label { flex: 1; min-width: 0; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tree-tools .icon-btn { width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
+/* Yer imleri bölmesi */
+.bm-head { display: flex; align-items: center; gap: 6px; padding: 4px 2px 4px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.bm-head .count { flex: 1; font-weight: 400; color: var(--faint); }
+.bm-head .icon-btn { width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+#bookmark-list { min-height: 34px; padding-bottom: 6px; }
+.bm-row, .ws-row { gap: 7px; position: relative; }
+.bm-row .bm-icon, .ws-row .bm-icon { flex: none; display: inline-flex; color: var(--faint); }
+.bm-row .label, .ws-row .label { flex: 1; min-width: 0; }
+.bm-row:hover .bm-icon, .bm-row.active .bm-icon, .ws-row:hover .bm-icon { color: inherit; }
+.bm-row.missing .label { text-decoration: line-through; color: var(--faint); }
+.bm-row.missing .bm-icon { color: var(--danger); }
+.bm-row .bm-remove { flex: none; display: none; width: 18px; height: 18px; padding: 0; align-items: center; justify-content: center; border-radius: 4px; color: var(--muted); }
+.bm-row:hover .bm-remove, .bm-row .bm-remove:focus-visible { display: inline-flex; }
+.bm-row .bm-remove:hover { color: var(--danger); background: var(--bg-active); }
+.bm-row.dragging { opacity: 0.4; }
+.bm-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.bm-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.bm-empty { padding: 10px; font-size: 12px; line-height: 1.5; }
+
+/* Çalışma alanları (Yer imleri bölmesinin altında) */
+#workspaces { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.ws-row .ws-tabs { flex: none; padding: 0 6px; font-size: 10.5px; line-height: 16px; color: var(--muted); background: var(--bg-hover); border-radius: 8px; font-variant-numeric: tabular-nums; }
+
+/* Not başlığındaki yıldız */
+#bookmark-btn.on .icon { fill: currentColor; }
+#bookmark-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* Arama bölmesi: sorgu boşken düğme görünmez */
+#search-bookmark { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; padding: 4px 8px; font-size: 12px; color: var(--muted); border-radius: var(--radius); text-align: left; }
+#search-bookmark:hover { color: var(--text); background: var(--bg-hover); }
+#search-input:placeholder-shown ~ #search-bookmark { display: none; }
+
+/* Yer iminden açılan klasör ağaçta kısaca vurgulanır */
+.tree-row.bm-flash { animation: bm-flash 1.2s ease-out; }
+@keyframes bm-flash { from { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); } to { background: transparent; box-shadow: inset 0 0 0 1px transparent; } }

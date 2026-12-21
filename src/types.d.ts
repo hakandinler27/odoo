@@ -3,6 +3,9 @@ export interface TreeNode {
   name: string;
   path: string;
   children?: TreeNode[];
+  /** Yalnız dosyalarda: son değiştirilme ve oluşturulma anı (epoch ms). */
+  mtime?: number;
+  ctime?: number;
 }
 export interface Snapshot {
   tree: TreeNode[];
@@ -82,6 +85,7 @@ export interface SnippetInfo {
   name: string;
   css: string;
 }
+export type DataFile = 'bookmarks.json' | 'workspaces.json';
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -122,6 +126,9 @@ export interface Api {
   openFile(path: string): Promise<string>;
   listSnippets(): Promise<SnippetInfo[]>;
   openSnippetFolder(): Promise<string>;
+  /** `.defter/<name>` JSON dosyası; yalnız sabit adlar (bookmarks.json, workspaces.json). Dosya yoksa null. */
+  readData(name: DataFile): Promise<unknown>;
+  writeData(name: DataFile, value: unknown): Promise<void>;
   onVaultChanged(cb: (paths: string[]) => void): () => void;
 }
 declare global {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSamplePlugin, listPlugins, pluginDir, servePlugin } from './plugins.js';
 import { listSnippets, snippetDir } from './snippets.js';
+import { readData, writeData } from './data.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -159,6 +160,9 @@ function registerIpc() {
     if (/^(https?|mailto):/i.test(url)) return shell.openExternal(url);
   });
   handle('shell:openFile', (rel) => shell.openPath(requireVault().abs(rel)));
+  // Yer imleri ve çalışma alanları: .defter/ altındaki sabit adlı JSON dosyaları (electron/data.js).
+  handle('data:read', (name) => readData(requireVault().root, String(name)));
+  handle('data:write', (name, value) => writeData(requireVault().root, String(name), value));
   handle('snippets:list', () => listSnippets(requireVault().root));
   handle('snippets:openFolder', async () => {
     const dir = snippetDir(requireVault().root);

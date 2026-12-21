@@ -113,14 +113,23 @@ export class Vault extends EventEmitter {
 
   async tree(dir = '') {
     const entries = await fs.readdir(path.join(this.root, dir), { withFileTypes: true });
-    const out = [];
-    for (const e of entries) {
-      if (isIgnoredName(e.name)) continue;
-      const rel = dir ? `${dir}/${e.name}` : e.name;
-      if (e.isDirectory()) out.push({ type: 'dir', name: e.name, path: rel, children: await this.tree(rel) });
-      else if (e.isFile() && isNotePath(e.name)) out.push({ type: 'file', name: e.name.slice(0, -3), path: rel });
-      else if (e.isFile() && isCanvasPath(e.name)) out.push({ type: 'file', name: e.name.slice(0, -7), path: rel });
-    }
+    // Dosyaların zamanları (ağaç sıralaması için) koşut okunur; okunamayan dosya 0 alır.
+    const file = async (name, rel) => {
+      const st = await fs.stat(path.join(this.root, rel)).catch(() => null);
+      return { type: 'file', name, path: rel, mtime: st?.mtimeMs ?? 0, ctime: (st?.birthtimeMs || st?.ctimeMs) ?? 0 };
+    };
+    const out = (
+      await Promise.all(
+        entries.map((e) => {
+          if (isIgnoredName(e.name)) return null;
+          const rel = dir ? `${dir}/${e.name}` : e.name;
+          if (e.isDirectory()) return this.tree(rel).then((children) => ({ type: 'dir', name: e.name, path: rel, children }));
+          if (e.isFile() && isNotePath(e.name)) return file(e.name.slice(0, -3), rel);
+          if (e.isFile() && isCanvasPath(e.name)) return file(e.name.slice(0, -7), rel);
+          return null;
+        }),
+      )
+    ).filter(Boolean);
     return out.sort((a, b) => (a.type === b.type ? collator.compare(a.name, b.name) : a.type === 'dir' ? -1 : 1));
   }
 

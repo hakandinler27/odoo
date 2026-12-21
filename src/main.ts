@@ -27,6 +27,9 @@ import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import { initReplace } from './replace';
 import { fillDiagrams } from './rich';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
+import { createBookmarks } from './bookmarks';
+import { createTreeTools } from './tree-tools';
+import { createWorkspaces } from './workspaces';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
 import { autosave, commandForKey, dailyName, initSettings, keyHint, keysOf, loadSnippets, openSettings, prefs } from './settings';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, promptText, quickPick, toast } from './ui';
@@ -950,10 +953,11 @@ function renderTree() {
       dropTarget(row, n.path);
       return open ? [row, h('div', { className: 'tree-children' }, ...build(n.children ?? []))] : [row];
     });
-  const rows = build(snap.tree);
+  const rows = build(treeTools.sorted(snap.tree));
   $('tree').replaceChildren(
     ...(rows.length ? rows : [h('div', { className: 'tree-empty' }, 'Bu kasada henüz not yok. Ctrl+N ile ilk notunu oluştur.')]),
   );
+  bookmarks.update(); // Yıldız ve yer imi listesi etkin nota / kasaya göre güncellenir.
 }
 dropTarget($('files-pane'), '');
 
@@ -965,6 +969,7 @@ function entryMenu(e: MouseEvent, n: TreeNode) {
     { label: 'Burada yeni not', run: () => void newNote(dir) },
     { label: 'Burada yeni canvas', run: () => void newCanvas(dir) },
     { label: 'Burada yeni klasör', run: () => void newFolder(dir) },
+    { label: bookmarks.hasEntry(n) ? 'Yer imini kaldır' : 'Yer imlerine ekle', run: () => void bookmarks.toggleEntry(n) },
     null,
     { label: 'Yeniden adlandır / taşı', run: () => void renameEntry(n.path, n.type === 'file') },
     { label: 'Çöp kutusuna taşı', danger: true, run: () => void deleteEntry(n) },
@@ -1025,6 +1030,8 @@ async function movePath(from: string, to: string) {
   } catch (err) {
     return toast(message(err), 'error');
   }
+  bookmarks.moved(from, to);
+  workspaces.moved(from, to);
   const remap = (p: string) => (p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p);
   for (const list of [recent, ...tabs.flatMap((t) => [t.back, t.fwd])]) list.splice(0, list.length, ...list.map(remap));
   for (const [i, t] of tabs.entries()) {
@@ -1173,10 +1180,80 @@ async function linkMention(target: string, from: string, hit: MentionHit) {
 
 const tagPane = createTagPane($('tags-pane'), (tag) => searchFor('#' + tag));
 
+// ---------- Yer imleri, çalışma alanları, ağaç sıralaması (ayrıntılar: bookmarks.ts, workspaces.ts, tree-tools.ts) ----------
+
+const treeTools = createTreeTools($('tree'), {
+  vaultRoot: () => vault?.root ?? null,
+  changed: () => renderTree(),
+  collapseAll: () => setExpanded([]),
+  expandAll() {
+    const dirs = (nodes: TreeNode[]): string[] => nodes.flatMap((n) => (n.type === 'dir' ? [n.path, ...dirs(n.children ?? [])] : []));
+    setExpanded(dirs(snap.tree));
+  },
+});
+function setExpanded(dirs: string[]) {
+  expanded.clear();
+  for (const d of dirs) expanded.add(d);
+  store.set('expanded', dirs);
+  renderTree();
+}
+
+const workspaces = createWorkspaces({
+  capture: () => ({
+    tabs: tabs.map((t) => t.path),
+    active,
+    side: side?.path ?? null,
+    mode,
+    hideLeft: store.get('hideLeft', false),
+    hideRight: store.get('hideRight', false),
+    sideTab: SIDE_TABS.find((t) => !$(t + '-pane').hidden) ?? 'files',
+  }),
+  async apply(w) {
+    await save();
+    if (MODES.includes(w.mode as Mode)) setMode(w.mode as Mode);
+    store.set('hideLeft', w.hideLeft);
+    store.set('hideRight', w.hideRight);
+    applyLayout();
+    // Arama sekmesi odağı arama kutusuna taşıdığı için sol panel sekmesi düzenden önce seçilir.
+    if (SIDE_TABS.includes(w.sideTab as SideTab) && !w.hideLeft) showSide(w.sideTab as SideTab);
+    await restoreLayout({ paths: w.tabs, active: w.active }, w.side);
+  },
+});
+
+const bookmarks = createBookmarks($('bookmarks-pane'), {
+  snapshot: () => snap,
+  currentPath: () => tab().path,
+  activeNote() {
+    const pane = activePane();
+    return pane.path ? { path: pane.path, text: pane.editor.text(), blockId: () => pane.editor.blockId() } : null;
+  },
+  searchQuery: () => $<HTMLInputElement>('search-input').value.trim(),
+  show: () => showSide('bookmarks'),
+  footer: workspaces.el,
+  async open(b, inNewTab) {
+    if (b.kind === 'search') return searchFor(b.query!);
+    if (b.kind === 'folder') {
+      showSide('files');
+      for (let d = b.path!; d; d = dirname(d)) expanded.add(d);
+      store.set('expanded', [...expanded]);
+      renderTree();
+      const row = [...$('tree').querySelectorAll<HTMLElement>('.tree-row.dir')].find((r) => r.title === b.path);
+      row?.scrollIntoView({ block: 'center' });
+      row?.classList.add('bm-flash');
+      return;
+    }
+    await openNote(b.path!, { newTab: inNewTab });
+    if (!b.sub || current !== b.path) return;
+    const line = locate(editor.text(), b.sub);
+    if (line != null) revealLine(line);
+    else toast(`Bulunamadı: ${b.sub}`);
+  },
+});
+
 // ---------- Arama ----------
 
-type SideTab = 'files' | 'search' | 'tags';
-const SIDE_TABS: SideTab[] = ['files', 'search', 'tags'];
+type SideTab = 'files' | 'search' | 'tags' | 'bookmarks';
+const SIDE_TABS: SideTab[] = ['files', 'search', 'tags', 'bookmarks'];
 
 function showSide(tab: SideTab) {
   if (store.get('hideLeft', false)) (store.set('hideLeft', false), applyLayout());
@@ -1455,6 +1532,9 @@ async function commandPalette() {
   if (res && 'value' in res) await all.find((c) => c.id === res.value)?.run();
 }
 
+// Yer imi, çalışma alanı ve dosya ağacı komutları palete ve kısayol ayarlarına eklenir.
+palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands);
+
 // ---------- Eklentiler ----------
 
 const enabledPlugins = () => (vault ? store.get<string[]>('plugins:' + vault.root, []) : []);
@@ -1685,16 +1765,23 @@ async function start(info: VaultInfo | null) {
   setMode(mode);
   await refresh();
   await loadPlugins();
+  void bookmarks.load(); // .defter/bookmarks.json ve workspaces.json
+  void workspaces.load();
   const savedSide = store.get<string | null>('side:' + vault.root, null);
   renderSideHeader();
   void runSearch();
   // Önceki oturumun sekmelerini geri yükle.
-  const saved = store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 });
+  await restoreLayout(store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 }), savedSide);
+}
+
+/** Sekmeleri ve yan bölmeyi verilen düzene getirir (oturum geri yükleme ve çalışma alanları); artık olmayan yollar atlanır. */
+async function restoreLayout(saved: { paths: (string | null)[]; active: number }, savedSide: string | null) {
   const paths = saved.paths.filter((p, i, all) => p && all.indexOf(p) === i && (snap.notes.some((n) => n.path === p) || isCanvasFile(p)));
   tabs = paths.length ? paths.map((p) => newTab(p)) : [newTab()];
   active = Math.max(0, paths.indexOf(saved.paths[saved.active] ?? null));
   await showActive();
   if (savedSide && snap.notes.some((n) => n.path === savedSide)) await openSide(savedSide, -1, false);
+  else if (side) closeSide();
 }
 
 window.addEventListener('blur', () => void save());

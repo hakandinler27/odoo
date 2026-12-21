@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('api', {
   openFile: call('shell:openFile'),
   listSnippets: call('snippets:list'),
   openSnippetFolder: call('snippets:openFolder'),
+  readData: call('data:read'),
+  writeData: call('data:write'),
   onVaultChanged: (cb) => {
     const listener = (_e, paths) => cb(paths);
     ipcRenderer.on('vault:changed', listener);
