@@ -222,9 +222,9 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     { className: 'canvas-hint' },
     'Sürükle: kaydır · Shift+sürükle: seç · Çift tık: kart · Ctrl+tekerlek: yakınlaştır',
   );
-  const root = h('div', { id: 'canvas', hidden: true, tabIndex: -1 }, viewport, errorBox, toolbar, controls, hint);
-  // Graf görünümü üstte kalsın diye ondan önceye yerleşir.
-  stage.insertBefore(root, document.getElementById('graph'));
+  // Her bölmenin kendi panosu olabilir; `#canvas` kimliğini ilk bölmedekine main.ts verir.
+  const root = h('div', { className: 'canvas-view', hidden: true, tabIndex: -1 }, viewport, errorBox, toolbar, controls, hint);
+  stage.append(root);
   zoomLabel.onclick = () => zoomBy(1 / view.zoom);
 
   // ---------- Yardımcılar ----------
@@ -1393,9 +1393,9 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
   }
 
   /** Canvas'ı gösterir; path null ise görünümü kapatır. Kaydetmek çağıranın işidir (save()). */
-  async function show(next: string | null, text?: string) {
+  async function show(next: string | null, text?: string, focus = true) {
     if (next === path) {
-      if (next) root.focus({ preventScroll: true });
+      if (next && focus) root.focus({ preventScroll: true });
       return;
     }
     close();
@@ -1411,7 +1411,7 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
       applyView();
     } else fitAll();
     host.onState(false);
-    root.focus({ preventScroll: true });
+    if (focus) root.focus({ preventScroll: true });
   }
 
   /** Dosya diskte değiştiyse (ve burada kaydedilmemiş değişiklik yoksa) yeniden yükler. */
@@ -1454,7 +1454,18 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
   }
 
   return {
+    el: root,
     show,
+    /** Bölme kapanırken: görünümü söker, pencere dinleyicilerini bırakır. */
+    destroy() {
+      close();
+      root.remove();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseSpace);
+      document.removeEventListener('paste', onPaste);
+    },
+    focus: () => root.focus({ preventScroll: true }),
     path: () => path,
     dirty: () => dirty,
     save,

@@ -1,5 +1,5 @@
 import { autocompletion, completionKeymap, type CompletionContext } from '@codemirror/autocomplete';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
@@ -289,6 +289,8 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       },
       mousedown(e, view) {
         if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return false;
+        // Canlı önizlemenin işlenmiş bağlantıları kendi işleyicisine kalır (Ctrl: yeni sekme, Alt: sağdaki bölme).
+        if ((e.target as HTMLElement).closest('.cm-live-link')) return false;
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
         const target = pos == null ? null : linkAt(view.state, pos);
         if (!target) return false;
@@ -360,6 +362,8 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       });
       view.focus();
     },
+    /** Editörü söker (bölme kapanırken). */
+    destroy: () => view.destroy(),
     text: () => view.state.doc.toString(),
     /** Seçili metin (seçim yoksa boş). */
     selection: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
@@ -374,6 +378,16 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     restore(state: EditorState, scrollTop: number) {
       view.setState(state);
       view.dispatch({ effects: slots() });
+      requestAnimationFrame(() => (view.scrollDOM.scrollTop = scrollTop));
+    },
+    /**
+     * Başka bir editörün (bölmenin) sakladığı durumu devralır: metin, imleç ve geri alma geçmişi taşınır.
+     * Durum doğrudan yüklenemez, çünkü uzantıları (değişiklik bildirimi dahil) öteki editöre bağlıdır.
+     */
+    adopt(state: EditorState, scrollTop: number) {
+      const json = state.toJSON({ history: historyField });
+      const extensions = [...base, liveSlot.of(live ? liveExtension : []), optionSlot.of(optionExtension())];
+      view.setState(EditorState.fromJSON(json, { extensions }, { history: historyField }));
       requestAnimationFrame(() => (view.scrollDOM.scrollTop = scrollTop));
     },
     setLive(on: boolean) {

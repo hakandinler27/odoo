@@ -63,48 +63,19 @@
       </aside>
 
       <main>
-        <div id="tabbar">
-          <div id="tabs"></div>
-          <button id="tab-new" class="icon-btn" data-icon="plus" title="Yeni sekme (Ctrl+T)"></button>
-        </div>
-        <div id="topbar">
-          <button id="toggle-left" class="icon-btn" data-icon="panel-left" title="Sol paneli gizle / göster"></button>
-          <button id="nav-back" class="icon-btn" data-icon="arrow-left" title="Geri (Alt+←)"></button>
-          <button id="nav-fwd" class="icon-btn" data-icon="arrow-right" title="İleri (Alt+→)"></button>
-          <div id="crumbs"><span id="note-dir"></span><span id="note-title" title="Yeniden adlandırmak için tıkla"></span><span id="save-state"></span></div>
-          <div id="mode-btns" class="segmented">
-            <button data-mode="live" title="Canlı önizleme: yazarken işlenmiş görünüm (Ctrl+E ile değiştir)">Canlı</button>
-            <button data-mode="edit" title="Ham Markdown">Kaynak</button>
-            <button data-mode="split" title="Yan yana">Bölünmüş</button>
-            <button data-mode="preview" title="Yalnız okuma">Oku</button>
-          </div>
-          <button id="side-btn" class="icon-btn" data-icon="columns" title="Bu notu yan bölmede aç (Ctrl+tık: aynı notu yeni bir bölmede)"></button>
-          <button id="toggle-right" class="icon-btn" data-icon="panel-right" title="Sağ paneli gizle / göster"></button>
-        </div>
+        <!-- Bölme ağacı: her bölmenin sekme çubuğu, başlığı ve editörü src/pane-dom.ts ile kurulur. -->
         <div id="stage-row">
-        <div id="stage">
-          <div id="workspace">
-            <div id="editor"></div>
-            <div id="preview" class="markdown"></div>
-          </div>
-          <div id="empty">
-            <div id="empty-logo"></div>
-            <h2>Açık not yok</h2>
-            <div class="empty-actions">
-              <button data-cmd="new"><span>Yeni not</span><kbd>Ctrl</kbd><kbd>N</kbd></button>
-              <button data-cmd="switch"><span>Nota git</span><kbd>Ctrl</kbd><kbd>O</kbd></button>
-              <button data-cmd="tab"><span>Yeni sekme</span><kbd>Ctrl</kbd><kbd>T</kbd></button>
-              <button data-cmd="palette"><span>Komut paleti</span><kbd>Ctrl</kbd><kbd>P</kbd></button>
-              <button data-cmd="daily"><span>Bugünün notu</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>D</kbd></button>
-              <button data-cmd="graph"><span>Graf görünümü</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd></button>
-            </div>
-          </div>
+          <div id="pane-root"></div>
           <div id="graph" hidden>
             <canvas></canvas>
             <div class="graph-hint">Sürükle: kaydır · Tekerlek: yakınlaştır · Tıkla: notu aç · Esc: kapat</div>
             <button id="graph-close" class="icon-btn" data-icon="x" title="Kapat (Esc)"></button>
           </div>
         </div>
+        <!-- Panel düğmeleri: main.ts bunları sol üst / sağ üst köşedeki bölmenin sekme çubuğuna taşır. -->
+        <div id="pane-parking" hidden>
+          <button id="toggle-left" class="icon-btn" data-icon="panel-left" title="Sol paneli gizle / göster"></button>
+          <button id="toggle-right" class="icon-btn" data-icon="panel-right" title="Sağ paneli gizle / göster"></button>
         </div>
         <div id="statusbar"><span id="status-links"></span><span id="status-words"></span></div>
       </main>

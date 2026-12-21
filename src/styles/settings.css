@@ -3,8 +3,8 @@
 html body { font-size: var(--ui-size, 13.5px); }
 html .cm-editor .cm-scroller { font-family: var(--editor-font, var(--font)); font-size: var(--editor-size, 15.5px); }
 html .cm-editor .cm-content { max-width: calc(var(--line-width, 720px) + 80px); }
-#preview.markdown { font-family: var(--editor-font, inherit); font-size: var(--editor-size, 15.5px); }
-#preview.markdown > * { max-width: var(--line-width, 720px); }
+:is(#preview, .preview).markdown { font-family: var(--editor-font, inherit); font-size: var(--editor-size, 15.5px); }
+:is(#preview, .preview).markdown > * { max-width: var(--line-width, 720px); }
 
 /* Satır numaraları (kaynak görünümü) */
 /* Numaralar küçük yazılır; satır yüksekliği metninkiyle (1.7 / 0.72) eşit tutulur ki aynı hizada dursunlar. */

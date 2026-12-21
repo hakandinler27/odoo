@@ -14,6 +14,20 @@ import {
 } from '../shared/links.js';
 import { isCanvasPath } from '../shared/canvas.js';
 import { isMediaPath, pdfPage } from '../shared/media.js';
+import {
+  buildLayout,
+  cornerLeaf,
+  cycleLeaf,
+  leaves,
+  legacyLayout,
+  moveTab,
+  neighbor,
+  normalizeLayout,
+  removeLeaf,
+  resizePair,
+  serializeLayout,
+  splitLeaf,
+} from '../shared/panes.js';
 import { highlightTerms as queryTerms } from '../shared/search.js';
 import { createCanvasView } from './canvas';
 import { compareNotes, type CompareHost } from './compare';
@@ -27,6 +41,7 @@ import { deletedNotesDialog, noteHistoryDialog, type HistoryHost } from './histo
 import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
 import { createObsidian } from './obsidian';
+import { buildPaneDom, FIRST_IDS, SECOND_IDS, type PaneDom } from './pane-dom';
 import { createPlugins } from './plugins';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import { initReplace } from './replace';
@@ -35,7 +50,7 @@ import { fillTables, initTableView, TABLE_STARTER, tableBlock } from './tablevie
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import { createBookmarks } from './bookmarks';
 import { createTreeTools } from './tree-tools';
-import { createWorkspaces } from './workspaces';
+import { createWorkspaces, type SavedLayout, type SavedNode } from './workspaces';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
 import { initUpdate, updateCommands } from './update';
 import { initGitSync, syncNow, syncVaultOpened } from './gitsync';
@@ -44,38 +59,75 @@ import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, prompt
 
 type Mode = 'live' | 'edit' | 'split' | 'preview';
 const MODES: Mode[] = ['live', 'edit', 'split', 'preview'];
+const MODE_LABELS: Record<Mode, string> = { live: 'Canlı önizleme', edit: 'Kaynak', split: 'Bölünmüş', preview: 'Oku' };
 
-/** Her sekme kendi notunu, editör durumunu (geri alma geçmişi, imleç) ve gezinme geçmişini taşır. */
+/** Her sekme kendi dosyasını (not, canvas, ek dosya ya da boş), editör durumunu (geri alma geçmişi, imleç) ve gezinme geçmişini taşır. */
 interface Tab {
   path: string | null;
   state: EditorState | null;
+  /** `state`in ait olduğu editör: sekme başka bölmeye taşındıysa durum oraya devralınır (editor.adopt). */
+  home: Editor | null;
   scroll: number;
   back: string[];
   fwd: string[];
 }
+type Editor = ReturnType<typeof createEditor>;
+type CanvasView = ReturnType<typeof createCanvasView>;
+/**
+ * Bölme: bölme ağacının yaprağı (shared/panes.js). Kendi sekmeleri, editörü, görünüm kipi, canvas ve ek dosya
+ * görüntüleyicisi vardır. Aynı not birden çok bölmede açık olabilir; metinler `editor.sync` ile eşit tutulur.
+ */
+interface Pane extends PaneDom {
+  type: 'leaf';
+  id: string;
+  tabs: Tab[];
+  active: number;
+  mode: Mode;
+  editor: Editor;
+  fileView: ReturnType<typeof createFileView>;
+  /** İlk canvas sekmesi açılınca kurulur. */
+  canvas: CanvasView | null;
+  /** Editörde açık olan not; etkin sekme canvas, ek dosya ya da boşsa null. */
+  path: string | null;
+  dirty: boolean;
+  /** Son kayıt denemesinin hatası (başlıkta gösterilir). */
+  error: string | null;
+  saving: Promise<void>;
+  scheduleSave: () => void;
+  schedulePreview: () => void;
+}
+interface Split {
+  type: 'split';
+  dir: 'row' | 'col';
+  children: PNode[];
+  sizes: number[];
+  el?: HTMLElement;
+}
+type PNode = Pane | Split;
+
 // Klasör adları ayarlardan gelir; applyPrefs() değişince günceller.
 let TEMPLATE_DIR = prefs().templateDir;
 let DAILY_DIR = prefs().dailyDir;
 
-const newTab = (path: string | null = null): Tab => ({ path, state: null, scroll: 0, back: [], fwd: [] });
+const newTab = (path: string | null = null): Tab => ({ path, state: null, home: null, scroll: 0, back: [], fwd: [] });
 
 const api = window.api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /**
  * Ek pencere ("Yeni pencerede aç"): aynı kasada, yalnız `note` sorgusundaki dosyayla açılan tam bir
- * uygulama örneği. Ana pencerenin oturumunu (sekmeler, yan bölmeler, panel düzeni) okumaz ve yazmaz.
+ * uygulama örneği. Ana pencerenin oturumunu (bölme ağacı, sekmeler, panel düzeni) okumaz ve yazmaz.
  */
 const query = new URLSearchParams(location.search);
 const POPOUT = query.get('popout') === '1' ? { note: query.get('note') } : null;
 /** Ek pencerede yalnız bellekte tutulan anahtarlar; `:` ile bitenler kasa köküyle devam eder. */
-const WINDOW_KEYS = ['tabs:', 'side:', 'sides:', 'recent:', 'hideLeft', 'hideRight', 'leftW', 'rightW', 'paneW', 'sideW', 'mode', 'expanded'];
+const WINDOW_KEYS = ['layout:', 'tabs:', 'side:', 'sides:', 'recent:', 'hideLeft', 'hideRight', 'leftW', 'rightW', 'mode', 'expanded'];
 const windowOnly = (key: string) => !!POPOUT && WINDOW_KEYS.some((k) => (k.endsWith(':') ? key.startsWith(k) : key === k));
-// Ek pencere kenar panelleri kapalı başlar; oturum anahtarları (tabs:, side:, sides:) hiç okunmaz.
+// Ek pencere kenar panelleri kapalı başlar; oturum anahtarları (layout:, tabs:, side:, sides:) hiç okunmaz.
 const local = new Map<string, unknown>(POPOUT ? [['hideLeft', true], ['hideRight', true]] : []);
 const store = {
   get: <T>(key: string, fallback: T): T => {
     if (local.has(key)) return local.get(key) as T;
-    if (POPOUT && /^(tabs|sides?):/.test(key)) return fallback;
+    if (POPOUT && /^(layout|tabs|sides?):/.test(key)) return fallback;
     try {
       const raw = localStorage.getItem(key);
       return raw == null ? fallback : (JSON.parse(raw) as T);
@@ -93,63 +145,54 @@ let completions: { label: string; detail: string; insert?: string }[] = [];
 let snapVersion = 0;
 /** Gömülen notların içeriği; kasa her değiştiğinde boşaltılır. */
 const noteCache = new Map<string, Promise<string | null>>();
-let current: string | null = null;
-let dirty = false;
-let saving: Promise<void> = Promise.resolve();
-/** Yan bölme: ana bölmenin yanında ek bir editör; kendi notu, kaydı ve geri geçmişi vardır. */
-interface SidePane {
-  el: HTMLElement;
-  title: HTMLElement;
-  state: HTMLElement;
-  backBtn: HTMLButtonElement;
-  editor: Editor;
-  /** Açık not; null ise bölme kapalıdır (gizli, yeniden kullanılmayı bekler). */
-  path: string | null;
-  back: string[];
-  dirty: boolean;
-  saving: Promise<void>;
-  scheduleSave: () => void;
+/** Yeni bölmelerin görünüm kipi: en son seçilen kip (ya da Ayarlar'daki başlangıç görünümü). */
+function defaultMode(): Mode {
+  const set = prefs().defaultMode;
+  const last = store.get<Mode>('mode', 'live');
+  const mode = (set !== 'last' ? set : last) as Mode;
+  return MODES.includes(mode) ? mode : 'live';
 }
-const MAX_SIDES = 3;
-/** Açık yan bölmeler, soldan sağa. Kapalı olanlar `idleSides` içinde bekler. */
-let sides: SidePane[] = [];
-const idleSides: SidePane[] = [];
-/** Komutların (şablon ekle, blok bağlantısı) hangi bölmeye uygulanacağı: en son odaklanılan. */
-let lastPane: 'main' | SidePane = 'main';
-/** En son odaklanılan yan bölme: sınır dolunca yeni not buna açılır. */
-let lastSide: SidePane | null = null;
-let mode: Mode = store.get<Mode>('mode', 'live');
-if (!MODES.includes(mode)) mode = 'live';
-if (prefs().defaultMode !== 'last') mode = prefs().defaultMode as Mode; // Ayarlardaki başlangıç görünümü
 let closeGraph: (() => void) | null = null;
 let recent: string[] = [];
-let tabs: Tab[] = [newTab()];
-let active = 0;
-const tab = () => tabs[active];
 const expanded = new Set<string>(store.get<string[]>('expanded', []));
 
 for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) el.prepend(icon(el.dataset.icon!));
 $('welcome-logo').innerHTML = logo('logo-welcome');
-$('empty-logo').innerHTML = logo('logo-empty');
 
-type Editor = ReturnType<typeof createEditor>;
+// ---------- Bölmeler ----------
 
-/** Bir bölmenin editörü için uygulama bağlantıları. path: o bölmede açık olan not. */
-function hostFor(pane: SidePane | null, onChange: () => void): Parameters<typeof createEditor>[1] {
-  const path = () => (pane ? pane.path : current) ?? '';
+let paneSeq = 0;
+/** Bölme ağacının kökü ve etkin (en son odaklanılan) bölme: komutlar, sağ panel ve durum çubuğu onu izler. */
+let root: PNode;
+let focused: Pane;
+/** Düzen geri yüklenirken oturum kaydı yazılmaz (yarım ağaç kaydedilmesin). */
+let restoring = false;
+const panes = () => leaves(root) as Pane[];
+const alive = (p: Pane) => panes().includes(p);
+const tabOf = (p: Pane) => p.tabs[p.active];
+/** Komutların uygulanacağı bölme. `path`: editöründeki not (yoksa null), `editor`: o bölmenin editörü. */
+const activePane = () => focused;
+/** Öğeyi içeren bölme; öğe bir bölmede değilse (ya da bölme kapandıysa) null. Önizleme kartları kaynak bölmeyi `data-pane` ile taşır. */
+function paneOf(el: Element | null): Pane | null {
+  const id = el?.closest<HTMLElement>('[data-pane]')?.dataset.pane;
+  return id ? (panes().find((p) => p.id === id) ?? null) : null;
+}
+
+/** Bir bölmenin editörü için uygulama bağlantıları. */
+function hostFor(pane: Pane, onChange: () => void): Parameters<typeof createEditor>[1] {
+  const path = () => pane.path ?? '';
   return {
     completions: () => completions,
     anchors: (target) => anchorsOf(target ? resolve(target, path()) : path()),
     resolve: (target) => resolve(target, path()),
-    // Yan bölmedeki bağlantı aynı bölmede açılır; Ctrl ile ana bölmede yeni sekmeye, Alt ile (yeni) yan
-    // bölmeye, Ctrl+Alt ile yeni pencereye.
+    // Bağlantı kendi bölmesinde açılır; Ctrl ile o bölmede yeni sekmeye, Alt ile sağdaki bölmeye,
+    // Ctrl+Alt ile yeni pencereye.
     openLink(target, inNewTab, inSide) {
       if (inNewTab && inSide) void popOutLink(target, path());
-      else if (inSide) void openSideLink(target, path());
-      else if (pane && !inNewTab) void openSideLink(target, path(), pane);
-      else void openLink(target, path(), inNewTab);
+      else if (inSide) void openSideLink(target, path(), pane);
+      else void openLink(target, path(), inNewTab, pane);
     },
-    openUrl: (href, inNewTab) => openHref(href, inNewTab, path(), inNewTab ? null : pane),
+    openUrl: (href, inNewTab) => openHref(href, inNewTab, path(), false, pane),
     imageUrl(target) {
       if (/^https?:/i.test(target)) return target;
       let decoded = target;
@@ -201,141 +244,163 @@ async function anchorsOf(path: string | null) {
   return text == null ? null : { headings: parseHeadings(text), blocks: listBlocks(text) };
 }
 
-const editor: Editor = createEditor(
-  $('editor'),
-  hostFor(null, () => {
-    dirty = true;
-    setSaveState('•', 'Kaydedilmemiş değişiklik var');
-    $('tabs').querySelector('.tab.active')?.classList.add('dirty');
-    scheduleSave();
-    schedulePreview();
-    notifyChange();
-    // Aynı not yan bölmelerde de açıksa oralar da anında güncellenir.
-    if (current) syncSides(current, editor.text(), null);
-  }),
-);
-/** Aynı notu gösteren öteki yan bölmelere metni yansıtır (except: değişikliğin yapıldığı bölme). */
-function syncSides(path: string, text: string, except: SidePane | null) {
-  for (const s of sides) if (s !== except && s.path === path) s.editor.sync(text);
-}
-
-/** Yeni bir yan bölme (başlık çubuğu + editör) kurar; gizli başlar, openSide gösterir. */
-function createSidePane(): SidePane {
-  const btn = (cls: string, name: string, title: string, run: () => void) => {
-    const b = h('button', { className: 'icon-btn ' + cls, title, onclick: run });
-    b.append(icon(name));
-    return b;
-  };
-  const open = () => sides.includes(pane);
-  const backBtn = btn('side-back', 'arrow-left', 'Yan bölmede geri', () => {
-    const prev = pane.back.pop();
-    if (prev) void openSide(prev, { pane, history: false });
-  });
-  const title = h('span', { className: 'side-title', onclick: () => pane.path && void openNote(pane.path) });
-  const state = h('span', { className: 'side-state' });
-  const resizer = h('div', { className: 'resizer', dataset: { side: 'pane' } });
-  const host = h('div', { className: 'side-editor' });
-  const el = h(
-    'section',
-    { className: 'side-pane', hidden: true },
-    resizer,
-    h(
-      'header',
-      {},
-      backBtn,
-      title,
-      state,
-      btn('side-main', 'arrow-right', 'Ana bölmede sekme olarak aç', () => pane.path && void openNote(pane.path, { newTab: true })),
-      btn('side-popout', 'window', 'Yeni pencerede aç', () => pane.path && void popOut(pane.path)),
-      btn('side-swap', 'swap', 'Ana bölmedeki notla yer değiştir', () => void swapSide(pane)),
-      btn('side-close', 'x', 'Yan bölmeyi kapat', () => closeSide(pane)),
-    ),
-    host,
-  );
-  const pane: SidePane = {
-    el,
-    title,
-    state,
-    backBtn,
-    editor: null as unknown as Editor,
+/** Yeni bir bölme (sekme çubuğu + başlık + editör) kurar; ağaca eklemek ve göstermek çağıranın işidir. */
+function createPane(tabs: Tab[] = [newTab()], active = 0, mode: Mode = defaultMode()): Pane {
+  const id = 'p' + ++paneSeq;
+  const pane = {
+    ...buildPaneDom(id),
+    type: 'leaf',
+    id,
+    tabs,
+    active,
+    mode,
+    canvas: null,
     path: null,
-    back: [],
     dirty: false,
+    error: null,
     saving: Promise.resolve(),
-    scheduleSave: autosave(() => void saveSide(pane)),
-  };
+  } as unknown as Pane;
+  pane.scheduleSave = autosave(() => void save());
+  pane.schedulePreview = debounce(() => renderPreview(pane), 120);
   pane.editor = createEditor(
-    host,
+    pane.editorEl,
     hostFor(pane, () => {
       if (!pane.path) return;
       pane.dirty = true;
-      setSideState(pane, '•');
+      pane.error = null;
+      markStates();
       pane.scheduleSave();
+      pane.schedulePreview();
+      if (pane === focused) notifyChange();
+      // Aynı not başka bölmelerde de açıksa oralar da anında güncellenir.
       const text = pane.editor.text();
-      syncSides(pane.path, text, pane);
-      if (pane.path === current) {
-        editor.sync(text);
-        schedulePreview();
+      for (const o of panes()) {
+        if (o === pane || o.path !== pane.path) continue;
+        o.editor.sync(text);
+        o.schedulePreview();
       }
     }),
   );
-  el.addEventListener('focusin', () => open() && setPane(pane));
-  // Tutamaç bölmenin sol kenarındadır: ilk bölmede ana bölmeyle, ötekilerde soldaki yan bölmeyle paylaşılır.
-  dragResize(resizer, () => {
-    const i = sides.indexOf(pane);
-    const widths = sides.map((s) => s.el.getBoundingClientRect().width);
-    return (ev) => {
-      if (i < 0) return;
-      const rect = pane.el.getBoundingClientRect();
-      const left = i > 0 ? sides[i - 1].el.getBoundingClientRect().left : $('stage').getBoundingClientRect().left;
-      const room = rect.right - left - (i > 0 ? MIN_SIDE_W : 200);
-      const w = Math.round(Math.min(Math.max(rect.right - ev.clientX, MIN_SIDE_W), Math.max(room, MIN_SIDE_W)));
-      const next = [...widths];
-      if (i > 0) next[i - 1] = Math.round(widths[i - 1] + widths[i] - w);
-      next[i] = w;
-      store.set('sideW', next);
-      layoutSides();
-    };
-  });
+  pane.fileView = createFileView(pane.stage);
   const p = prefs();
   pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
-  pane.editor.setLive(mode !== 'edit');
+  applyMode(pane);
+
+  // Bölmeye dokunmak (ya da içine odaklanmak) onu etkin bölme yapar.
+  pane.el.addEventListener('mousedown', () => setFocused(pane), true);
+  pane.el.addEventListener('focusin', () => setFocused(pane));
+  pane.tabNew.onclick = () => void addTab(pane);
+  pane.navBack.onclick = () => void navigate(pane, 'back');
+  pane.navFwd.onclick = () => void navigate(pane, 'fwd');
+  pane.titleEl.onclick = () => pane.path && void renameEntry(pane.path, true);
+  pane.modeBtns.addEventListener('click', (e) => {
+    const m = (e.target as HTMLElement).dataset.mode as Mode | undefined;
+    if (!m) return;
+    // Dar bölmede yalnız etkin kipin düğmesi görünür: tıklamak sıradaki kipe geçirir.
+    const collapsed = [...pane.modeBtns.children].some((b) => getComputedStyle(b).display === 'none');
+    setMode(collapsed && m === pane.mode ? MODES[(MODES.indexOf(m) + 1) % MODES.length] : m, pane);
+  });
+  pane.splitBtn.onclick = () => void splitPane(pane, 'row');
+  pane.closeBtn.onclick = () => void closePane(pane);
+  pane.menuBtn.onclick = (e) => paneMenu(e, pane);
+  pane.emptyActions.addEventListener('click', (e) => {
+    const cmd = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd]')?.dataset.cmd;
+    if (cmd) void (setFocused(pane), commands[cmd]());
+  });
+  pane.previewEl.addEventListener('click', onRenderedClick);
+  // Yan yana görünümde önizleme editörü izler.
+  pane.editor.onScroll((ratio) => {
+    if (pane.mode !== 'split') return;
+    const el = pane.previewEl;
+    el.scrollTop = ratio * (el.scrollHeight - el.clientHeight);
+  });
+  tabDropTarget(pane);
   return pane;
 }
-const MIN_SIDE_W = 200;
-/** Yan bölme genişlikleri sıraya göre saklanır (birinci, ikinci…); eski tek `paneW` değeri ilk bölmeye geçer. */
-function layoutSides() {
-  const widths = store.get<number[]>('sideW', []);
-  for (const [i, s] of sides.entries()) {
-    const w = Number(widths[i]) || (i === 0 ? store.get('paneW', 440) : 380);
-    s.el.style.flexBasis = Math.max(w, MIN_SIDE_W) + 'px';
-  }
+
+/** Bölmenin canvas görünümü (ilk kullanımda kurulur). Bir canvas aynı anda tek bölmede açık olur. */
+function canvasOf(pane: Pane): CanvasView {
+  return (pane.canvas ??= createCanvasView(pane.stage, {
+    read: (path) => api.readNote(path),
+    write: (path, text) => api.writeNote(path, text),
+    readNote: (path) => readCached(path),
+    render: (source, path) => render(source, path),
+    fillEmbeds: (el, path, seen) => fillEmbeds(el, path, seen),
+    onRenderedClick: (e) => onRenderedClick(e),
+    kind: (path) => (snap.notes.some((n) => n.path === path) ? 'note' : snap.files.includes(path) ? 'file' : null),
+    notes: () => snap.notes,
+    open: (path, inNewTab) =>
+      void (isNotePath(path) || isCanvasPath(path) || isMediaPath(path) ? openNote(path, { newTab: inNewTab, pane }) : api.openFile(path)),
+    openExternal: (url) => void api.openExternal(url),
+    saveAttachment: (name, bytes) => api.saveAttachment(name, bytes),
+    onState(unsaved, error) {
+      pane.error = error ?? null;
+      markStates();
+    },
+    // Klavye yalnız etkin bölmenin panosuna gider.
+    enabled: () => !closeGraph && pane === focused,
+  }));
 }
 
-$('editor').addEventListener('focusin', () => setPane('main'));
-function setPane(pane: 'main' | SidePane) {
-  lastPane = pane;
-  if (pane !== 'main') lastSide = pane;
-  for (const s of [...sides, ...idleSides]) s.el.classList.toggle('focused', s === pane);
+/** Bölmeyi söker (kaydetmez): görünümleri kapatır, öğesini kaldırır. Ağaçtan çıkarmak çağıranın işidir. */
+function disposePane(pane: Pane) {
+  pane.dirty = false;
+  pane.path = null;
+  // Sekme çubuğunda duran ortak düğmeler bölmeyle birlikte gitmesin.
+  for (const el of pane.el.querySelectorAll('#toggle-left, #toggle-right')) $('pane-parking').append(el);
+  if (pane.el.contains(bookmarks.star)) bookmarks.star.remove();
+  pane.canvas?.destroy();
+  pane.fileView.show(null);
+  pane.el.remove();
+  pane.editor.destroy();
 }
+
+root = focused = createPane();
+
+/** Etkin bölmeyi değiştirir; sağ panel, durum çubuğu, dosya ağacı ve yıldız yeni bölmeyi izler. */
+function setFocused(pane: Pane) {
+  if (pane === focused || !alive(pane)) return;
+  focused = pane;
+  markFocus();
+  renderContext();
+  persist();
+  plugins.emit('note-open', pane.path);
+}
+function markFocus() {
+  for (const p of panes()) p.el.classList.toggle('focused', p === focused);
+  // Yer imi yıldızı etkin bölmenin başlığında durur.
+  if (bookmarks.star.parentElement !== focused.head) focused.splitBtn.before(bookmarks.star);
+  if (POPOUT && vault) {
+    const path = tabOf(focused).path;
+    document.title = `${path ? noteName(path) + ' — ' : ''}${vault.name} — Defter`;
+  }
+}
+/** Etkin bölmeye bağlı her şeyi yeniden çizer. */
+function renderContext() {
+  updateStatus();
+  renderOutline();
+  renderTree();
+  void renderSide();
+}
+/** Bölmeyi etkinleştirir ve klavye odağını içine taşır (bölmeler arası geçiş komutları). */
+function focusPane(pane: Pane) {
+  setFocused(pane);
+  if (pane.path && pane.mode !== 'preview') pane.editor.focus();
+  else if (pane.canvas?.path()) pane.canvas.focus();
+  else (document.activeElement as HTMLElement | null)?.blur?.();
+}
+
 /** Ayarlardaki editör seçeneklerini ve klasör adlarını uygular (açılışta ve her değişiklikte). */
 function applyPrefs() {
   const p = prefs();
   TEMPLATE_DIR = p.templateDir;
   DAILY_DIR = p.dailyDir;
-  for (const ed of [editor, ...[...sides, ...idleSides].map((s) => s.editor)]) ed.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
+  for (const pane of panes()) pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
 }
 applyPrefs();
-// Gizli bir bölme baştan hazır durur (ilk açılışta yeniden kullanılır).
-idleSides.push(createSidePane());
-$('stage-row').append(idleSides[0].el);
-renderSides();
-/** Komutların uygulanacağı bölme: en son bir yan bölmeye odaklanıldıysa (ve hâlâ açıksa) orası, yoksa ana bölme. */
-const activePane = (): { editor: Editor; path: string | null } =>
-  lastPane !== 'main' && sides.includes(lastPane) ? { editor: lastPane.editor, path: lastPane.path } : { editor, path: current };
 const plugins = createPlugins({
   notes: () => snap.notes,
-  read: (path) => (path === current ? Promise.resolve(editor.text()) : api.readNote(path)),
+  read: (path) => Promise.resolve(liveText(path) ?? api.readNote(path)),
   async write(path, text) {
     await api.writeNote(path, text);
     noteCache.delete(path);
@@ -365,10 +430,13 @@ const obsidian = createObsidian(plugins, {
   snapshot: () => snap,
   resolve: (target, from) => resolve(target, from),
   linkName: (path) => linkName(path),
-  read: (path) => (activePane().path === path ? Promise.resolve(activePane().editor.text()) : path === current ? Promise.resolve(editor.text()) : api.readNote(path)),
+  read: (path) => {
+    const pane = panes().find((p) => p.path === path);
+    return pane ? Promise.resolve(pane.editor.text()) : api.readNote(path);
+  },
   async write(path, text) {
     // Açık not editörden (geri alınabilir, olağan kayıt yoluyla) değiştirilir; öbürleri diske yazılır.
-    const pane = activePane().path === path ? activePane().editor : path === current ? editor : null;
+    const pane = (activePane().path === path ? activePane() : panes().find((p) => p.path === path))?.editor ?? null;
     if (pane) return pane.setText(text);
     await api.writeNote(path, text);
     noteCache.delete(path);
@@ -383,51 +451,29 @@ const obsidian = createObsidian(plugins, {
     await fillEmbeds(el, path, path ? [path] : []);
   },
   renderedClick: (e) => onRenderedClick(e),
-  mode: () => mode,
+  mode: () => focused.mode,
   ribbon: () => document.querySelector<HTMLElement>('#left .toolbar')!,
   attachmentDir: () => prefs().attachmentDir,
   notice: (text, kind) => toast(text, kind),
   confirm: (text, okLabel) => confirmDialog(text, okLabel),
   store,
 });
-const notifyChange = debounce(() => plugins.emit('note-change', current), 250);
+const notifyChange = debounce(() => plugins.emit('note-change', focused.path), 250);
 /** İşlenmiş içeriği (canlı önizleme bileşenleri ve okuma görünümü) baştan çizdirir. */
 const rerender = debounce(() => {
   snapVersion++;
-  editor.refreshLinks();
-  for (const s of sides) s.editor.refreshLinks();
-  renderPreview();
-  canvasView.refresh();
+  for (const p of panes()) {
+    p.editor.refreshLinks();
+    renderPreview(p);
+    p.canvas?.refresh();
+  }
 }, 0);
 const render = createRenderer(
   (target, from) => resolve(target, from),
   (lang) => plugins.hasCodeBlock(lang),
 );
-/** Canvas (.canvas) sekmeleri editörün üstünde bu görünümle açılır; o sırada `current` boştur. */
-const canvasView = createCanvasView($('stage'), {
-  read: (path) => api.readNote(path),
-  write: (path, text) => api.writeNote(path, text),
-  readNote: (path) => readCached(path),
-  render: (source, path) => render(source, path),
-  fillEmbeds: (el, path, seen) => fillEmbeds(el, path, seen),
-  onRenderedClick: (e) => onRenderedClick(e),
-  kind: (path) => (snap.notes.some((n) => n.path === path) ? 'note' : snap.files.includes(path) ? 'file' : null),
-  notes: () => snap.notes,
-  open: (path, inNewTab) =>
-    void (isNotePath(path) || isCanvasPath(path) || isMediaPath(path) ? openNote(path, { newTab: inNewTab }) : api.openFile(path)),
-  openExternal: (url) => void api.openExternal(url),
-  saveAttachment: (name, bytes) => api.saveAttachment(name, bytes),
-  onState(unsaved, error) {
-    $('tabs').querySelector('.tab.active')?.classList.toggle('dirty', unsaved);
-    setSaveState(error ? 'Kaydedilemedi' : unsaved ? '•' : '', error ?? (unsaved ? 'Kaydedilmemiş değişiklik var' : ''), !!error);
-  },
-  enabled: () => !closeGraph,
-});
-/** Ek dosya sekmeleri (görsel, ses, video, PDF) de aynı düzenle, `current` boşken bu görünümle açılır. */
-const fileView = createFileView($('stage'));
 // Not olmayıp sekmede açılabilen dosya: canvas ya da ek dosya.
 const isCanvasFile = (p: string) => (isCanvasPath(p) || isMediaPath(p)) && snap.files.includes(p);
-
 const pad = (n: number) => String(n).padStart(2, '0');
 const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -479,7 +525,7 @@ function dragResize(handle: HTMLElement, begin: () => (ev: MouseEvent) => void) 
     $('app').classList.add('resizing');
     const up = () => {
       handle.classList.remove('active');
-      $('app').classList.remove('resizing');
+      $('app').classList.remove('resizing', 'rows');
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
     };
@@ -499,22 +545,25 @@ applyLayout();
 
 // ---------- Kaydetme ----------
 
-function setSaveState(text: string, title = '', error = false) {
-  const el = $('save-state');
-  el.textContent = text;
-  el.title = title;
-  el.classList.toggle('error', error);
+/** Yolu gösteren bölmelerden birinde kaydedilmemiş değişiklik var mı? (Aynı not birkaç bölmede açık olabilir.) */
+const unsaved = (path: string | null) => !!path && panes().some((p) => p.path === path && p.dirty);
+
+/** Her bölmenin başlığındaki kayıt işaretini ve etkin sekmesindeki noktayı günceller. */
+function markStates() {
+  for (const p of panes()) {
+    const error = p.error ?? panes().find((o) => o !== p && o.path && o.path === p.path && o.error)?.error ?? null;
+    const dot = unsaved(p.path) || !!p.canvas?.dirty();
+    p.stateEl.textContent = error ? 'Kaydedilemedi' : dot ? '•' : '';
+    p.stateEl.title = error ?? (dot ? 'Kaydedilmemiş değişiklik var' : '');
+    p.stateEl.classList.toggle('error', !!error);
+    p.tabsEl.children[p.active]?.classList.toggle('dirty', dot);
+  }
 }
 
-/** Bütün bölmeleri (ana, yan bölmeler, canvas) kaydeder. */
-const save = (): Promise<void> => Promise.all([saveMain(), ...sides.map(saveSide), canvasView.save()]).then(() => {});
+/** Bütün bölmeleri (notlar ve canvas'lar) kaydeder. */
+const save = (): Promise<void> => Promise.all(panes().flatMap((p) => [savePane(p), p.canvas?.save()])).then(() => {});
 
-function setSideState(pane: SidePane, text: string, title = '') {
-  pane.state.textContent = text;
-  pane.state.title = title;
-}
-
-function saveSide(pane: SidePane): Promise<void> {
+function savePane(pane: Pane): Promise<void> {
   if (!pane.dirty || !pane.path) return pane.saving;
   const path = pane.path;
   const text = pane.editor.text();
@@ -524,241 +573,563 @@ function saveSide(pane: SidePane): Promise<void> {
     .then(
       () => {
         noteCache.delete(path);
-        if (!pane.dirty) setSideState(pane, '');
+        plugins.emit('note-save', path);
+        pane.error = null;
+        markStates();
       },
       (err) => {
         // Bölme bu arada kapandıysa ya da başka nota geçtiyse işaretlenecek bir şey kalmamıştır.
-        if (pane.path === path) {
+        if (pane.path === path && alive(pane)) {
           pane.dirty = true;
-          setSideState(pane, '!', message(err));
-        }
-        toast(`Kaydedilemedi: ${message(err)}`, 'error');
+          pane.error = message(err);
+          markStates();
+        } else toast(`Kaydedilemedi: ${message(err)}`, 'error');
       },
     );
   return pane.saving;
 }
-
-function saveMain(): Promise<void> {
-  if (!dirty || !current) return saving;
-  const path = current;
-  const text = editor.text();
-  dirty = false;
-  saving = saving
-    .then(() => api.writeNote(path, text))
-    .then(
-      () => {
-        noteCache.delete(path);
-        plugins.emit('note-save', path);
-        if (!dirty) {
-          setSaveState('');
-          $('tabs').querySelector('.tab.dirty')?.classList.remove('dirty');
-        }
-      },
-      (err) => {
-        dirty = true;
-        setSaveState('Kaydedilemedi', message(err), true);
-      },
-    );
-  return saving;
-}
-const scheduleSave = autosave(() => void save());
 const message = (err: unknown) =>
   String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
-// ---------- Not açma / kapama ----------
+// ---------- Durum çubuğu, ana hat ----------
 
-function updateNav() {
-  $<HTMLButtonElement>('nav-back').disabled = !tab().back.length;
-  $<HTMLButtonElement>('nav-fwd').disabled = !tab().fwd.length;
+function updateNav(pane: Pane) {
+  pane.navBack.disabled = !tabOf(pane).back.length;
+  pane.navFwd.disabled = !tabOf(pane).fwd.length;
 }
 
 function updateStatus() {
-  if (!current) return void ($('status-words').textContent = '');
-  const text = editor.text();
+  if (!focused.path) return void ($('status-words').textContent = '');
+  const text = focused.editor.text();
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   $('status-words').textContent = `${words} kelime · ${text.length} karakter`;
 }
 
 /** Satıra gider; okuma görünümünde önizlemeyi de o satırdaki öğeye kaydırır. */
-function revealLine(line: number) {
-  editor.gotoLine(line);
-  if (mode !== 'preview') editor.focus();
-  if (mode === 'preview' || mode === 'split') {
-    $('preview').querySelector(`[data-line="${line}"]`)?.scrollIntoView({ block: 'start' });
+function revealLine(line: number, pane: Pane = focused) {
+  pane.editor.gotoLine(line);
+  if (pane.mode !== 'preview') pane.editor.focus();
+  if (pane.mode === 'preview' || pane.mode === 'split') {
+    pane.previewEl.querySelector(`[data-line="${line}"]`)?.scrollIntoView({ block: 'start' });
   }
 }
 
 function renderOutline() {
-  const headings = current ? parseHeadings(editor.text()) : [];
+  const pane = focused;
+  const headings = pane.path ? parseHeadings(pane.editor.text()) : [];
   $('outline').replaceChildren(
     ...(headings.length
       ? headings.map((hd) =>
-          h('div', { className: `item l${hd.level}`, title: hd.text, onclick: () => revealLine(hd.line) }, hd.text),
+          h('div', { className: `item l${hd.level}`, title: hd.text, onclick: () => alive(pane) && revealLine(hd.line, pane) }, hd.text),
         )
-      : [h('div', { className: 'none' }, current ? 'Bu notta başlık yok.' : '')]),
+      : [h('div', { className: 'none' }, pane.path ? 'Bu notta başlık yok.' : '')]),
   );
 }
 
+// ---------- Bölme ağacının çizimi ----------
+
+/** Öğeyi yeni yerine durumunu (kaydırma, oynayan video, PDF çerçevesi) bozmadan taşır; desteklenmiyorsa ekler. */
+function place(parent: HTMLElement, child: HTMLElement) {
+  const move = (parent as HTMLElement & { moveBefore?: (node: Node, ref: Node | null) => void }).moveBefore;
+  if (move && child.isConnected && parent.isConnected) {
+    try {
+      return move.call(parent, child, null);
+    } catch {}
+  }
+  parent.append(child);
+}
+
+/**
+ * Ağacı ekrana yerleştirir: bölünme kapları baştan kurulur, bölmelerin kendi öğeleri yeni yerlerine taşınır.
+ * Eski tek bölmeli düzenin kimlikleri (#editor, #tabs, #side-pane…) ilk iki bölmeye verilir.
+ */
+function renderLayout() {
+  const host = $('pane-root');
+  const scrolls = panes().map((p) => [p, p.editor.scrollTop(), p.previewEl.scrollTop] as const);
+  const hadFocus = focused.el.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+  const build = (node: PNode, parent: HTMLElement, grow: number) => {
+    let el: HTMLElement;
+    if (node.type === 'leaf') place(parent, (el = node.el));
+    else {
+      el = node.el = h('div', { className: 'split ' + node.dir });
+      parent.append(el);
+      for (const [i, child] of node.children.entries()) {
+        if (i) el.append(splitter(node, i - 1));
+        build(child, el, node.sizes[i]);
+      }
+    }
+    el.style.flex = `${grow} 1 0px`;
+  };
+  build(root, host, 1);
+  for (const old of [...host.children]) if (old !== root.el) old.remove();
+  // Taşıma desteklenmediyse (öğe söküp takıldıysa) kaydırma konumları geri konur.
+  for (const [p, top, previewTop] of scrolls) {
+    if (Math.abs(p.editor.scrollTop() - top) > 1) p.editor.restore(p.editor.state(), top);
+    p.previewEl.scrollTop = previewTop;
+  }
+  if (hadFocus && document.activeElement !== hadFocus) hadFocus.focus({ preventScroll: true });
+
+  const keys = [...new Set([...Object.keys(FIRST_IDS), ...Object.keys(SECOND_IDS)])] as (keyof PaneDom)[];
+  for (const [i, p] of panes().entries()) {
+    for (const key of keys) {
+      const id = i === 0 ? FIRST_IDS[key] : i === 1 ? SECOND_IDS[key] : undefined;
+      if (id) p[key].id = id;
+      else p[key].removeAttribute('id');
+    }
+    p.fileView.el.id = i === 0 ? 'file-view' : '';
+    if (p.canvas) p.canvas.el.id = i === 0 ? 'canvas' : '';
+  }
+  // Panel düğmeleri sol üst ve sağ üst köşedeki bölmelerin sekme çubuğunda durur.
+  // Telefonda sekme çubuğu gizlidir (src/mobile): düğmeler ilk bölmenin başlığına konur.
+  if (document.documentElement.classList.contains('mobile')) {
+    const head = panes()[0].head;
+    if ($('toggle-left').parentElement !== head) head.prepend($('toggle-left'));
+    if ($('toggle-right').parentElement !== head) head.append($('toggle-right'));
+  } else {
+    (cornerLeaf(root, 'left') as Pane).tabbar.prepend($('toggle-left'));
+    (cornerLeaf(root, 'right') as Pane).tabbar.append($('toggle-right'));
+  }
+  markFocus();
+  persist();
+}
+
+const MIN_PANE = 120;
+/** Bölünmenin index ve index+1 sıradaki çocukları arasındaki tutamaç. */
+function splitter(node: Split, index: number) {
+  const el = h('div', { className: 'splitter' });
+  const childEl = (i: number) => (node.children[i] as Pane | Split).el!;
+  dragResize(el, () => {
+    const row = node.dir === 'row';
+    $('app').classList.toggle('rows', !row);
+    const a = childEl(index).getBoundingClientRect();
+    const b = childEl(index + 1).getBoundingClientRect();
+    const start = row ? a.left : a.top;
+    const total = row ? a.width + b.width : a.height + b.height;
+    return (ev) => {
+      node.sizes = resizePair(node.sizes, index, (row ? ev.clientX : ev.clientY) - start, total, MIN_PANE);
+      for (const i of [index, index + 1]) childEl(i).style.flex = `${node.sizes[i]} 1 0px`;
+      persist();
+    };
+  });
+  return el;
+}
+
+/** Oturum kaydı: bölme ağacı (layout:<kasa>). İlk bölmenin sekmeleri eski biçimde de yazılır (tabs:<kasa>). */
+function persist() {
+  if (!vault || restoring) return;
+  store.set('layout:' + vault.root, captureLayout());
+  const first = panes()[0];
+  store.set('tabs:' + vault.root, { paths: first.tabs.map((t) => t.path), active: first.active });
+}
+const captureLayout = () =>
+  serializeLayout(root, focused.id, (t: Tab) => t.path, (p: Pane) => ({ mode: p.mode })) as SavedLayout;
+
 // ---------- Sekmeler ----------
 
-function renderTabs() {
-  $('tabs').replaceChildren(
-    ...tabs.map((t, i) => {
+/** Sürüklenen sekme (bölmeler arasında taşıma ve kenara bırakarak bölme). */
+let dragTab: { pane: Pane; index: number } | null = null;
+
+function renderTabs(pane: Pane) {
+  pane.tabsEl.replaceChildren(
+    ...pane.tabs.map((t, i) => {
       const close = h('button', { className: 'tab-close', title: `Sekmeyi kapat${keyHint('close-tab') && ` (${keyHint('close-tab')})`}` });
       close.append(icon('x', 12));
       close.onclick = (e) => {
         e.stopPropagation();
-        void closeTab(i);
+        void closeTab(pane, i);
       };
       const el = h(
         'div',
         {
-          className: 'tab' + (i === active ? ' active' : '') + (i === active && (dirty || canvasView.dirty()) ? ' dirty' : ''),
+          className: 'tab' + (i === pane.active ? ' active' : ''),
           title: t.path ?? 'Boş sekme',
-          onclick: () => void activateTab(i),
-          onauxclick: (e: MouseEvent) => e.button === 1 && void closeTab(i),
+          draggable: true,
+          onclick: () => void activateTab(pane, i),
+          onauxclick: (e: MouseEvent) => e.button === 1 && void closeTab(pane, i),
           oncontextmenu: (e: MouseEvent) =>
             contextMenu(e, [
-              t.path ? { label: 'Yan bölmede aç', run: () => void openSide(t.path!) } : null,
+              { label: 'Sağa böl', run: () => void splitPane(pane, 'row', { path: t.path }) },
+              { label: 'Aşağı böl', run: () => void splitPane(pane, 'col', { path: t.path }) },
+              t.path ? { label: 'Yan bölmede aç', run: () => void openSide(t.path!, pane) } : null,
               t.path ? { label: 'Yeni pencerede aç', run: () => void popOut(t.path!) } : null,
-              { label: 'Sekmeyi kapat', run: () => void closeTab(i) },
-              { label: 'Diğer sekmeleri kapat', run: () => void closeOtherTabs(i) },
+              null,
+              { label: 'Sekmeyi kapat', run: () => void closeTab(pane, i) },
+              { label: 'Diğer sekmeleri kapat', run: () => void closeOtherTabs(pane, i) },
+              panes().length > 1 ? { label: 'Bölmeyi kapat', run: () => void closePane(pane) } : null,
             ]),
         },
         h('span', { className: 'tab-title' }, t.path ? noteName(t.path) : 'Yeni sekme'),
         close,
       );
+      el.addEventListener('dragstart', (e) => {
+        dragTab = { pane, index: i };
+        e.dataTransfer!.effectAllowed = 'move';
+        e.dataTransfer!.setData('application/x-defter-tab', pane.id);
+        el.classList.add('dragging');
+        // Katmanlar sürükleme başladıktan sonra açılır (başlarken DOM değişirse sürükleme iptal olabilir).
+        setTimeout(() => dragTab && $('pane-root').classList.add('tab-dragging'));
+      });
+      el.addEventListener('dragend', () => endTabDrag());
       return el;
     }),
   );
-  $('tabs').querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  if (vault) store.set('tabs:' + vault.root, { paths: tabs.map((t) => t.path), active });
+  pane.tabsEl.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  markStates();
+  persist();
+}
+
+function endTabDrag() {
+  dragTab = null;
+  $('pane-root').classList.remove('tab-dragging');
+  for (const el of document.querySelectorAll('.tab.dragging, .tab.drop-before, .tabs-strip.drop-end')) el.classList.remove('dragging', 'drop-before', 'drop-end');
+  for (const el of document.querySelectorAll<HTMLElement>('.drop-zone[data-zone]')) delete el.dataset.zone;
+}
+
+/** Sekme bırakma hedefleri: sekme çubuğu (araya yerleştirir) ve sahne (kenarlar böler, orta taşır). */
+function tabDropTarget(pane: Pane) {
+  const clear = () => {
+    for (const el of pane.tabbar.querySelectorAll('.drop-before, .drop-end')) el.classList.remove('drop-before', 'drop-end');
+  };
+  /** Bırakılacak sıra: imlecin solunda kalan sekme sayısı. */
+  const indexAt = (x: number) =>
+    [...pane.tabsEl.children].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return x > r.left + r.width / 2;
+    }).length;
+  pane.tabbar.addEventListener('dragover', (e) => {
+    if (!dragTab) return;
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = 'move';
+    clear();
+    const at = indexAt(e.clientX);
+    if (pane.tabsEl.children[at]) pane.tabsEl.children[at].classList.add('drop-before');
+    else pane.tabsEl.classList.add('drop-end');
+  });
+  pane.tabbar.addEventListener('dragleave', clear);
+  pane.tabbar.addEventListener('drop', (e) => {
+    const drag = dragTab;
+    if (!drag) return;
+    e.preventDefault();
+    const at = indexAt(e.clientX);
+    endTabDrag();
+    void moveTabTo(drag.pane, drag.index, pane, at);
+  });
+
+  type Zone = 'left' | 'right' | 'top' | 'bottom' | 'center';
+  const zoneAt = (e: DragEvent): Zone => {
+    const r = pane.dropEl.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    const edge = Math.min(x, 1 - x, y, 1 - y);
+    if (edge > 0.28) return 'center';
+    return edge === x ? 'left' : edge === 1 - x ? 'right' : edge === y ? 'top' : 'bottom';
+  };
+  pane.dropEl.addEventListener('dragover', (e) => {
+    if (!dragTab) return;
+    e.preventDefault();
+    e.dataTransfer!.dropEffect = 'move';
+    pane.dropEl.dataset.zone = zoneAt(e);
+  });
+  pane.dropEl.addEventListener('dragleave', () => delete pane.dropEl.dataset.zone);
+  pane.dropEl.addEventListener('drop', (e) => {
+    const drag = dragTab;
+    if (!drag) return;
+    e.preventDefault();
+    const zone = zoneAt(e);
+    endTabDrag();
+    if (zone === 'center') void moveTabTo(drag.pane, drag.index, pane);
+    else void moveTabToSplit(drag.pane, drag.index, pane, zone === 'left' || zone === 'right' ? 'row' : 'col', zone === 'left' || zone === 'top');
+  });
 }
 
 /** Etkin sekmenin editör durumunu, başka sekmeye geçmeden önce saklar. */
-function stash() {
-  const t = tab();
-  if (!t.path) return;
-  t.state = editor.state();
-  t.scroll = editor.scrollTop();
+function stash(pane: Pane) {
+  const t = tabOf(pane);
+  if (!t?.path || !pane.path) return;
+  t.state = pane.editor.state();
+  t.home = pane.editor;
+  t.scroll = pane.editor.scrollTop();
 }
 
-/** Etkin sekmenin notunu ekrana getirir. Saklı durum diskle aynıysa geri alma geçmişi korunur. */
-async function showActive(text?: string) {
-  const t = tab();
+/** Not açıksa (herhangi bir bölmede) oradaki, belki henüz kaydedilmemiş metni verir. */
+function liveText(path: string): string | null {
+  return panes().find((p) => p.path === path)?.editor.text() ?? null;
+}
+
+/** Bölmenin etkin sekmesini ekrana getirir. Saklı durum güncel metinle aynıysa geri alma geçmişi korunur. */
+async function showActive(pane: Pane, text?: string) {
+  const t = tabOf(pane);
   const media = !!t.path && isMediaPath(t.path); // Ek dosyalar metin olarak okunmaz.
+  const canvas = !!t.path && isCanvasPath(t.path);
   if (t.path && text == null && !media) {
-    text = (await api.readNote(t.path).catch(() => null)) ?? undefined;
+    // Not başka bir bölmede de açıksa oradaki (belki henüz kaydedilmemiş) metin esas alınır.
+    text = (canvas ? null : liveText(t.path)) ?? (await api.readNote(t.path).catch(() => null)) ?? undefined;
+    if (!alive(pane) || tabOf(pane) !== t) return;
     if (text == null) t.path = t.state = null;
   }
-  const canvas = !!t.path && isCanvasPath(t.path);
-  current = canvas || media ? null : t.path;
-  dirty = false;
+  const isNote = !!t.path && !canvas && !media;
+  pane.path = isNote ? t.path : null;
+  pane.dirty = false;
+  pane.error = null;
   hideGraph();
   let restored = false;
-  if (t.path && text != null && !canvas && !media) {
+  if (t.path && text != null && isNote) {
     restored = !!t.state && t.state.doc.toString() === text;
-    if (restored) editor.restore(t.state!, t.scroll);
-    else editor.load(text);
+    if (!restored) pane.editor.load(text);
+    else if (t.home === pane.editor) pane.editor.restore(t.state!, t.scroll);
+    else pane.editor.adopt(t.state!, t.scroll);
     recent = [t.path, ...recent.filter((p) => p !== t.path)].slice(0, 30);
     if (vault) store.set('recent:' + vault.root, recent);
     for (let d = dirname(t.path); d; d = dirname(d)) expanded.add(d);
   } else {
-    editor.load('');
-    $('preview').replaceChildren();
-    $('status-links').textContent = '';
+    pane.editor.load('');
+    pane.previewEl.replaceChildren();
   }
-  await canvasView.show(canvas ? t.path : null, text);
-  fileView.show(media ? t.path : null);
-  $('empty').hidden = !!t.path;
-  $('note-dir').textContent = t.path && dirname(t.path) ? dirname(t.path) + ' / ' : '';
-  $('note-title').textContent = t.path ? noteName(t.path) : '';
-  if (POPOUT && vault) document.title = `${t.path ? noteName(t.path) + ' — ' : ''}${vault.name} — Defter`;
-  setSaveState('');
-  updateNav();
-  renderTabs();
+  if (canvas && t.path) {
+    const view = canvasOf(pane);
+    if (!view.el.id && panes()[0] === pane) view.el.id = 'canvas';
+    await view.show(t.path, text, pane === focused);
+  } else await pane.canvas?.show(null);
+  pane.fileView.show(media ? t.path : null);
+  pane.emptyEl.hidden = !!t.path;
+  pane.dirEl.textContent = t.path && dirname(t.path) ? dirname(t.path) + ' / ' : '';
+  pane.titleEl.textContent = t.path ? noteName(t.path) : '';
+  updateNav(pane);
+  renderTabs(pane);
+  renderPreview(pane);
+  if (pane !== focused) return;
+  markFocus();
   renderTree();
-  renderPreview();
   void renderSide();
   // Canlı önizlemede yeni açılan not odaksız gelir ki ilk satır ham görünmesin;
   // daha önce üzerinde çalışılan sekmeye dönülünce imleç yerinde kalır.
-  if (current && (mode === 'edit' || mode === 'split' || (mode === 'live' && restored))) editor.focus();
+  if (pane.path && (pane.mode === 'edit' || pane.mode === 'split' || (pane.mode === 'live' && restored))) pane.editor.focus();
   $('tree').querySelector('.active')?.scrollIntoView({ block: 'nearest' });
-  plugins.emit('note-open', current);
+  plugins.emit('note-open', pane.path);
 }
 
-async function activateTab(i: number) {
-  if (i === active || !tabs[i]) return;
+async function activateTab(pane: Pane, i: number) {
+  if (i === pane.active || !pane.tabs[i]) return;
   await save();
-  stash();
-  active = i;
-  await showActive();
+  if (!alive(pane) || !pane.tabs[i]) return;
+  stash(pane);
+  pane.active = i;
+  await showActive(pane);
 }
 
-async function addTab() {
+async function addTab(pane: Pane = focused) {
   await save();
-  stash();
-  tabs.splice(active + 1, 0, newTab());
-  active++;
-  await showActive();
+  stash(pane);
+  pane.tabs.splice(pane.active + 1, 0, newTab());
+  pane.active++;
+  await showActive(pane);
 }
 
-async function closeTab(i: number) {
-  if (!tabs[i]) return;
-  if (i === active) await save();
-  tabs.splice(i, 1);
-  if (!tabs.length) tabs.push(newTab());
-  if (i < active) active--;
-  else if (i === active) {
-    active = Math.min(i, tabs.length - 1);
-    return showActive();
+/** Sekmeyi kapatır. Bölmenin son sekmesi kapanınca bölme de kapanır (son bölme hariç: o boş kalır). */
+async function closeTab(pane: Pane, i: number) {
+  if (!pane.tabs[i]) return;
+  if (i === pane.active) await save();
+  if (!alive(pane) || !pane.tabs[i]) return;
+  if (pane.tabs.length === 1 && panes().length > 1) return closePane(pane);
+  pane.tabs.splice(i, 1);
+  if (!pane.tabs.length) pane.tabs.push(newTab());
+  if (i < pane.active) pane.active--;
+  else if (i === pane.active) {
+    pane.active = Math.min(i, pane.tabs.length - 1);
+    return showActive(pane);
   }
-  renderTabs();
+  renderTabs(pane);
 }
 
-async function closeOtherTabs(i: number) {
+async function closeOtherTabs(pane: Pane, i: number) {
   await save();
-  stash();
-  tabs = [tabs[i]];
-  active = 0;
-  await showActive();
+  if (!alive(pane) || !pane.tabs[i]) return;
+  stash(pane);
+  pane.tabs = [pane.tabs[i]];
+  pane.active = 0;
+  await showActive(pane);
 }
 
-async function cycleTab(step: number) {
-  if (tabs.length > 1) await activateTab((active + step + tabs.length) % tabs.length);
+async function cycleTab(step: number, pane: Pane = focused) {
+  if (pane.tabs.length > 1) await activateTab(pane, (pane.active + step + pane.tabs.length) % pane.tabs.length);
 }
-$('tab-new').onclick = () => void addTab();
+
+// ---------- Bölme işlemleri ----------
+
+/** Canvas bir anda tek bölmede açık olur: yolu (etkin olsun olmasın) sekmesinde tutan bölme. */
+const canvasHolder = (path: string) => (isCanvasPath(path) ? (panes().find((p) => p.tabs.some((t) => t.path === path)) ?? null) : null);
+
+/**
+ * Bölmeyi böler: yeni bölme sağa ('row') ya da aşağı ('col') açılır ve verilen dosyayı (verilmezse bölmedeki
+ * etkin dosyayı) gösterir. Aynı not iki bölmede birden açık olabilir; canvas olamaz (yeni bölme boş açılır).
+ */
+async function splitPane(pane: Pane = focused, dir: 'row' | 'col' = 'row', opts: { path?: string | null; before?: boolean } = {}): Promise<Pane> {
+  await save();
+  if (!alive(pane)) pane = focused;
+  let path = opts.path !== undefined ? opts.path : tabOf(pane).path;
+  if (path && canvasHolder(path)) path = null;
+  const tab = newTab(path);
+  if (path && path === pane.path) {
+    // Aynı not: imleç, kaydırma ve geri alma geçmişi yeni bölmeye de taşınır.
+    tab.state = pane.editor.state();
+    tab.home = pane.editor;
+    tab.scroll = pane.editor.scrollTop();
+  }
+  const fresh = createPane([tab], 0, pane.mode);
+  root = splitLeaf(root, pane.id, dir, fresh, opts.before) as PNode;
+  focused = fresh;
+  renderLayout();
+  await showActive(fresh);
+  return fresh;
+}
+
+/** Bölmeyi ağaçtan çıkarır (kaydetmeden); odak komşusuna geçer. Son bölme kapanmaz. */
+function removePane(pane: Pane) {
+  const all = panes();
+  if (all.length < 2 || !all.includes(pane)) return;
+  const at = all.indexOf(pane);
+  root = removeLeaf(root, pane.id) as PNode;
+  disposePane(pane);
+  const refocus = focused === pane;
+  if (refocus) focused = all[at - 1] ?? all[at + 1];
+  renderLayout();
+  if (refocus) {
+    renderContext();
+    plugins.emit('note-open', focused.path);
+    // Klavye odağı kapanan bölmeyle birlikte kaybolmasın.
+    if (focused.path && focused.mode !== 'preview') focused.editor.focus();
+    else if (focused.canvas?.path()) focused.canvas.focus();
+  }
+}
+
+/** Bölmeyi sekmeleriyle birlikte kapatır (önce kaydeder). */
+async function closePane(pane: Pane = focused) {
+  if (panes().length < 2) return toast('Tek bölme kapatılamaz.');
+  await save();
+  removePane(pane);
+}
+
+async function closeOtherPanes(pane: Pane = focused) {
+  await save();
+  for (const p of panes()) if (p !== pane) removePane(p);
+}
+
+/**
+ * Sekmeyi başka bir bölmeye (ya da aynı bölmede başka bir sıraya) taşır. Hedefte aynı dosya zaten açıksa
+ * o sekme etkinleşir. Boşalan kaynak bölme kapanır.
+ */
+async function moveTabTo(from: Pane, index: number, to: Pane, at?: number) {
+  await save();
+  if (!alive(from) || !alive(to) || !from.tabs[index]) return;
+  const tab = from.tabs[index];
+  const wasActive = from.active === index;
+  stash(from);
+  if (to !== from) stash(to);
+  const dup = to !== from && tab.path ? to.tabs.findIndex((t) => t.path === tab.path) : -1;
+  if (dup >= 0) {
+    moveTab(from, index, { tabs: [], active: 0 }, 0); // Kaynaktan çıkar; hedefteki sekme kullanılır.
+    to.active = dup;
+  } else moveTab(from, index, to, at ?? to.tabs.length);
+  await settleMove(from, to, wasActive);
+}
+
+/** Sekmeyi hedef bölmenin kenarında açılan yeni bir bölmeye taşır (sekmeyi kenara sürükleyip bırakma). */
+async function moveTabToSplit(from: Pane, index: number, target: Pane, dir: 'row' | 'col', before: boolean) {
+  await save();
+  if (!alive(from) || !alive(target) || !from.tabs[index]) return;
+  if (from === target && from.tabs.length === 1) return; // Tek sekmesini kendi kenarına: değişecek bir şey yok.
+  const wasActive = from.active === index;
+  stash(from);
+  const fresh = createPane([], 0, from.mode);
+  root = splitLeaf(root, target.id, dir, fresh, before) as PNode;
+  moveTab(from, index, fresh, 0);
+  await settleMove(from, fresh, wasActive);
+}
+
+async function settleMove(from: Pane, to: Pane, fromChanged: boolean) {
+  focused = to;
+  if (!from.tabs.length) {
+    if (panes().length > 1) {
+      root = removeLeaf(root, from.id) as PNode;
+      disposePane(from);
+    } else from.tabs.push(newTab());
+  }
+  renderLayout();
+  // Önce kaynak: taşınan canvas eski bölmede kapanmadan yenisinde açılmasın.
+  if (alive(from) && from !== to) await (fromChanged ? showActive(from) : renderTabs(from));
+  await showActive(to);
+}
+
+/** Etkin sekmeleri iki bölme arasında değiştirir (varsayılan: önceki bölmeyle). */
+async function swapPanes(a: Pane = focused, b: Pane | null = cycleLeaf(root, a.id, -1) as Pane | null) {
+  if (!b || a === b) return toast('Yer değiştirecek başka bölme yok.');
+  await save();
+  if (!alive(a) || !alive(b)) return;
+  const [ta, tb] = [tabOf(a), tabOf(b)];
+  if (ta.path === tb.path) return;
+  const clash = (p: Pane, own: Tab, t: Tab) => !!t.path && p.tabs.some((x) => x !== own && x.path === t.path);
+  if (clash(a, ta, tb) || clash(b, tb, ta)) return toast('Bu not öteki bölmede zaten bir sekmede açık.');
+  stash(a);
+  stash(b);
+  a.tabs[a.active] = tb;
+  b.tabs[b.active] = ta;
+  // Önce ikisi de boşaltılır ki bir canvas iki bölmede birden açılmaya çalışmasın.
+  await Promise.all([a.canvas?.show(null), b.canvas?.show(null)]);
+  await showActive(a);
+  await showActive(b);
+}
+
+function paneMenu(e: MouseEvent, pane: Pane) {
+  const path = tabOf(pane).path;
+  contextMenu(e, [
+    { label: 'Sağa böl', run: () => void splitPane(pane, 'row') },
+    { label: 'Aşağı böl', run: () => void splitPane(pane, 'col') },
+    panes().length > 1 ? { label: 'Önceki bölmeyle yer değiştir', run: () => void swapPanes(pane) } : null,
+    path ? { label: 'Yeni pencerede aç', run: () => void popOut(path) } : null,
+    ...(pane.path ? [null, ...MODES.map((m) => ({ label: `Görünüm: ${MODE_LABELS[m]}${m === pane.mode ? ' ✓' : ''}`, run: () => setMode(m, pane) }))] : []),
+    panes().length > 1 ? null : null,
+    panes().length > 1 ? { label: 'Diğer bölmeleri kapat', run: () => void closeOtherPanes(pane) } : null,
+    panes().length > 1 ? { label: 'Bölmeyi kapat', run: () => void closePane(pane) } : null,
+  ]);
+}
 
 // ---------- Not açma / kapama ----------
 
+/**
+ * Dosyayı (not, canvas, ek dosya) bir bölmede açar: verilmezse etkin bölmede. Bölmede zaten bir sekmede
+ * açıksa o sekmeye geçilir; newTab yeni sekme açar, yoksa etkin sekmenin yerine gelir (geçmişe eklenerek).
+ */
 async function openNote(
   path: string,
-  opts: { line?: number; history?: boolean; newTab?: boolean; focus?: boolean } = {},
+  opts: { line?: number; history?: boolean; newTab?: boolean; focus?: boolean; pane?: Pane | null } = {},
 ) {
   await save();
   let text: string;
   try {
-    text = isMediaPath(path) ? '' : await api.readNote(path);
+    text = isMediaPath(path) ? '' : ((isCanvasPath(path) ? null : liveText(path)) ?? (await api.readNote(path)));
   } catch {
     return toast(`Açılamadı: ${path}`, 'error');
   }
-  const existing = tabs.findIndex((t) => t.path === path);
-  if (existing === active) {
+  // Canvas zaten bir bölmede açıksa orası öne gelir.
+  const pane = canvasHolder(path) ?? (opts.pane && alive(opts.pane) ? opts.pane : focused);
+  const existing = pane.tabs.findIndex((t) => t.path === path);
+  if (existing === pane.active) {
     // Zaten ekranda: yeniden yükleme, geri alma geçmişi korunsun.
     hideGraph();
+    setFocused(pane);
     if (isCanvasPath(path) || isMediaPath(path)) return;
-    if (opts.line != null) editor.gotoLine(opts.line);
-    if (mode !== 'preview') editor.focus();
+    if (opts.line != null) pane.editor.gotoLine(opts.line);
+    if (pane.mode !== 'preview') pane.editor.focus();
     return;
   }
-  stash();
+  stash(pane);
   if (existing >= 0) {
-    active = existing; // Her not en çok bir sekmede açık olur.
-  } else if (opts.newTab && tab().path) {
-    tabs.splice(active + 1, 0, newTab(path));
-    active++;
+    pane.active = existing; // Her dosya bir bölmede en çok bir sekmede açık olur.
+  } else if (opts.newTab && tabOf(pane).path) {
+    pane.tabs.splice(pane.active + 1, 0, newTab(path));
+    pane.active++;
   } else {
-    const t = tab();
+    const t = tabOf(pane);
     if (opts.history !== false && t.path) {
       t.back.push(t.path);
       t.fwd.length = 0;
@@ -766,64 +1137,60 @@ async function openNote(
     t.path = path;
     t.state = null;
   }
-  await showActive(text);
+  setFocused(pane);
+  await showActive(pane, text);
   if (isCanvasPath(path) || isMediaPath(path)) return;
-  $('preview').scrollTop = 0;
-  if (opts.line != null) editor.gotoLine(opts.line);
-  if (opts.focus && mode !== 'preview') editor.focusEnd();
+  pane.previewEl.scrollTop = 0;
+  if (opts.line != null) pane.editor.gotoLine(opts.line);
+  if (opts.focus && pane.mode !== 'preview') pane.editor.focusEnd();
 }
 
-/** Etkin sekmeyi boşaltır (not silindiğinde). */
-function closeNote() {
-  tab().path = tab().state = null;
-  void showActive();
-}
-
-async function navigate(from: string[], to: string[]) {
+async function navigate(pane: Pane, dir: 'back' | 'fwd') {
+  const tab = tabOf(pane);
+  const [from, to] = dir === 'back' ? [tab.back, tab.fwd] : [tab.fwd, tab.back];
   const exists = (p: string) => snap.notes.some((n) => n.path === p) || isCanvasFile(p);
   let target = from.pop();
   while (target && !exists(target)) target = from.pop();
   if (target) {
-    if (tabs.some((t, i) => i !== active && t.path === target)) return openNote(target);
-    const here = tab().path;
-    if (here) to.push(here);
-    await openNote(target, { history: false });
+    // Hedef bu bölmede başka sekmede (ya da canvas ise başka bölmede) açıksa oraya geçilir.
+    if (pane.tabs.some((t) => t !== tab && t.path === target) || (canvasHolder(target) ?? pane) !== pane) return openNote(target, { pane });
+    if (tab.path) to.push(tab.path);
+    await openNote(target, { history: false, pane });
   }
-  updateNav();
+  if (alive(pane)) updateNav(pane);
 }
-$('nav-back').onclick = () => void navigate(tab().back, tab().fwd);
-$('nav-fwd').onclick = () => void navigate(tab().fwd, tab().back);
 
-/** Bağlantıyı açar ("Not", "Not#Başlık" ya da "#Başlık"); hedef yoksa notu oluşturur. */
-async function openLink(raw: string, from = current ?? '', inNewTab = false) {
+/** Bağlantıyı açar ("Not", "Not#Başlık" ya da "#Başlık"); hedef yoksa notu oluşturur. pane: açılacağı bölme. */
+async function openLink(raw: string, from = focused.path ?? '', inNewTab = false, pane: Pane | null = null) {
   const { target, heading } = splitLink(raw);
   const resolved = target ? resolve(target, from) : from;
-  if (resolved && isCanvasPath(resolved)) return openNote(resolved, { newTab: inNewTab });
+  const opts = { newTab: inNewTab, pane };
+  if (resolved && isCanvasPath(resolved)) return openNote(resolved, opts);
   if (resolved && isMediaPath(resolved)) {
     // Ek dosya görüntüleyici sekmesinde açılır; `[[belge.pdf#page=3]]` o sayfaya gider.
-    await openNote(resolved, { newTab: inNewTab });
-    return fileView.gotoPage(pdfPage(heading));
+    await openNote(resolved, opts);
+    return focused.fileView.gotoPage(pdfPage(heading));
   }
   if (resolved && !isNotePath(resolved)) return void api.openFile(resolved);
   if (resolved) {
-    await openNote(resolved, { newTab: inNewTab });
+    await openNote(resolved, opts);
   } else {
     if (!target) return;
     try {
       const path = await api.createNote(target.replace(/^\/+/, '') + '.md');
       await refresh();
-      await openNote(path, { newTab: inNewTab, focus: true });
+      await openNote(path, { ...opts, focus: true });
       toast(`“${noteName(path)}” oluşturuldu`);
     } catch (err) {
       return toast(message(err), 'error');
     }
   }
-  if (heading && current) {
-    const line = locate(editor.text(), heading);
+  // openNote hedef bölmeyi etkin bölme yapar.
+  if (heading && focused.path && (!resolved || focused.path === resolved)) {
+    const line = locate(focused.editor.text(), heading);
     if (line != null) revealLine(line);
   }
 }
-
 /** "Başlık" ya da "^blok-kimliği" hedefinin satırı. */
 function locate(text: string, heading: string): number | null {
   if (heading.startsWith('^')) return findBlock(text, heading.slice(1))?.from ?? null;
@@ -840,154 +1207,30 @@ async function copyBlockLink() {
   toast(`Kopyalandı: ${link}`);
 }
 
-// ---------- Yan bölmeler ----------
+// ---------- Yan bölmede açma ----------
 
 /**
- * Başlıkları, genişlikleri ve oturum kaydını açık bölmelere göre günceller. İlk bölmenin öğeleri eski
- * tek bölmeli düzendeki kimlikleri (#side-pane, #side-editor…) taşır; hiç bölme yokken gizli bir bölme taşır.
+ * "Yan bölmede aç" / Alt+tık: dosyayı `from` bölmesinin sağındaki bölmede (yeni sekmede) açar; sağda bölme
+ * yoksa `from` sağa bölünür.
  */
-function renderSides(persist = true) {
-  $('side-btn').classList.toggle('on', !!sides.length);
-  if (persist && vault) store.set('sides:' + vault.root, sides.map((s) => s.path));
-  for (const s of sides) {
-    s.el.hidden = false;
-    s.title.textContent = noteName(s.path!);
-    s.title.title = `${s.path}\nAna bölmede açmak için tıkla`;
-    s.backBtn.disabled = !s.back.length;
-  }
-  for (const s of idleSides) s.el.hidden = true;
-  const all = [...sides, ...idleSides];
-  const ids: [string, (s: SidePane) => Element | null][] = [
-    ['side-pane', (s) => s.el],
-    ['side-title', (s) => s.title],
-    ['side-state', (s) => s.state],
-    ['side-back', (s) => s.backBtn],
-    ['side-editor', (s) => s.el.querySelector('.side-editor')],
-    ['side-swap', (s) => s.el.querySelector('.side-swap')],
-    ['side-close', (s) => s.el.querySelector('.side-close')],
-  ];
-  for (const [id, of] of ids) {
-    for (const [i, s] of all.entries()) {
-      const el = of(s)!;
-      if (i === 0) el.id = id;
-      else el.removeAttribute('id');
-    }
-  }
-  layoutSides();
-  if (lastPane !== 'main' && !sides.includes(lastPane)) setPane('main');
+async function openSide(path: string, from: Pane = focused): Promise<void> {
+  if (!alive(from)) from = focused;
+  if (canvasHolder(path)) return openNote(path);
+  const right = neighbor(root, from.id, 'right') as Pane | null;
+  if (right) return openNote(path, { pane: right, newTab: true });
+  await splitPane(from, 'row', { path });
 }
 
-/** Not açıksa (ana bölmede ya da bir yan bölmede) oradaki, belki henüz kaydedilmemiş metni verir. */
-function liveText(path: string): string | null {
-  if (path === current) return editor.text();
-  return sides.find((s) => s.path === path)?.editor.text() ?? null;
-}
-
-/**
- * Notu yan bölmede açar. pane verilirse o bölmede (bölme içi gezinme); verilmezse yer varsa yeni bir
- * bölmede, sınır doluysa en son odaklanılan bölmede. Not zaten bir yan bölmede açıksa o bölme kullanılır;
- * fresh (düğmeye Ctrl ile tıklama) aynı notu ikinci bir bölmede açmaya izin verir.
- */
-async function openSide(
-  path: string,
-  opts: { line?: number; history?: boolean; pane?: SidePane | null; fresh?: boolean } = {},
-): Promise<SidePane | null> {
-  if (isCanvasPath(path)) return toast('Canvas yan bölmede açılamaz.'), null;
-  if (isMediaPath(path)) return toast('Bu dosya yan bölmede açılamaz.'), null;
-  const reusable = () => (lastSide && sides.includes(lastSide) ? lastSide : (sides.at(-1) ?? null));
-  let pane = opts.pane && sides.includes(opts.pane) ? opts.pane : null;
-  if (!pane && !opts.fresh) pane = sides.find((s) => s.path === path) ?? null;
-  if (!pane && sides.length >= MAX_SIDES) pane = reusable();
-  if (pane) await saveSide(pane);
-  if (!pane || pane.path !== path) {
-    // Not başka bir bölmede de açıksa oradaki (belki henüz kaydedilmemiş) metin esas alınır.
-    const text = liveText(path) ?? (await api.readNote(path).catch(() => null));
-    if (text == null) return toast(`Açılamadı: ${path}`, 'error'), null;
-    // Beklerken bölme kapanmış ya da sınır dolmuş olabilir.
-    if (pane && !sides.includes(pane)) pane = null;
-    if (!pane && sides.length >= MAX_SIDES) pane = reusable();
-    if (pane) {
-      if (opts.history !== false && pane.path) pane.back.push(pane.path);
-    } else {
-      pane = idleSides.shift() ?? createSidePane();
-      (sides.at(-1)?.el ?? $('stage')).after(pane.el);
-      sides.push(pane);
-      pane.back = [];
-    }
-    pane.path = path;
-    pane.dirty = false;
-    setSideState(pane, '');
-    renderSides();
-    pane.editor.load(text);
-  }
-  renderSides();
-  if (opts.line != null && opts.line >= 0) pane.editor.gotoLine(opts.line);
-  return pane;
-}
-
-/** Bölmeyi kapatır (önce kaydeder). Bölme atılmaz; gizlenip sonraki açılışta yeniden kullanılır. */
-function closeSide(pane: SidePane | null = activeSide(), persist = true) {
-  if (!pane || !sides.includes(pane)) return;
-  void saveSide(pane);
-  sides = sides.filter((s) => s !== pane);
-  pane.path = null;
-  pane.dirty = false;
-  pane.back = [];
-  setSideState(pane, '');
-  pane.editor.load('');
-  idleSides.push(pane);
-  $('stage-row').append(pane.el); // Açık bölmelerin sağına, gizli olarak.
-  if (lastSide === pane) lastSide = null;
-  renderSides(persist);
-}
-function closeAllSides() {
-  for (const s of [...sides]) closeSide(s);
-}
-/** Komutların hedef aldığı yan bölme: en son odaklanılan, yoksa en sağdaki. */
-function activeSide(): SidePane | null {
-  if (lastPane !== 'main' && sides.includes(lastPane)) return lastPane;
-  return lastSide && sides.includes(lastSide) ? lastSide : (sides.at(-1) ?? null);
-}
-
-/**
- * Yan bölmelerdeki notlar diskte değiştiyse yeniden yükler (only verilirse yalnız o yollar). Ana bölmede
- * de açık olan notu reloadIfChanged yönetir; notu gösteren bölmelerden birinde kaydedilmemiş değişiklik
- * varsa hiçbirine dokunulmaz (bölmeler birbirinden ayrışmasın).
- */
-async function reloadSidesIfChanged(only?: string[]) {
-  const paths = [...new Set(sides.map((s) => s.path!))].filter((p) => p !== current && (!only || only.includes(p)));
-  await Promise.all(
-    paths.map(async (path) => {
-      const showing = () => sides.filter((s) => s.path === path);
-      if (showing().some((s) => s.dirty)) return;
-      const text = await api.readNote(path).catch(() => null);
-      if (text == null || path === current || showing().some((s) => s.dirty)) return;
-      for (const s of showing()) if (s.editor.text() !== text) s.editor.replace(text);
-    }),
-  );
-}
-
-async function openSideLink(raw: string, from: string, pane: SidePane | null = null) {
+async function openSideLink(raw: string, from: string, pane: Pane = focused) {
   const { target, heading } = splitLink(raw);
   const resolved = target ? resolve(target, from) : from;
-  if (!resolved || isMediaPath(resolved)) return openLink(raw, from);
-  if (!isNotePath(resolved)) return void api.openFile(resolved);
-  const shown = await openSide(resolved, { pane });
-  if (!shown) return;
-  const line = heading ? locate(shown.editor.text(), heading) : null;
-  if (line != null) shown.editor.gotoLine(line);
+  if (!resolved) return openLink(raw, from, false, pane); // Olmayan not: bu bölmede oluşturulur.
+  if (!isNotePath(resolved) && !isCanvasPath(resolved) && !isMediaPath(resolved)) return void api.openFile(resolved);
+  await openSide(resolved, pane);
+  if (isMediaPath(resolved)) return focused.fileView.gotoPage(pdfPage(heading));
+  const line = heading && focused.path === resolved ? locate(focused.editor.text(), heading) : null;
+  if (line != null) revealLine(line);
 }
-
-/** Yan bölmedeki notla ana bölmedeki not yer değiştirir. */
-async function swapSide(pane: SidePane | null = activeSide()) {
-  if (!pane?.path) return;
-  const [inSide, inMain] = [pane.path, current];
-  await openNote(inSide);
-  if (inMain) await openSide(inMain, { pane, history: false });
-}
-
-// Ctrl ile tıklanınca not zaten bir yan bölmede açık olsa bile yeni bir bölme açılır.
-$('side-btn').onclick = (e) => (current ? void openSide(current, { fresh: e.ctrlKey || e.metaKey }) : toast('Önce bir not aç.'));
 
 // ---------- Ek pencere ----------
 
@@ -1006,9 +1249,8 @@ async function popOutLink(raw: string, from: string) {
 // ---------- Not gömme ----------
 
 function readCached(path: string) {
-  if (path === current) return Promise.resolve<string | null>(editor.text());
-  const open = sides.find((s) => s.path === path);
-  if (open) return Promise.resolve<string | null>(open.editor.text());
+  const live = liveText(path);
+  if (live != null) return Promise.resolve<string | null>(live);
   let hit = noteCache.get(path);
   if (!hit) noteCache.set(path, (hit = api.readNote(path).catch(() => null)));
   return hit;
@@ -1029,7 +1271,7 @@ async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: strin
   if (section == null) return fail(`Bulunamadı: ${raw}`);
   const title = h(
     'span',
-    { className: 'embed-title', title: 'Notu aç', onclick: () => void openLink(raw, from) },
+    { className: 'embed-title', title: 'Notu aç', onclick: (e: MouseEvent) => void openLink(raw, from, false, paneOf(e.target as Element)) },
     noteName(path) + (heading ? ` › ${heading}` : ''),
   );
   const body = h('span', { className: 'embed-body markdown' });
@@ -1056,8 +1298,8 @@ async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
   await diagrams;
 }
 
-/** Markdown bağlantısı: web adresi tarayıcıda, diğerleri not olarak açılır. */
-function openHref(href: string, inNewTab = false, from = current ?? '', toSide: SidePane | boolean | null = null) {
+/** Markdown bağlantısı: web adresi tarayıcıda, diğerleri not olarak açılır (toSide: sağdaki bölmede). */
+function openHref(href: string, inNewTab = false, from = focused.path ?? '', toSide = false, pane: Pane | null = null) {
   if (/^(https?|mailto):/i.test(href)) return void api.openExternal(href);
   if (!href || href.startsWith('#')) return;
   let decoded = href;
@@ -1065,33 +1307,35 @@ function openHref(href: string, inNewTab = false, from = current ?? '', toSide: 
     decoded = decodeURI(href);
   } catch {}
   const raw = decoded.replace(/\.md$/i, '');
-  if (toSide) void openSideLink(raw, from, toSide === true ? null : toSide);
-  else void openLink(raw, from, inNewTab);
+  if (toSide) void openSideLink(raw, from, pane ?? focused);
+  else void openLink(raw, from, inNewTab, pane);
 }
 
 // ---------- Önizleme ----------
 
-function renderPreview() {
-  updateStatus();
-  renderOutline();
-  if (!current || mode === 'edit' || mode === 'live') return;
-  const el = $('preview');
+function renderPreview(pane: Pane) {
+  if (pane === focused) {
+    updateStatus();
+    renderOutline();
+  }
+  if (!pane.path || pane.mode === 'edit' || pane.mode === 'live') return;
+  const el = pane.previewEl;
   const top = el.scrollTop;
-  el.innerHTML = render(editor.text(), current);
+  el.innerHTML = render(pane.editor.text(), pane.path);
   el.scrollTop = top;
-  void fillEmbeds(el, current, [current]);
+  void fillEmbeds(el, pane.path, [pane.path]);
 }
-const schedulePreview = debounce(renderPreview, 120);
 
-/** İşlenmiş Markdown içindeki tıklamalar (önizleme ve gömülü notlar). */
+/** İşlenmiş Markdown içindeki tıklamalar (önizleme, canlı önizleme bileşenleri, gömülü notlar, canvas kartları). */
 function onRenderedClick(e: MouseEvent) {
   const el = e.target as HTMLElement;
-  const inSide = sideOf(el);
-  const from = el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (inSide ? inSide.path : current) ?? '';
+  const pane = paneOf(el);
+  const from = el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (pane ?? focused).path ?? '';
   if (el instanceof HTMLInputElement && el.type === 'checkbox') {
     e.preventDefault();
-    if (inSide || el.closest('.embed')) return; // Gömülü notlar salt okunurdur.
-    return editor.toggleTask(Number(el.dataset.line));
+    // Gömülü notlar, önizleme kartları ve canvas kartları salt okunurdur.
+    if (!pane || el.closest('.embed, .hover-card, .canvas-node') || el.dataset.line == null) return;
+    return pane.editor.toggleTask(Number(el.dataset.line));
   }
   const link = el.closest('a');
   const tag = el.closest<HTMLElement>('.tag');
@@ -1100,24 +1344,16 @@ function onRenderedClick(e: MouseEvent) {
   e.preventDefault();
   e.stopPropagation();
   const inNewTab = e.ctrlKey || e.metaKey;
-  // Yan bölmedeki bağlantı aynı bölmede, Alt ile (yeni) yan bölmede, Ctrl+Alt ile yeni pencerede açılır.
-  const toSide = e.altKey || (inSide && !inNewTab);
-  const pane = e.altKey ? null : inSide;
+  // Bağlantı kendi bölmesinde, Ctrl ile yeni sekmede, Alt ile sağdaki bölmede, Ctrl+Alt ile yeni pencerede açılır.
   if (link.classList.contains('wikilink')) {
     if (link.dataset.target == null) return;
     if (inNewTab && e.altKey) void popOutLink(link.dataset.target, from);
-    else if (toSide) void openSideLink(link.dataset.target, from, pane);
-    else void openLink(link.dataset.target, from, inNewTab);
+    else if (e.altKey) void openSideLink(link.dataset.target, from, pane ?? focused);
+    else void openLink(link.dataset.target, from, inNewTab, pane);
     return;
   }
-  openHref(link.getAttribute('href') ?? '', inNewTab, from, toSide ? (pane ?? true) : null);
+  openHref(link.getAttribute('href') ?? '', inNewTab, from, e.altKey, pane);
 }
-/** Öğeyi içeren açık yan bölme (yoksa null). */
-function sideOf(el: Element): SidePane | null {
-  const host = el.closest('.side-pane');
-  return host ? (sides.find((s) => s.el === host) ?? null) : null;
-}
-$('preview').addEventListener('click', onRenderedClick);
 // Tablo görünümü (```tablo blokları, src/tableview.ts): not açma ve hücre yazmadan önce kaydetme.
 initTableView({
   open: (path, inNewTab) => void openNote(path, { newTab: inNewTab }),
@@ -1128,7 +1364,7 @@ initTableView({
 
 // Bağlantı üzerinde beklenince hedef notun önizleme kartı (src/hover.ts).
 setupHover({
-  from: (el) => el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (sideOf(el) ? sideOf(el)!.path : current) ?? '',
+  from: (el) => el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (paneOf(el) ?? focused).path ?? '',
   async load(raw, from) {
     const { target, heading } = splitLink(raw);
     const path = target ? resolve(target, from) : from;
@@ -1142,29 +1378,21 @@ setupHover({
   onClick: onRenderedClick,
 });
 
-// Yan yana görünümde önizleme editörü izler.
-editor.onScroll((ratio) => {
-  if (mode !== 'split') return;
-  const el = $('preview');
-  el.scrollTop = ratio * (el.scrollHeight - el.clientHeight);
-});
-
-function setMode(next: Mode) {
-  mode = next;
-  store.set('mode', mode);
-  $('workspace').className = 'mode-' + mode;
-  editor.setLive(mode === 'live');
-  // Yan bölmeler canlı önizlemededir; yalnız "Kaynak" görünümünde ham kalır.
-  for (const s of [...sides, ...idleSides]) s.editor.setLive(mode !== 'edit');
-  for (const b of $('mode-btns').querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === mode);
-  renderPreview();
-  if (mode !== 'preview' && current) editor.focus();
+/** Bölmenin görünüm kipini öğelerine uygular. */
+function applyMode(pane: Pane) {
+  pane.workspace.className = 'workspace mode-' + pane.mode;
+  pane.editor.setLive(pane.mode === 'live');
+  for (const b of pane.modeBtns.querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === pane.mode);
 }
-$('mode-btns').addEventListener('click', (e) => {
-  const m = (e.target as HTMLElement).dataset.mode as Mode | undefined;
-  if (m) setMode(m);
-});
-
+/** Görünüm kipi bölmeye özgüdür; en son seçilen kip yeni bölmelerin (ve sonraki açılışın) varsayılanıdır. */
+function setMode(next: Mode, pane: Pane = focused) {
+  pane.mode = next;
+  store.set('mode', next);
+  applyMode(pane);
+  renderPreview(pane);
+  persist();
+  if (next !== 'preview' && pane.path && pane === focused) pane.editor.focus();
+}
 // ---------- Dosya ağacı ----------
 
 let dragged: string | null = null;
@@ -1214,7 +1442,7 @@ function renderTree() {
               'tree-row file' +
               (isCanvasPath(n.path) ? ' is-canvas' : '') +
               (isMediaPath(n.path) ? ' is-media' : '') +
-              (n.path === current || n.path === canvasView.path() || n.path === fileView.path() ? ' active' : ''),
+              (n.path === tabOf(focused).path ? ' active' : ''),
             title: n.path,
             onclick: (e: MouseEvent) => void openNote(n.path, { newTab: e.ctrlKey || e.metaKey }),
             onauxclick: (e: MouseEvent) => e.button === 1 && void openNote(n.path, { newTab: true }),
@@ -1317,7 +1545,7 @@ async function newFolder(dir = '') {
   await refresh();
 }
 
-/** Dosya ya da klasörü taşır; açık not ve gezinme geçmişi yeni yola uyarlanır. */
+/** Dosya ya da klasörü taşır; bütün bölmelerdeki sekmeler ve gezinme geçmişleri yeni yola uyarlanır. */
 async function movePath(from: string, to: string) {
   if (from === to) return;
   await save();
@@ -1329,28 +1557,28 @@ async function movePath(from: string, to: string) {
   bookmarks.moved(from, to);
   workspaces.moved(from, to);
   const remap = (p: string) => (p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p);
-  for (const list of [recent, ...tabs.flatMap((t) => [t.back, t.fwd])]) list.splice(0, list.length, ...list.map(remap));
-  for (const [i, t] of tabs.entries()) {
-    if (i !== active && t.path) t.path = remap(t.path);
-  }
-  // Etkin sekme canvas ise (current boşken) yolu burada uyarlanır.
-  const canvasMoved = !current && !!tab().path && remap(tab().path!) !== tab().path;
-  if (canvasMoved) tab().path = remap(tab().path!);
-  for (const s of sides) {
-    s.path = remap(s.path!);
-    s.back = s.back.map(remap);
+  const all = panes();
+  for (const p of all) stash(p);
+  for (const list of [recent, ...all.flatMap((p) => p.tabs.flatMap((t) => [t.back, t.fwd]))]) list.splice(0, list.length, ...list.map(remap));
+  // Açık sekmeler yeni yolu izler; etkin sekmesi taşınan bölmeler aşağıda yeniden gösterilir.
+  const shown: Pane[] = [];
+  for (const p of all) {
+    for (const [i, t] of p.tabs.entries()) {
+      if (!t.path || remap(t.path) === t.path) continue;
+      t.path = remap(t.path);
+      if (i !== p.active) continue;
+      if (p.path) p.path = t.path;
+      shown.push(p);
+    }
   }
   for (const d of [...expanded]) if (remap(d) !== d) (expanded.delete(d), expanded.add(remap(d)));
   for (let d = dirname(to); d; d = dirname(d)) expanded.add(d);
   store.set('expanded', [...expanded]);
-  const moved = current && remap(current) !== current ? remap(current) : null;
   await refresh();
-  // Açık not taşındıysa ya da içindeki bağlantılar güncellendiyse yeniden yükle.
-  if (moved) await openNote(moved, { history: false });
-  else if (canvasMoved) await showActive();
-  else await reloadIfChanged();
-  await canvasView.reloadIfChanged();
-  await reloadSidesIfChanged();
+  for (const p of shown) if (alive(p)) await showActive(p);
+  // Açık notların içindeki bağlantılar güncellendiyse yeniden yüklenir.
+  await reloadChanged();
+  for (const p of panes()) await p.canvas?.reloadIfChanged();
 }
 
 async function renameEntry(path: string, isFile: boolean) {
@@ -1360,15 +1588,15 @@ async function renameEntry(path: string, isFile: boolean) {
   if (!value || value === shown) return;
   await movePath(path, join('', value) + ext);
 }
-$('note-title').onclick = () => current && void renameEntry(current, true);
 
 async function deleteEntry(n: TreeNode) {
   const what = n.type === 'dir' ? `“${n.name}” klasörü ve içindekiler` : `“${n.name}”`;
   if (!(await confirmDialog(`${what} çöp kutusuna taşınsın mı?`, 'Çöp kutusuna taşı'))) return;
   const gone = (p: string | null) => !!p && (p === n.path || p.startsWith(n.path + '/'));
-  if (gone(current)) dirty = false;
-  for (const s of sides) if (gone(s.path)) s.dirty = false;
-  if (gone(canvasView.path())) canvasView.discard();
+  for (const p of panes()) {
+    if (gone(p.path)) p.dirty = false;
+    if (p.canvas && gone(p.canvas.path())) p.canvas.discard();
+  }
   try {
     await api.remove(n.path);
     toast(`${what} çöp kutusuna taşındı`);
@@ -1402,14 +1630,14 @@ function historyHost(): HistoryHost {
 
 async function renderSide() {
   void renderUnlinked();
-  const path = current;
+  const path = focused.path;
   const none = (text: string) => h('div', { className: 'none' }, text);
   if (!path) {
     for (const id of ['backlinks', 'outgoing', 'tags', 'backlinks-count', 'outgoing-count']) $(id).replaceChildren();
     return;
   }
   const [backl, out] = await Promise.all([api.backlinks(path), api.outgoing(path)]).catch(() => [[], []] as const);
-  if (path !== current) return;
+  if (path !== focused.path) return;
   $('backlinks-count').textContent = backl.length ? String(backl.length) : '';
   $('outgoing-count').textContent = out.length ? String(out.length) : '';
   $('status-links').textContent = `${backl.length} geri bağlantı`;
@@ -1454,9 +1682,9 @@ const mentionsSection = createMentionsSection($('mentions-section'), $('mentions
 
 /** Bu notun adını/takma adını bağlantısız anan notlar. Bölüm daraltılmışsa hiç hesaplanmaz. */
 async function renderUnlinked() {
-  const path = current;
+  const path = focused.path;
   const items = path && !mentionsSection.collapsed() ? await api.unlinked(path).catch(() => []) : null;
-  if (path !== current) return;
+  if (path !== focused.path) return;
   renderMentions($('mentions'), $('mentions-count'), items, {
     open: (p, line) => void openNote(p, { line }),
     link: (from, hit) => linkMention(path!, from, hit),
@@ -1465,7 +1693,7 @@ async function renderUnlinked() {
 
 /** `from` notundaki tek bir anmayı `target` notuna giden bağlantıya çevirir. */
 async function linkMention(target: string, from: string, hit: MentionHit) {
-  const stale = dirty || sides.some((s) => s.dirty);
+  const stale = panes().some((p) => p.dirty);
   await save(); // Not açık ve kaydedilmemişse diskteki hâli eskidir; önce yaz.
   if (stale) {
     // Kayıt satırları kaydırmış olabilir: aynı anmayı güncel indekste yeniden bul.
@@ -1481,7 +1709,7 @@ async function linkMention(target: string, from: string, hit: MentionHit) {
     toast(message(err), 'error');
   }
   await refresh();
-  await reloadSidesIfChanged([from]);
+  await reloadChanged([from]);
 }
 
 const tagPane = createTagPane($('tags-pane'), (tag) => searchFor('#' + tag));
@@ -1504,32 +1732,37 @@ function setExpanded(dirs: string[]) {
   renderTree();
 }
 
+/** İlk bölme dışındaki bölmelerde görünen notlar (eski `sides` alanı). */
+const otherNotes = () => panes().slice(1).flatMap((p) => (p.path ? [p.path] : []));
+
 const workspaces = createWorkspaces({
   capture: () => ({
-    tabs: tabs.map((t) => t.path),
-    active,
-    side: sides[0]?.path ?? null,
-    sides: sides.map((s) => s.path!),
-    mode,
+    layout: captureLayout(),
+    // Eski sürümler için: ilk bölmenin sekmeleri ve öteki bölmelerde görünen notlar.
+    tabs: panes()[0].tabs.map((t) => t.path),
+    active: panes()[0].active,
+    side: otherNotes()[0] ?? null,
+    sides: otherNotes(),
+    mode: focused.mode,
     hideLeft: store.get('hideLeft', false),
     hideRight: store.get('hideRight', false),
     sideTab: SIDE_TABS.find((t) => !$(t + '-pane').hidden) ?? 'files',
   }),
   async apply(w) {
     await save();
-    if (MODES.includes(w.mode as Mode)) setMode(w.mode as Mode);
     store.set('hideLeft', w.hideLeft);
     store.set('hideRight', w.hideRight);
     applyLayout();
     // Arama sekmesi odağı arama kutusuna taşıdığı için sol panel sekmesi düzenden önce seçilir.
     if (SIDE_TABS.includes(w.sideTab as SideTab) && !w.hideLeft) showSide(w.sideTab as SideTab);
-    await restoreLayout({ paths: w.tabs, active: w.active }, w.sides);
+    // Ağaç kaydı yoksa (eski sürümün kaydı) ana sekmeler + sağa dizilmiş yan bölmeler olarak kurulur.
+    await restoreLayout(w.layout ?? (legacyLayout({ paths: w.tabs, active: w.active }, w.sides, MODES.includes(w.mode as Mode) ? w.mode : '') as SavedLayout));
   },
 });
 
 const bookmarks = createBookmarks($('bookmarks-pane'), {
   snapshot: () => snap,
-  currentPath: () => tab().path,
+  currentPath: () => tabOf(focused).path,
   activeNote() {
     const pane = activePane();
     return pane.path ? { path: pane.path, text: pane.editor.text(), blockId: () => pane.editor.blockId() } : null;
@@ -1550,8 +1783,8 @@ const bookmarks = createBookmarks($('bookmarks-pane'), {
       return;
     }
     await openNote(b.path!, { newTab: inNewTab });
-    if (!b.sub || current !== b.path) return;
-    const line = locate(editor.text(), b.sub);
+    if (!b.sub || focused.path !== b.path) return;
+    const line = locate(focused.editor.text(), b.sub);
     if (line != null) revealLine(line);
     else toast(`Bulunamadı: ${b.sub}`);
   },
@@ -1637,7 +1870,7 @@ async function runSearch() {
 $('search-input').addEventListener('input', debounce(() => void runSearch(), 150));
 $('search-input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') $('search-results').querySelector<HTMLElement>('.result')?.click();
-  if (e.key === 'Escape') (showSide('files'), editor.focus());
+  if (e.key === 'Escape') (showSide('files'), focused.editor.focus());
 });
 
 const replaceUi = initReplace({
@@ -1645,8 +1878,7 @@ const replaceUi = initReplace({
   // Dosya izleyicinin bildirimini beklemeden açık notları yeni içerikle eşitle.
   async done(changed) {
     await refresh();
-    if (current && changed.includes(current)) await reloadIfChanged();
-    await reloadSidesIfChanged(changed);
+    await reloadChanged(changed);
     await runSearch();
   },
 });
@@ -1671,7 +1903,7 @@ async function openGraph(local: boolean) {
   $('graph-btn').classList.add('on');
   const key = vault ? 'graph:' + vault.root : null;
   closeGraph = showGraph($('graph').querySelector('canvas')!, data, {
-    current,
+    current: focused.path,
     local,
     settings: key ? { load: () => store.get<unknown>(key, null), save: (value) => store.set(key, value) } : undefined,
     onOpen: (node) => {
@@ -1681,7 +1913,7 @@ async function openGraph(local: boolean) {
     },
   });
 }
-const localGraph = () => (current ? openGraph(true) : toast('Yerel graf için önce bir not aç.'));
+const localGraph = () => (focused.path ? openGraph(true) : toast('Yerel graf için önce bir not aç.'));
 function hideGraph() {
   closeGraph?.();
   closeGraph = null;
@@ -1696,12 +1928,12 @@ $('graph-close').onclick = hideGraph;
 async function quickSwitch() {
   const rank = new Map(recent.map((p, i) => [p, i]));
   const items = snap.notes
-    .filter((n) => n.path !== current)
+    .filter((n) => n.path !== focused.path)
     .flatMap((n) => [
       { label: noteName(n.path), detail: dirname(n.path), value: n.path },
       ...n.aliases.map((a) => ({ label: a, detail: `→ ${noteName(n.path)}`, value: n.path })),
     ])
-    .concat(snap.files.filter((p) => (isCanvasPath(p) || isMediaPath(p)) && p !== tab().path).map((p) => ({ label: basename(p), detail: dirname(p), value: p })))
+    .concat(snap.files.filter((p) => (isCanvasPath(p) || isMediaPath(p)) && p !== tabOf(focused).path).map((p) => ({ label: basename(p), detail: dirname(p), value: p })))
     .sort((a, b) => (rank.get(a.value) ?? 1e9) - (rank.get(b.value) ?? 1e9) || a.label.localeCompare(b.label, 'tr'));
   const res = await quickPick('Not ara ya da oluştur…', items);
   if (!res) return;
@@ -1745,7 +1977,7 @@ async function insertTemplate() {
 async function newFromTemplate() {
   const text = await pickTemplate();
   if (text == null) return;
-  const dir = current ? dirname(current) : '';
+  const dir = focused.path ? dirname(focused.path) : '';
   const name = await promptText(dir ? `Şablondan yeni not — ${dir}/` : 'Şablondan yeni not', 'Adsız', invalidName);
   if (!name) return;
   const path = join(dir, name) + '.md';
@@ -1765,7 +1997,7 @@ async function dailyNote() {
 
 // ---------- Komut paleti ----------
 
-const nextMode = () => setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
+const nextMode = () => setMode(MODES[(MODES.indexOf(focused.mode) + 1) % MODES.length]);
 const toggleLeft = () => $('toggle-left').click();
 const toggleRight = () => $('toggle-right').click();
 
@@ -1780,33 +2012,37 @@ function exportActive(kind: ExportKind) {
 const palette: { id: string; label: string; keys?: string | string[]; hidden?: boolean; available?: () => boolean; run: () => unknown }[] = [
   { id: 'palette', label: 'Komut paleti', keys: ['Ctrl+P', 'Ctrl+Shift+P'], hidden: true, run: () => commandPalette() },
   { id: 'save', label: 'Kaydet', keys: 'Ctrl+S', run: () => save() },
-  { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(current ? dirname(current) : '') },
+  { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(focused.path ? dirname(focused.path) : '') },
   { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
   { id: 'insert-template', label: 'Şablon ekle', run: insertTemplate },
   { id: 'add-property', label: 'Özellik ekle', run: () => (activePane().path ? activePane().editor.addProperty() : toast('Önce bir not aç.')) },
   { id: 'insert-table-view', label: 'Tablo görünümü ekle', run: () => (activePane().path ? activePane().editor.insert(TABLE_STARTER + '\n') : toast('Önce bir not aç.')) },
-  { id: 'new-canvas', label: 'Yeni canvas', run: () => newCanvas(tab().path ? dirname(tab().path!) : '') },
+  { id: 'new-canvas', label: 'Yeni canvas', run: () => newCanvas(tabOf(focused).path ? dirname(tabOf(focused).path!) : '') },
   { id: 'new-folder', label: 'Yeni klasör', run: () => newFolder('') },
   { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: dailyNote },
   { id: 'switch', label: 'Nota git (hızlı geçiş)', keys: 'Ctrl+O', run: quickSwitch },
   { id: 'search', label: 'Notlarda ara', keys: 'Ctrl+Shift+F', run: () => showSide('search') },
   { id: 'graph', label: 'Graf görünümünü aç / kapat', keys: 'Ctrl+Shift+G', run: toggleGraph },
   { id: 'graph-local', label: 'Yerel grafı aç', run: localGraph },
-  { id: 'tab', label: 'Yeni sekme', keys: 'Ctrl+T', run: addTab },
-  { id: 'close-tab', label: 'Sekmeyi kapat', keys: 'Ctrl+W', run: () => closeTab(active) },
-  { id: 'close-others', label: 'Diğer sekmeleri kapat', run: () => closeOtherTabs(active) },
+  { id: 'tab', label: 'Yeni sekme', keys: 'Ctrl+T', run: () => addTab() },
+  { id: 'close-tab', label: 'Sekmeyi kapat', keys: 'Ctrl+W', run: () => closeTab(focused, focused.active) },
+  { id: 'close-others', label: 'Diğer sekmeleri kapat', run: () => closeOtherTabs(focused, focused.active) },
   { id: 'tab-next', label: 'Sonraki sekme', keys: 'Ctrl+Tab', run: () => cycleTab(1) },
   { id: 'tab-prev', label: 'Önceki sekme', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
-  { id: 'side', label: 'Bu notu yan bölmede aç', run: () => (current ? openSide(current) : toast('Önce bir not aç.')) },
-  { id: 'side-swap', label: 'Yan bölmedeki notla yer değiştir', run: () => swapSide() },
-  { id: 'side-close', label: 'Yan bölmeyi kapat', run: () => closeSide() },
-  { id: 'side-close-all', label: 'Tüm yan bölmeleri kapat', run: closeAllSides },
-  { id: 'popout', label: 'Bu notu yeni pencerede aç', run: () => (activePane().path ?? tab().path ? popOut((activePane().path ?? tab().path)!) : toast('Önce bir not aç.')) },
+  { id: 'split-right', label: 'Sağa böl', run: () => splitPane(focused, 'row') },
+  { id: 'split-down', label: 'Aşağı böl', run: () => splitPane(focused, 'col') },
+  { id: 'side', label: 'Bu notu yan bölmede aç', run: () => (tabOf(focused).path ? openSide(tabOf(focused).path!) : toast('Önce bir not aç.')) },
+  { id: 'pane-next', label: 'Sonraki bölmeye geç', keys: 'F6', run: () => focusPane(cycleLeaf(root, focused.id, 1) as Pane) },
+  { id: 'pane-prev', label: 'Önceki bölmeye geç', keys: 'Shift+F6', run: () => focusPane(cycleLeaf(root, focused.id, -1) as Pane) },
+  { id: 'side-swap', label: 'Önceki bölmeyle yer değiştir', run: () => swapPanes() },
+  { id: 'side-close', label: 'Bölmeyi kapat', run: () => closePane() },
+  { id: 'side-close-all', label: 'Diğer bölmeleri kapat', run: () => closeOtherPanes() },
+  { id: 'popout', label: 'Bu notu yeni pencerede aç', run: () => (tabOf(focused).path ? popOut(tabOf(focused).path!) : toast('Önce bir not aç.')) },
   { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: copyBlockLink },
-  { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => current && renameEntry(current, true) },
+  { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => focused.path && renameEntry(focused.path, true) },
   { id: 'export-pdf', label: 'PDF olarak dışa aktar', run: () => exportActive('pdf') },
   { id: 'print', label: 'Yazdır', run: () => exportActive('print') },
-  { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => current && deleteEntry({ type: 'file', name: noteName(current), path: current }) },
+  { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => focused.path && deleteEntry({ type: 'file', name: noteName(focused.path), path: focused.path }) },
   { id: 'compare', label: 'İki notu karşılaştır…', run: () => compareNotes(compareHost, activePane().path) },
   { id: 'history', label: 'Dosya kurtarma: bu notun eski sürümleri', run: () => noteHistoryDialog(historyHost()) },
   { id: 'history-deleted', label: 'Dosya kurtarma: silinen notlar', run: () => deletedNotesDialog(historyHost()) },
@@ -1820,8 +2056,8 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'left', label: 'Sol paneli gizle / göster', run: toggleLeft },
   { id: 'right', label: 'Sağ paneli gizle / göster', run: toggleRight },
   { id: 'theme', label: 'Açık / koyu tema', run: () => $('theme-btn').click() },
-  { id: 'back', label: 'Geri', keys: 'Alt+←', run: () => navigate(tab().back, tab().fwd) },
-  { id: 'forward', label: 'İleri', keys: 'Alt+→', run: () => navigate(tab().fwd, tab().back) },
+  { id: 'back', label: 'Geri', keys: 'Alt+←', run: () => navigate(focused, 'back') },
+  { id: 'forward', label: 'İleri', keys: 'Alt+→', run: () => navigate(focused, 'fwd') },
   { id: 'settings', label: 'Ayarlar', keys: 'Ctrl+,', run: () => openSettings() },
   { id: 'hotkeys', label: 'Kısayolları düzenle', run: () => openSettings('hotkeys') },
   { id: 'sync', label: 'Şimdi eşitle', run: () => syncNow() },
@@ -1954,21 +2190,17 @@ $('settings-btn').onclick = () => openSettings();
 initUpdate({ notify: !POPOUT, beforeInstall: () => save() });
 
 const commands: Record<string, () => unknown> = {
-  new: () => newNote(current ? dirname(current) : ''),
+  new: () => newNote(focused.path ? dirname(focused.path) : ''),
   switch: quickSwitch,
   daily: dailyNote,
   graph: toggleGraph,
-  tab: addTab,
+  tab: () => addTab(),
   palette: commandPalette,
 };
 $('new-note').onclick = () => void commands.new();
 $('new-folder').onclick = () => void newFolder('');
 $('daily').onclick = () => void dailyNote();
 $('switch-btn').onclick = () => void quickSwitch();
-document.querySelector('.empty-actions')!.addEventListener('click', (e) => {
-  const cmd = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd]')?.dataset.cmd;
-  if (cmd) void commands[cmd]();
-});
 
 window.addEventListener(
   'keydown',
@@ -2013,52 +2245,66 @@ async function refresh() {
   });
   renderTree();
   tagPane.render(snap.notes);
-  editor.refreshLinks();
-  schedulePreview();
+  for (const p of panes()) {
+    p.editor.refreshLinks();
+    p.schedulePreview();
+  }
   void renderSide();
   plugins.emit('vault-change');
-  const exists = (p: string) => snap.notes.some((n) => n.path === p);
-  for (const s of [...sides]) {
-    s.back = s.back.filter(exists);
-    if (!exists(s.path!)) {
-      s.dirty = false; // Not silindi: kaydedip geri getirme.
-      closeSide(s);
-    } else s.editor.refreshLinks();
-  }
-  renderSides();
 }
 
-async function reloadIfChanged() {
-  // Aynı notu gösteren bir yan bölmede kaydedilmemiş değişiklik varsa o metin esastır (ana bölmeyle eşittir).
-  const busy = () => dirty || sides.some((s) => s.path === current && s.dirty);
-  if (!current || busy()) return;
-  const path = current;
-  const text = await api.readNote(path).catch(() => null);
-  if (text == null || path !== current || busy() || text === editor.text()) return;
-  editor.replace(text);
-  syncSides(path, text, null);
-  renderPreview();
+/**
+ * Açık notlar diskte değiştiyse yeniden yükler (only verilirse yalnız o yollar). Notu gösteren bölmelerden
+ * birinde kaydedilmemiş değişiklik varsa hiçbirine dokunulmaz (o metin esastır; bölmeler birbirinden ayrışmasın).
+ */
+async function reloadChanged(only?: string[]) {
+  const paths = [...new Set(panes().flatMap((p) => (p.path ? [p.path] : [])))].filter((p) => !only || only.includes(p));
+  await Promise.all(
+    paths.map(async (path) => {
+      const showing = () => panes().filter((p) => p.path === path);
+      if (unsaved(path)) return;
+      const text = await api.readNote(path).catch(() => null);
+      if (text == null || unsaved(path)) return;
+      for (const p of showing()) {
+        if (p.editor.text() === text) continue;
+        p.editor.replace(text);
+        renderPreview(p);
+      }
+    }),
+  );
 }
 
-/** Notu artık var olmayan sekmeleri kapatır. Kaydedilmemiş değişikliği olan etkin sekme açık kalır. */
+/**
+ * Dosyası artık var olmayan sekmeleri kapatır; bütün sekmeleri kaybolan bölme de kapanır (son bölme boş kalır).
+ * Kaydedilmemiş değişikliği olan etkin sekme açık kalır.
+ */
 async function dropMissingTabs() {
   const exists = (p: string) => snap.notes.some((n) => n.path === p) || isCanvasFile(p);
-  const keep = tabs.filter((t, i) => !t.path || exists(t.path) || (i === active && dirty));
-  if (keep.length === tabs.length) return;
-  const wasActive = tab();
-  tabs = keep.length ? keep : [newTab()];
-  const at = tabs.indexOf(wasActive);
-  active = at >= 0 ? at : Math.min(active, tabs.length - 1);
-  if (at >= 0) renderTabs();
-  else await showActive();
+  for (const pane of panes()) {
+    for (const t of pane.tabs) (t.back = t.back.filter(exists)), (t.fwd = t.fwd.filter(exists));
+    const keep = pane.tabs.filter((t, i) => !t.path || exists(t.path) || (i === pane.active && pane.dirty));
+    if (keep.length === pane.tabs.length) {
+      updateNav(pane);
+      continue;
+    }
+    if (!keep.length && panes().length > 1) {
+      removePane(pane);
+      continue;
+    }
+    const wasActive = tabOf(pane);
+    pane.tabs = keep.length ? keep : [newTab()];
+    const at = pane.tabs.indexOf(wasActive);
+    pane.active = at >= 0 ? at : Math.min(pane.active, pane.tabs.length - 1);
+    if (at >= 0) renderTabs(pane);
+    else await showActive(pane);
+  }
 }
 
 async function vaultChanged(paths: string[]) {
   await refresh();
   await dropMissingTabs();
-  if (current && paths.includes(current)) await reloadIfChanged();
-  await reloadSidesIfChanged(paths);
-  canvasView.vaultChanged(paths);
+  await reloadChanged(paths);
+  for (const p of panes()) p.canvas?.vaultChanged(paths);
 }
 api.onVaultChanged(vaultChanged);
 // Git ile eşitleme (src/gitsync.ts): yalnız ana pencere eşitler; ek pencereler kaydetme isteklerine uyar.
@@ -2079,7 +2325,28 @@ async function chooseVault() {
 $('vault-btn').onclick = () => void chooseVault();
 $('welcome-choose').onclick = () => void chooseVault();
 
+/**
+ * Kasanın oturum kaydı: bölme ağacı (layout:<kasa>). Yoksa eski sürümlerin kaydı okunur: ana bölmenin
+ * sekmeleri (tabs:<kasa>) ve yan bölmeler (sides:<kasa> dizisi ya da en eski tek `side:<kasa>` yolu) —
+ * yan notlar ana bölmenin sağına birer bölme olarak açılır.
+ */
+function savedSession(vaultRoot: string): SavedLayout {
+  const layout = normalizeLayout(store.get<unknown>('layout:' + vaultRoot, null));
+  if (layout) return layout as SavedLayout;
+  const oldSide = store.get<string | null>('side:' + vaultRoot, null);
+  const sides = store.get<unknown>('sides:' + vaultRoot, null) ?? (oldSide ? [oldSide] : []);
+  const tabs = store.get<unknown>('tabs:' + vaultRoot, { paths: [], active: 0 });
+  return legacyLayout(tabs, sides, store.get<string>('mode', '')) as SavedLayout;
+}
+/** Ayarlarda sabit bir başlangıç görünümü seçiliyse kayıtlı kipler yok sayılır (bölmeler o kiple açılır). */
+function withStartMode(saved: SavedLayout): SavedLayout {
+  if (prefs().defaultMode === 'last') return saved;
+  const strip = (n: SavedNode): SavedNode => (n.type === 'leaf' ? { type: 'leaf', tabs: n.tabs, active: n.active } : { ...n, children: n.children.map(strip) });
+  return { ...saved, root: strip(saved.root) };
+}
+
 async function start(info: VaultInfo | null) {
+  restoring = true; // Önceki kasanın düzeni yeni kasanın kaydına yazılmasın.
   vault = info;
   $('welcome').hidden = !!vault;
   $('app').hidden = !vault;
@@ -2091,55 +2358,50 @@ async function start(info: VaultInfo | null) {
   $('vault-btn').title = `${vault.root}\nKasayı değiştirmek için tıkla`;
   document.title = `${vault.name} — Defter`;
   recent = store.get<string[]>('recent:' + vault.root, []);
-  current = null;
-  dirty = false;
-  // Önceki kasanın bölmeleri kaydedilmeden ve oturum kaydına dokunmadan kapanır (chooseVault zaten kaydetti).
-  for (const s of [...sides]) {
-    s.dirty = false;
-    closeSide(s, false);
-  }
-  // Yan bölmeler: yeni kayıt bir dizidir (sides:<kasa>); eski sürümün tek yolu (side:<kasa>) da okunur.
-  // refresh() oturum kaydını yeniden yazdığı için ondan önce okunur.
-  const oldSide = store.get<string | null>('side:' + vault.root, null);
-  const savedSides = store.get<unknown>('sides:' + vault.root, null) ?? (oldSide ? [oldSide] : []);
-  await canvasView.show(null); // Önceki kasanın panosu kapanır.
-  fileView.show(null);
-  setMode(mode);
+  // Ek pencere yalnız kendisine verilen dosyayla açılır.
+  const saved = withStartMode(POPOUT ? (legacyLayout({ paths: [POPOUT.note], active: 0 }) as SavedLayout) : savedSession(vault.root));
+  // Önceki kasanın bölmeleri kaydedilmeden kapanır (chooseVault zaten kaydetti).
+  resetPanes(createPane());
   await refresh();
   await loadPlugins();
   void bookmarks.load(); // .defter/bookmarks.json ve workspaces.json
   void workspaces.load();
   void syncVaultOpened();
   void runSearch();
-  if (POPOUT) {
-    // Ek pencere yalnız kendisine verilen dosyayla açılır.
-    await restoreLayout({ paths: [POPOUT.note], active: 0 }, []);
-    return;
-  }
-  // Önceki oturumun sekmelerini geri yükle.
-  await restoreLayout(
-    store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 }),
-    Array.isArray(savedSides) ? savedSides : [],
-  );
+  // Önceki oturumun bölmelerini ve sekmelerini geri yükle.
+  await restoreLayout(saved);
 }
 
-/** Sekmeleri ve yan bölmeleri verilen düzene getirir (oturum geri yükleme ve çalışma alanları); artık olmayan yollar atlanır. */
-async function restoreLayout(saved: { paths: (string | null)[]; active: number }, savedSides: unknown[]) {
-  const paths = saved.paths.filter((p, i, all) => p && all.indexOf(p) === i && (snap.notes.some((n) => n.path === p) || isCanvasFile(p)));
-  tabs = paths.length ? paths.map((p) => newTab(p)) : [newTab()];
-  active = Math.max(0, paths.indexOf(saved.paths[saved.active] ?? null));
-  await showActive();
-  const wanted = savedSides
-    .filter((p): p is string => typeof p === 'string' && snap.notes.some((n) => n.path === p))
-    .slice(0, MAX_SIDES);
-  // Açık bölmeler sırayla yeniden kullanılır; fazlası kapanır.
-  for (const s of sides.slice(wanted.length)) closeSide(s);
-  for (const [i, p] of wanted.entries()) await openSide(p, { pane: sides[i] ?? null, history: false, fresh: true });
-  for (const s of sides) s.back = [];
-  renderSides();
+/** Bütün bölmeleri söküp ağacı verilen kökle değiştirir. */
+function resetPanes(next: PNode, focus = 0) {
+  for (const p of panes()) disposePane(p);
+  root = next;
+  focused = panes()[focus] ?? panes()[0];
+  renderLayout();
+}
+
+/**
+ * Bölme ağacını verilen kayıttaki düzene getirir (oturum geri yükleme ve çalışma alanları): artık olmayan
+ * yollar atlanır, bölmeler baştan kurulur.
+ */
+async function restoreLayout(saved: SavedLayout) {
+  restoring = true;
+  const exists = (p: string) => snap.notes.some((n) => n.path === p) || isCanvasFile(p);
+  const built = buildLayout(saved, { exists, single: isCanvasPath });
+  type Built = { type: 'leaf'; tabs: (string | null)[]; active: number; mode?: string } | { type: 'split'; dir: 'row' | 'col'; sizes: number[]; children: Built[] };
+  const make = (n: Built): PNode =>
+    n.type === 'leaf'
+      ? createPane(n.tabs.map((p) => newTab(p)), n.active, MODES.includes(n.mode as Mode) ? (n.mode as Mode) : defaultMode())
+      : { type: 'split', dir: n.dir, sizes: n.sizes, children: n.children.map(make) };
+  resetPanes(make(built.root as Built), built.focus);
+  for (const p of panes()) await showActive(p);
+  restoring = false;
+  persist();
+  renderContext();
 }
 
 window.addEventListener('blur', () => void save());
 window.addEventListener('beforeunload', () => void save());
 
+renderLayout();
 void api.getVault().then(start);

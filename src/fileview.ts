@@ -128,17 +128,17 @@ export function fillMedia(root: ParentNode) {
 
 /**
  * Ek dosya sekmeleri (görsel, ses, video, PDF) editörün üstünde bu görünümle açılır;
- * canvas görünümüyle aynı düzen: o sırada ana editörün `current` notu boştur.
+ * canvas görünümüyle aynı düzen: o sırada bölmenin editöründe not yoktur.
  */
 export function createFileView(stage: HTMLElement) {
   const name = el('span', 'file-view-name');
   const bar = el('div', 'file-view-bar');
   const body = el('div', 'file-view-body');
-  const root = el('div', '');
-  root.id = 'file-view';
+  // Her bölmenin kendi görüntüleyicisi vardır; `#file-view` kimliğini ilk bölmedekine main.ts verir.
+  const root = el('div', 'file-view');
   root.hidden = true;
   root.append(bar, body);
-  stage.insertBefore(root, document.getElementById('graph'));
+  stage.append(root);
 
   let path: string | null = null;
   let page: number | null = null;
@@ -156,6 +156,7 @@ export function createFileView(stage: HTMLElement) {
   }
 
   return {
+    el: root,
     /** Açık dosyanın yolu; görünüm kapalıysa null. */
     path: () => path,
     /** Dosyayı gösterir; null ise görünümü kapatır (oynatma durur). Aynı dosya yeniden kurulmaz. */

@@ -200,60 +200,87 @@ mark { background: var(--accent-soft); color: var(--accent); border-radius: 2px;
 
 /* Orta alan */
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-#topbar { display: flex; align-items: center; gap: 4px; padding: 0 8px; height: 42px; border-bottom: 1px solid var(--border); flex: none; }
-#crumbs { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 2px; padding: 0 8px; white-space: nowrap; overflow: hidden; }
-#note-dir { color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
-#note-title { font-weight: 600; cursor: text; padding: 2px 6px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; }
-#note-title:hover { background: var(--bg-hover); }
-#note-title:empty { display: none; }
-#save-state { color: var(--accent); font-size: 12px; width: 10px; }
-#save-state.error { color: var(--danger); width: auto; }
+#stage-row { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+#pane-root { flex: 1; min-width: 0; min-height: 0; display: flex; }
 
-#stage-row { flex: 1; min-height: 0; display: flex; }
-#stage { flex: 1; min-width: 0; min-height: 0; position: relative; }
+/* Bölme ağacı: .split.row çocuklarını yan yana, .split.col alt alta dizer; paylar (flex-grow) main.ts'ten gelir.
+   Stil sınıflarla verilir; #editor, #tabs… kimlikleri yalnız ilk bölmeyi işaret eder (bkz. pane-dom.ts). */
+.split { display: flex; min-width: 0; min-height: 0; }
+.split.col { flex-direction: column; }
+.splitter { flex: none; position: relative; z-index: 6; background: var(--border); transition: background 0.15s; }
+.split.row > .splitter { width: 1px; cursor: col-resize; }
+.split.col > .splitter { height: 1px; cursor: row-resize; }
+.splitter::after { content: ''; position: absolute; }
+.split.row > .splitter::after { inset: 0 -3px; }
+.split.col > .splitter::after { inset: -3px 0; }
+.splitter:hover, .splitter.active { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#app.resizing.rows { cursor: row-resize; }
 
-/* Yan bölmeler: ana bölmenin sağında, her biri kendi editörüyle. Genişlik (flex-basis) main.ts'ten gelir;
-   yer daralınca bölmeler küçülür, ana bölme en az 280px (dar pencerede %40) kalır. */
-#stage { flex: 1 0 min(280px, 40%); }
-.side-pane { flex: 0 1 440px; min-width: min(140px, 15%); display: flex; flex-direction: column; position: relative; border-left: 1px solid var(--border); background: var(--bg); }
-.side-pane[hidden] { display: none; }
-.side-pane > header { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 6px; border-bottom: 1px solid var(--border); background: var(--bg-side); overflow: hidden; }
-.side-pane > header .icon-btn { flex: none; }
-.side-title { flex: 1; min-width: 0; font-weight: 600; padding: 2px 6px; border-radius: 5px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-title:hover { background: var(--bg-hover); }
-.side-editor { flex: 1; min-height: 0; overflow: hidden; }
-.side-state { color: var(--accent); font-size: 12px; width: 12px; flex: none; }
-.side-pane.focused > header { box-shadow: inset 0 -2px 0 var(--accent); }
-.side-pane > .resizer { left: -3px; }
-/* Dar bölmede başlıktaki ikincil düğmeler gizlenir; geri ve kapat hep görünür. */
-.side-pane { container-type: inline-size; }
-@container (max-width: 300px) { .side-main, .side-popout { display: none; } }
-@container (max-width: 210px) { .side-swap { display: none; } }
-#workspace { height: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-#workspace.mode-live, #workspace.mode-edit, #workspace.mode-preview { grid-template-columns: 1fr; }
-#workspace.mode-live #preview, #workspace.mode-edit #preview, #workspace.mode-preview #editor { display: none; }
-#workspace.mode-split #preview { border-left: 1px solid var(--border); }
-#editor { min-width: 0; min-height: 0; overflow: hidden; }
-#preview { min-width: 0; overflow-y: auto; padding: 28px 40px 120px; }
+.leaf { display: flex; flex-direction: column; min-width: min(160px, 20%); min-height: min(120px, 20%); overflow: hidden; background: var(--bg); }
+.pane-head { display: flex; align-items: center; gap: 4px; padding: 0 8px; height: 36px; border-bottom: 1px solid var(--border); flex: none; container-type: inline-size; }
+.pane-head .icon-btn { flex: none; }
+.crumbs { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 2px; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+.note-dir { color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
+.note-title { font-weight: 600; cursor: text; padding: 2px 6px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; }
+.note-title:hover { background: var(--bg-hover); }
+.note-title:empty { display: none; }
+.save-state { color: var(--accent); font-size: 12px; width: 10px; flex: none; }
+.save-state.error { color: var(--danger); width: auto; }
+.mode-btns { flex: none; }
+/* Tek bölme varken kapatma düğmesi gizlidir; etkin bölme, birden çok bölme varken çizgiyle işaretlenir. */
+.pane-close { display: none; }
+.split .pane-close { display: inline-flex; }
+.split .leaf.focused > .tabbar { box-shadow: inset 0 2px 0 var(--accent); }
+/* Dar bölmede ikincil denetimler gizlenir; hepsi bölme menüsünde (⋯) ve komut paletinde de var. */
+/* Dar bölmede görünüm düğmelerinden yalnız etkin olan kalır (tıklayınca sıradaki kipe geçer); daha da
+   daralınca ikincil denetimler gizlenir. Hepsi bölme menüsünde (⋯) ve komut paletinde de var. */
+@container (max-width: 520px) { .mode-btns button:not(.active), .note-dir { display: none; } }
+@container (max-width: 330px) { #bookmark-btn, .nav-fwd { display: none; } }
+@container (max-width: 260px) { .mode-btns, .pane-split { display: none; } }
 
-#empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--bg); }
-#empty-logo { opacity: 0.9; }
-#empty h2 { margin: 10px 0 14px; font-size: 16px; font-weight: 600; color: var(--muted); }
-.empty-actions { display: flex; flex-direction: column; gap: 2px; width: 280px; }
+.stage { flex: 1; min-width: 0; min-height: 0; position: relative; }
+.workspace { height: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.workspace.mode-live, .workspace.mode-edit, .workspace.mode-preview { grid-template-columns: 1fr; }
+.workspace.mode-live .preview, .workspace.mode-edit .preview, .workspace.mode-preview .editor { display: none; }
+.workspace.mode-split .preview { border-left: 1px solid var(--border); }
+.editor { min-width: 0; min-height: 0; overflow: hidden; }
+.preview { min-width: 0; overflow-y: auto; padding: 28px 40px 120px; }
+
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--bg); overflow: hidden; }
+.empty[hidden] { display: none; }
+.empty-logo { opacity: 0.9; }
+.empty h2 { margin: 10px 0 14px; font-size: 16px; font-weight: 600; color: var(--muted); }
+.empty-actions { display: flex; flex-direction: column; gap: 2px; width: min(280px, 90%); }
 .empty-actions button { display: flex; align-items: center; gap: 4px; padding: 7px 10px; color: var(--muted); }
 .empty-actions button:hover { color: var(--text); }
 .empty-actions button span { flex: 1; text-align: left; }
 
+/* Sekme sürüklenirken her bölmenin sahnesini örten bırakma katmanı; data-zone bırakılacak yeri gösterir. */
+.drop-zone { display: none; position: absolute; inset: 0; z-index: 20; }
+#pane-root.tab-dragging .drop-zone { display: block; }
+.drop-zone::after { content: ''; position: absolute; background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; display: none; pointer-events: none; }
+.drop-zone[data-zone]::after { display: block; }
+.drop-zone[data-zone='center']::after { inset: 6px; }
+.drop-zone[data-zone='left']::after { inset: 6px 50% 6px 6px; }
+.drop-zone[data-zone='right']::after { inset: 6px 6px 6px 50%; }
+.drop-zone[data-zone='top']::after { inset: 6px 6px 50% 6px; }
+.drop-zone[data-zone='bottom']::after { inset: 50% 6px 6px 6px; }
+
 #statusbar { flex: none; height: 24px; display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 14px; font-size: 11.5px; color: var(--faint); border-top: 1px solid var(--border); }
 
-/* Sekmeler */
-#tabbar { display: flex; align-items: flex-end; gap: 2px; height: 36px; padding: 0 6px; background: var(--bg-side); border-bottom: 1px solid var(--border); flex: none; }
-#tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-#tabs::-webkit-scrollbar { display: none; }
-#tab-new { margin-bottom: 4px; flex: none; }
-.tab { display: flex; align-items: center; gap: 6px; height: 30px; min-width: 90px; max-width: 200px; padding: 0 6px 0 12px; border-radius: 7px 7px 0 0; border: 1px solid transparent; border-bottom: 0; color: var(--muted); cursor: pointer; user-select: none; flex: 0 1 auto; margin-bottom: -1px; transition: background 0.1s, color 0.1s; }
+/* Sekmeler (her bölmenin kendi çubuğu) */
+.tabbar { display: flex; align-items: flex-end; gap: 2px; height: 36px; padding: 0 6px; background: var(--bg-side); border-bottom: 1px solid var(--border); flex: none; }
+.tabbar > .spacer { align-self: stretch; min-width: 12px; }
+.tabbar > :is(#toggle-left, #toggle-right) { margin-bottom: 4px; flex: none; }
+.tabs-strip { display: flex; align-items: flex-end; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs-strip::-webkit-scrollbar { display: none; }
+.tab-new { margin-bottom: 4px; flex: none; }
+.tab { display: flex; align-items: center; gap: 6px; height: 30px; min-width: 64px; max-width: 200px; padding: 0 6px 0 12px; border-radius: 7px 7px 0 0; border: 1px solid transparent; border-bottom: 0; color: var(--muted); cursor: pointer; user-select: none; flex: 0 1 auto; margin-bottom: -1px; transition: background 0.1s, color 0.1s; }
 .tab:hover { background: var(--bg-hover); color: var(--text); }
 .tab.active { background: var(--bg); color: var(--text); border-color: var(--border); }
+.tab.dragging { opacity: 0.4; }
+.tab.drop-before { box-shadow: -2px 0 0 var(--accent); }
+.tabs-strip.drop-end > .tab:last-child { box-shadow: 2px 0 0 var(--accent); }
 .tab-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-close { width: 18px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--faint); opacity: 0; border-radius: 4px; flex: none; }
 .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }

@@ -1,8 +1,10 @@
-// Çalışma alanları: adlandırılmış düzenler (açık sekmeler, yan bölmeler, görünüm, paneller). Saf işlemler.
-// Bir çalışma alanı: { name, tabs: (string|null)[], active, sides: string[], side, mode, hideLeft, hideRight, sideTab }
-// sides: yan bölmelerdeki notlar (soldan sağa). side: ilk yan bölme; tek yan bölmeli eski sürümle uyum için
-// yazılmaya devam eder ve `sides` içermeyen eski kayıtlar ondan okunur.
+// Çalışma alanları: adlandırılmış düzenler (bölme ağacı, sekmeler, görünüm, paneller). Saf işlemler.
+// Bir çalışma alanı: { name, layout, tabs: (string|null)[], active, sides: string[], side, mode, hideLeft, hideRight, sideTab }
+// layout: bölme ağacının kayıt biçimi (shared/panes.js); yoksa alan hiç yazılmaz — eski kayıtlar tabs/active/sides'tan kurulur.
+// tabs/active: ilk bölmenin sekmeleri; sides: öteki bölmelerde görünen notlar; side: ilk yan bölme. Bu üçü eski
+// sürümlerin okuyabilmesi için yazılmaya devam eder ve `layout` içermeyen eski kayıtlar onlardan okunur.
 import { remapPath } from './bookmarks.js';
+import { mapLayoutPaths, normalizeLayout } from './panes.js';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 const sameName = (a, b) => a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
@@ -15,6 +17,7 @@ function normalizeOne(raw) {
   const sides = Array.isArray(raw.sides) ? raw.sides.filter((p) => typeof p === 'string' && p) : str(raw.side) ? [raw.side] : [];
   return {
     name,
+    ...(normalizeLayout(raw.layout) ? { layout: normalizeLayout(raw.layout) } : {}),
     tabs,
     active,
     sides,
@@ -66,7 +69,7 @@ export function remapWorkspaces(list, from, to) {
   };
   const next = list.map((w) => {
     const sides = w.sides.map(map);
-    return { ...w, tabs: w.tabs.map(map), sides, side: sides[0] ?? null };
+    return { ...w, ...(w.layout ? { layout: mapLayoutPaths(w.layout, map) } : {}), tabs: w.tabs.map(map), sides, side: sides[0] ?? null };
   });
   return changed ? next : list;
 }

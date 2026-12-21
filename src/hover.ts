@@ -129,8 +129,10 @@ export function setupHover(host: HoverHost) {
       host.onClick(e);
       if (target.closest('a, .tag')) dismiss();
     });
-    // Yan bölmedeki bağlantının kartı o bölmeye eklenir; içindeki tıklamalar da yan bölmede açılır.
-    (link.closest('.side-pane') ?? document.body).append(el);
+    // Kart, bağlantının bulunduğu bölmeyi hatırlar: içindeki tıklamalar da o bölmede açılır.
+    const pane = link.closest<HTMLElement>('[data-pane]')?.dataset.pane;
+    if (pane) el.dataset.pane = pane;
+    document.body.append(el);
     place(el, link);
     card = el;
     anchor = link;

@@ -80,10 +80,11 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
 - **Katlama:** başlıkların ve çok satırlı liste öğelerinin yanında üzerine gelince çıkan oka
   tıklayınca içerik katlanır (Ctrl+Shift+[ / ]; komut paleti → “Tümünü katla / aç”).
 - **Diğer görünümler:** kaynak (ham Markdown), yan yana (önizleme editörü izler), yalnız okuma
-  (Ctrl+E ile sırayla)
+  (Ctrl+E ile sırayla). Görünüm bölmeye özgüdür: bir bölmede yazarken ötekinde okunabilir.
 - **Sekmeler:** Ctrl+T yeni sekme, Ctrl+W kapat, Ctrl+Tab geçiş; dosyaya Ctrl+tıklama ya da orta
   tuş yeni sekmede açar. Her sekmenin geri alma geçmişi ve ileri/geri geçmişi ayrıdır; açık sekmeler
-  bir sonraki açılışta geri gelir. Bir not en çok bir sekmede açık olur.
+  bir sonraki açılışta geri gelir. Bir not bir bölmede en çok bir sekmede açık olur. Sekmeler
+  sürüklenerek sıralanır.
 - **Arayüz:** açık/koyu tema, genişliği ayarlanabilen ve gizlenebilen yan paneller, ileri/geri gezinme,
   kelime sayacı, dosya ağacında sürükle-bırak ile taşıma
 - **Bağlantılar:** `[[Not]]`, `[[Not|takma ad]]`, `[[Not#Başlık]]`, `[[klasör/Not]]`;
@@ -100,20 +101,24 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   (`5$ ile 10$` gibi tutarlar formül sayılmaz).
 - **Diyagramlar:** ` ```mermaid ` kod blokları Mermaid ile çizilir (akış şeması, sıra diyagramı,
   Gantt…). Canlı önizlemede formül ya da diyagrama tıklayınca kaynağı açılır.
-- **Yan bölmeler:** ana bölmenin sağında, yan yana en çok üç ek bölme açılır; her birinin kendi
-  editörü, başlığı (geri, ana bölmede sekme olarak aç, yeni pencerede aç, ana bölmeyle yer değiştir,
-  kapat), kaydı ve sürüklenerek ayarlanan genişliği vardır (üst çubuktaki düğme, sağ tık → “Yan
-  bölmede aç” ya da bağlantıya Alt+tık). Yer varken her not yeni bir bölmede açılır; sınır dolunca en
-  son odaklanılan yan bölmedeki notun yerine geçer. Zaten bir yan bölmede açık olan not yeniden
-  açılmaz (düğmeye Ctrl+tık aynı notu ikinci bir bölmede açar). Aynı not birkaç bölmede açıksa
-  yazılanlar anında ötekilere yansır. Yan bölmedeki bağlantılar aynı bölmede açılır (Ctrl+tık: ana
-  bölmede yeni sekme). Komut paleti, dışa aktarma, özellikler ve katlama en son odaklanılan bölmeye
-  uygulanır. Sekmeler, görünüm düğmeleri ve sağ panel (ana hat, geri bağlantılar) ana bölmeye aittir;
-  canvas ve ek dosyalar yan bölmede açılmaz. Açık yan bölmeler oturumla ve çalışma alanlarıyla saklanır.
+- **Bölmeler:** çalışma alanı istenen yerden sağa ya da aşağı bölünür; bölmeler iç içe bölünerek bir
+  ağaç oluşturur. Her bölmenin kendi sekme çubuğu, sekmeleri (not, canvas, ek dosya ya da boş), geri/ileri
+  geçmişi, görünüm düğmeleri ve kaydı vardır (bölme başlığındaki düğme ya da ⋯ menüsü, sekmede sağ tık →
+  “Sağa böl / Aşağı böl”, komut paleti). Sekme başka bir bölmenin sekme çubuğuna sürüklenince oraya taşınır;
+  bir bölmenin kenarına bırakılınca orada yeni bir bölme açar. Bölmeler arasındaki çizgi sürüklenerek
+  boyutlar ayarlanır. Bir bölmenin son sekmesi kapanınca bölme de kapanır (son bölme boş kalır).
+  “Yan bölmede aç” (sağ tık) ve bağlantıya Alt+tık, dosyayı sağdaki bölmede yeni sekmede açar; sağda
+  bölme yoksa bölme sağa bölünür. Bağlantılar bulundukları bölmede açılır (Ctrl+tık: o bölmede yeni
+  sekme). Aynı not birkaç bölmede açık olabilir, yazılanlar anında ötekilere yansır; bir canvas aynı
+  anda tek bölmede açık olur (başka yerden açılınca o bölme öne gelir). Komut paleti, dışa aktarma,
+  özellikler, katlama, sağ panel (ana hat, geri bağlantılar) ve durum çubuğu etkin (en son tıklanan)
+  bölmeyi izler; F6 / Shift+F6 bölmeler arasında gezer. Bölme ağacı, boyutlar ve her bölmenin
+  sekmeleri oturumla ve çalışma alanlarıyla saklanır; eski sürümün kaydı (ana sekmeler + yan bölmeler)
+  ana bölme ve sağına dizilmiş bölmeler olarak açılır.
 - **Yeni pencere:** bir not (ya da canvas / ek dosya) aynı kasada ayrı bir pencerede açılır (dosya
-  ağacında ya da sekmede sağ tık → “Yeni pencerede aç”, yan bölme başlığındaki düğme, komut paleti
-  ya da bağlantıya Ctrl+Alt+tık). Ek pencere tam bir uygulama penceresidir (kendi sekmeleri ve yan
-  bölmeleri olur), kenar panelleri kapalı başlar ve ana pencerenin oturumuna (sekmeler, yan bölmeler,
+  ağacında ya da sekmede sağ tık → “Yeni pencerede aç”, bölme menüsü (⋯), komut paleti
+  ya da bağlantıya Ctrl+Alt+tık). Ek pencere tam bir uygulama penceresidir (kendi sekmeleri ve
+  bölmeleri olur), kenar panelleri kapalı başlar ve ana pencerenin oturumuna (bölmeler, sekmeler,
   panel düzeni) dokunmaz; kendi düzeni saklanmaz. Bir pencerede kaydedilen not ötekinde kendiliğinden
   yenilenir (aynı not iki pencerede aynı anda kaydedilmemişse son kaydeden kazanır). Kasa yalnız ana
   pencereden değiştirilir; kasa değişince ve ana pencere kapanınca ek pencereler kaydedip kapanır.
@@ -130,7 +135,7 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   tıklanınca sekmede açılır; editöre yapıştırılır ya da bırakılırsa `Ekler/`e kaydedilir.
 - **Yer imleri:** not, başlık/blok, klasör, arama ya da canvas yer imlerine eklenir (not başlığındaki
   yıldız, sağ tık, sol paneldeki “Yer imleri” sekmesi). Kasada `.defter/bookmarks.json` içinde durur.
-- **Çalışma alanları:** açık sekmeler, yan bölmeler ve görünüm bir adla kaydedilip sonra geri yüklenir
+- **Çalışma alanları:** bölme ağacı, açık sekmeler ve görünüm bir adla kaydedilip sonra geri yüklenir
   (Yer imleri sekmesinin altı ya da komut paleti).
 - **Dosya ağacı sıralama:** ada, değiştirilme ya da oluşturulma tarihine göre; tümünü daralt/genişlet.
 - **Şablonlar:** `Şablonlar/` klasöründeki notlar şablondur. Komut paletinden "Şablon ekle" ya da
@@ -198,6 +203,7 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
 | Ctrl+E | Görünüm değiştir |
 | Ctrl+T / Ctrl+W | Yeni sekme / sekmeyi kapat |
 | Ctrl+Tab / Ctrl+Shift+Tab | Sonraki / önceki sekme |
+| F6 / Shift+F6 | Sonraki / önceki bölme |
 | Ctrl+Shift+F | Notlarda ara |
 | Ctrl+Shift+G | Graf |
 | Ctrl+Shift+D | Bugünün notu |
@@ -515,6 +521,8 @@ shared/media.js        Dosya türleri, MIME, Range ayrıştırma
 shared/bookmarks.js, workspaces.js, tree-sort.js  Yer imleri, çalışma alanları, ağaç sıralama
 electron/serve.js      Medya dosyaları için Range destekli sunum
 electron/data.js       .defter/ altındaki JSON veri dosyaları
+shared/panes.js        Bölme ağacı: bölme, kapatma, sekme taşıma, kayıt biçimi, eski kayıtlardan geçiş
+src/pane-dom.ts        Bir bölmenin iskeleti (sekme çubuğu, başlık, sahne)
 src/canvas.ts          Canvas görünümü
 src/table.ts           Canlı önizlemede tablo düzenleme
 src/fold.ts            Başlık/liste katlama
@@ -557,7 +565,7 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 Obsidian eklentileriyle tam uyumluluk (yalnız yukarıdaki alt küme) ve iOS sürümü.
 
-Bölmeler Obsidian'daki kadar serbest değildir: ana bölmenin sağına en çok üç yan bölme dizilir.
-İstenen yerden yatay/dikey bölünen bölme ağaçları, yan bölmelerin içinde sekmeler ve sekmeleri
-bölmeler ya da pencereler arasında sürüklemek yoktur. Ek pencerelerin konumu ve içeriği oturumlar
-arasında saklanmaz.
+Sekmeler pencereler arasında sürüklenmez (ek pencereye “Yeni pencerede aç” ile geçilir) ve ek
+pencerelerin konumu ile içeriği oturumlar arasında saklanmaz. Sekme başka bir bölmeye taşınınca geri
+alma geçmişi ve imleci korunur, katlanmış bölümleri açılır. Bölme sekmelerini yığın olarak gruplama,
+bölmeleri sabitleme ve bağlı (birlikte kayan) bölmeler yoktur.

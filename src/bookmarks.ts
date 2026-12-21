@@ -192,8 +192,7 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
   // ---------- Not başlığındaki yıldız ve arama bölmesindeki düğme ----------
 
   const star = h('button', { id: 'bookmark-btn', className: 'icon-btn', onclick: () => void toggleCurrent() });
-  star.append(glyph('star', 16));
-  document.getElementById('side-btn')?.before(star);
+  star.append(glyph('star', 16)); // Etkin bölmenin başlığına main.ts yerleştirir (host.star).
 
   const searchBtn = h('button', { id: 'search-bookmark', onclick: () => void addSearch() }, 'Bu aramayı yer imlerine ekle');
   searchBtn.prepend(glyph('star', 13));
@@ -344,6 +343,8 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
     /** Kasa açılınca listeyi dosyadan okur. */
     load: () => data.load(),
     update: render,
+    /** Etkin notun yıldız düğmesi; etkin bölmenin başlığında durur. */
+    star,
     /** Dosya ya da klasör taşındı/yeniden adlandırıldı: yer imleri yeni yolu izler. */
     moved: (from: string, to: string) => void data.update((items) => remapBookmarks(items, from, to) as Bookmark[]),
     /** Dosya ağacındaki bir girdinin (not, canvas ya da klasör) yer imi var mı? */

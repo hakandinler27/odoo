@@ -55,8 +55,14 @@ function setupDrawers() {
   );
 
   // Bir not açılınca (başlık değişince) ya da çekmecede bir hedefe dokununca çekmece kapanır.
-  const title = $('note-title');
-  if (title) new MutationObserver(() => setDrawer(null)).observe(title, { childList: true, characterData: true, subtree: true });
+  // Bölme başlıkları yeniden kurulabildiği için tek bir öğe değil, bütün başlıklar izlenir.
+  const inTitle = (n: Node) => !!(n instanceof Element ? n : n.parentElement)?.closest('.note-title');
+  const mainEl = document.querySelector('#app > main');
+  if (mainEl)
+    new MutationObserver((muts) => {
+      if (muts.some((m) => inTitle(m.target) || [...m.addedNodes].some((n) => n instanceof Element && (n.matches('.pane-head, .leaf') || !!n.querySelector('.note-title')))))
+        setDrawer(null);
+    }).observe(mainEl, { childList: true, characterData: true, subtree: true });
   $('left')?.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('.tree-row.file, .result, .bookmark-row, [data-path]')) setTimeout(() => setDrawer(null), 0);
   });
@@ -180,11 +186,24 @@ function setupTopbar(backend: MobileBackend) {
   const tabsBtn = h('button', { id: 'm-tabs-btn', className: 'icon-btn', title: 'Sekmeler', onclick: tabsSheet }, count);
   const moreBtn = h('button', { id: 'm-more', className: 'icon-btn', title: 'Menü', onclick: () => moreSheet(backend) });
   moreBtn.append(svg('more'));
-  topbar.insertBefore(tabsBtn, $('toggle-right'));
-  topbar.insertBefore(moreBtn, $('toggle-right'));
-  const tabs = $('tabs');
-  const update = () => (count.textContent = String(tabs?.childElementCount || 1));
-  if (tabs) new MutationObserver(update).observe(tabs, { childList: true });
+  // Bölmeler (ve başlıkları) düzen geri yüklenirken yeniden kurulabilir: düğmeler her seferinde güncel
+  // başlığa geri konur, sekme sayısı güncel sekme çubuğundan okunur.
+  const update = () => {
+    const bar = $('topbar');
+    if (bar && moreBtn.parentElement !== bar) {
+      const right = $('toggle-right');
+      const before = right?.parentElement === bar ? right : null;
+      bar.insertBefore(tabsBtn, before);
+      bar.insertBefore(moreBtn, before);
+    }
+    const n = String($('tabs')?.childElementCount || 1);
+    if (count.textContent !== n) count.textContent = n;
+  };
+  const mainEl = document.querySelector('#app > main');
+  if (mainEl)
+    new MutationObserver((muts) => {
+      if (muts.some((m) => m.type === 'childList' && !(m.target as Element).closest?.('.cm-editor, .preview'))) update();
+    }).observe(mainEl, { childList: true, subtree: true });
   update();
 }
 
@@ -389,7 +408,7 @@ export function setupShell(backend: MobileBackend) {
   window.addEventListener('mouseover', (e) => e.stopPropagation(), true);
 
   // Yan bölme ve ek pencere telefonda yok: sağ tık menülerinden bu satırlar çıkarılır.
-  const HIDDEN = new Set(['Yan bölmede aç', 'Yeni pencerede aç']);
+  const HIDDEN = new Set(['Yan bölmede aç', 'Yeni pencerede aç', 'Sağa böl', 'Aşağı böl']);
   new MutationObserver((muts) => {
     for (const m of muts) for (const n of m.addedNodes) {
       if (!(n instanceof HTMLElement) || !n.classList.contains('ctx-menu')) continue;

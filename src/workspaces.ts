@@ -1,4 +1,4 @@
-// Çalışma alanları: adlandırılmış düzenler (açık sekmeler, yan bölmeler, görünüm, paneller).
+// Çalışma alanları: adlandırılmış düzenler (bölme ağacı, sekmeler, görünüm, paneller).
 // Kasanın içinde, `.defter/workspaces.json` dosyasında durur; saf işlemler shared/workspaces.js içindedir.
 import {
   findWorkspace,
@@ -13,13 +13,27 @@ import { icon } from './icons';
 import './styles/bookmarks.css';
 import { confirmDialog, contextMenu, h, promptText, quickPick, toast } from './ui';
 
-/** Kaydedilen düzen. tabs/active oturum kaydıyla (tabs:<kasa>) aynı biçimdedir. */
+/** Bölme ağacının kayıt biçimi (shared/panes.js): oturum kaydı (layout:<kasa>) ile aynıdır. */
+export type SavedNode =
+  | { type: 'leaf'; tabs: (string | null)[]; active: number; mode?: string }
+  | { type: 'split'; dir: 'row' | 'col'; sizes: number[]; children: SavedNode[] };
+export interface SavedLayout {
+  v: 1;
+  /** Etkin bölmenin sırası. */
+  focus: number;
+  root: SavedNode;
+}
+
+/** Kaydedilen düzen. */
 export interface Layout {
+  /** Bölme ağacı. Eski sürümlerin kayıtlarında yoktur: düzen tabs/active/sides'tan kurulur. */
+  layout?: SavedLayout;
+  /** İlk bölmenin sekmeleri; `layout` bilmeyen eski sürümler için yazılmaya devam eder (side/sides de öyle). */
   tabs: (string | null)[];
   active: number;
-  /** Yan bölmelerdeki notlar, soldan sağa. */
+  /** Öteki bölmelerde görünen notlar, sırayla (eski sürümün yan bölmeleri). */
   sides: string[];
-  /** İlk yan bölme: eski sürümlerin okuyabilmesi için yazılmaya devam eder. */
+  /** İlk yan bölme. */
   side: string | null;
   mode: string;
   hideLeft: boolean;
@@ -29,6 +43,12 @@ export interface Layout {
 export interface Workspace extends Layout {
   name: string;
 }
+
+const savedLeaves = (n: SavedNode): Extract<SavedNode, { type: 'leaf' }>[] => (n.type === 'leaf' ? [n] : n.children.flatMap(savedLeaves));
+const paneCount = (w: Workspace) => (w.layout ? savedLeaves(w.layout.root).length : 1 + w.sides.length);
+/** Bütün bölmelerdeki dolu sekmelerin sayısı. */
+const tabCount = (w: Workspace) =>
+  w.layout ? savedLeaves(w.layout.root).reduce((n, l) => n + l.tabs.filter(Boolean).length, 0) : w.tabs.filter(Boolean).length + w.sides.length;
 
 export interface WorkspacesHost {
   /** Şu anki düzen. */
@@ -74,7 +94,7 @@ export function createWorkspaces(host: WorkspacesHost) {
     if (!items.length) return toast('Kayıtlı çalışma alanı yok.'), null;
     const res = await quickPick(
       placeholder,
-      items.map((w) => ({ label: w.name, detail: `${w.tabs.filter(Boolean).length} sekme`, value: w.name })),
+      items.map((w) => ({ label: w.name, detail: `${tabCount(w)} sekme`, value: w.name })),
       { create: false },
     );
     return res && 'value' in res ? find(res.value) : null;
@@ -93,12 +113,12 @@ export function createWorkspaces(host: WorkspacesHost) {
     const svg = icon('', 15);
     svg.innerHTML = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/>';
     mark.append(svg);
-    const tabs = w.tabs.filter(Boolean).length;
+    const tabs = tabCount(w);
     return h(
       'div',
       {
         className: 'tree-row ws-row',
-        title: `${w.name}\n${tabs} sekme${w.sides.length > 1 ? ` + ${w.sides.length} yan bölme` : w.sides.length ? ' + yan bölme' : ''}\nYüklemek için tıkla`,
+        title: `${w.name}\n${tabs} sekme${paneCount(w) > 1 ? `, ${paneCount(w)} bölme` : ''}\nYüklemek için tıkla`,
         dataset: { name: w.name },
         onclick: () => void load(w),
         oncontextmenu: (e: MouseEvent) =>
