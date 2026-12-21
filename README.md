@@ -135,6 +135,10 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Dosya kurtarma:** kaydederken notların eski sürümleri `.defter/history/` altında saklanır.
   Komut paleti → “Bu notun eski sürümleri” ile karşılaştırıp geri yükle, “Silinen notları geri
   getir” ile silinmiş bir notu kurtar.
+- **İki notu karşılaştırma:** komut paleti → “İki notu karşılaştır…” ya da dosyaya sağ tık →
+  “Şununla karşılaştır…”. İki not yan yana, satır satır hizalanır; eklenen, silinen ve değişen
+  satırlar renklendirilir, değişen satırda farklı kelimeler ayrıca işaretlenir. “Yalnız farklar”,
+  F7 / Shift+F7 ile farklar arasında gezinme, yer değiştirme.
 - **PDF ve yazdırma:** komut paleti → “PDF olarak dışa aktar” / “Yazdır”. Gömülü notlar, formüller
   ve diyagramlar çıktıya dahildir; koyu temada bile çıktı açık renklidir.
 - **Kasa genelinde bul ve değiştir:** Ara sekmesinde “Değiştir”. Sorgudaki tek kelime, `"ifade"`
@@ -244,6 +248,8 @@ src/fileview.ts        PDF/ses/video/görsel gömme ve görüntüleyici sekmesi
 src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları, ağaç araçları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
 src/export.ts          PDF dışa aktarma ve yazdırma
+shared/diff.js         Satır ve kelime farkı (Myers)
+src/compare.ts         İki notu karşılaştırma penceresi
 src/replace.ts         Bul-değiştir arayüzü
 src/hover.ts           Bağlantı önizleme kartı
 src/history.ts         Eski sürümler penceresi

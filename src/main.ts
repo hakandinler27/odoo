@@ -16,6 +16,7 @@ import { isCanvasPath } from '../shared/canvas.js';
 import { isMediaPath, pdfPage } from '../shared/media.js';
 import { highlightTerms as queryTerms } from '../shared/search.js';
 import { createCanvasView } from './canvas';
+import { compareNotes, type CompareHost } from './compare';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { createFileView, fillMedia, mediaSpec } from './fileview';
 import { exportNote, type ExportKind } from './export';
@@ -1221,6 +1222,7 @@ function entryMenu(e: MouseEvent, n: TreeNode) {
     n.type === 'file' ? { label: 'Yeni sekmede aç', run: () => void openNote(n.path, { newTab: true }) } : null,
     n.type === 'file' ? { label: 'Yan bölmede aç', run: () => void openSide(n.path) } : null,
     n.type === 'file' ? { label: 'Yeni pencerede aç', run: () => void popOut(n.path) } : null,
+    n.type === 'file' && isNotePath(n.path) ? { label: 'Şununla karşılaştır…', run: () => void compareNotes(compareHost, n.path) } : null,
     { label: 'Burada yeni not', run: () => void newNote(dir) },
     { label: 'Burada yeni canvas', run: () => void newCanvas(dir) },
     { label: 'Burada yeni klasör', run: () => void newFolder(dir) },
@@ -1339,6 +1341,13 @@ async function deleteEntry(n: TreeNode) {
 }
 
 /** Dosya kurtarma penceresinin (history.ts) komutun verildiği bölmeye erişimi. */
+/** Karşılaştırma penceresi: okumadan önce açık notlardaki kaydedilmemiş değişiklikler yazılır. */
+const compareHost: CompareHost = {
+  notes: () => snap.notes.map((n) => n.path),
+  read: async (path) => (await save(), api.readNote(path)),
+  open: (path, newTab) => void openNote(path, { newTab, focus: true }),
+};
+
 function historyHost(): HistoryHost {
   const pane = activePane();
   return {
@@ -1759,6 +1768,7 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'export-pdf', label: 'PDF olarak dışa aktar', run: () => exportActive('pdf') },
   { id: 'print', label: 'Yazdır', run: () => exportActive('print') },
   { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => current && deleteEntry({ type: 'file', name: noteName(current), path: current }) },
+  { id: 'compare', label: 'İki notu karşılaştır…', run: () => compareNotes(compareHost, activePane().path) },
   { id: 'history', label: 'Dosya kurtarma: bu notun eski sürümleri', run: () => noteHistoryDialog(historyHost()) },
   { id: 'history-deleted', label: 'Dosya kurtarma: silinen notlar', run: () => deletedNotesDialog(historyHost()) },
   { id: 'fold-all', label: 'Tümünü katla', run: () => activePane().editor.foldAll() },
