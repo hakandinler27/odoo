@@ -15,6 +15,7 @@ import {
 import { highlightTerms as queryTerms } from '../shared/search.js';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { showGraph } from './graph';
+import { setupHover } from './hover';
 import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
 import { createPlugins } from './plugins';
@@ -782,6 +783,22 @@ function onRenderedClick(e: MouseEvent) {
   openHref(link.getAttribute('href') ?? '', inNewTab, from, toSide);
 }
 $('preview').addEventListener('click', onRenderedClick);
+
+// Bağlantı üzerinde beklenince hedef notun önizleme kartı (src/hover.ts).
+setupHover({
+  from: (el) => el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (el.closest('#side-pane') ? side?.path : current) ?? '',
+  async load(raw, from) {
+    const { target, heading } = splitLink(raw);
+    const path = target ? resolve(target, from) : from;
+    if (!path || !isNotePath(path) || (path === from && !heading)) return null;
+    const text = await readCached(path);
+    const section = text == null ? null : extractSection(text, heading);
+    if (section == null) return null;
+    return { title: noteName(path) + (heading ? ` › ${heading}` : ''), path, html: render(section, path) };
+  },
+  fill: (body, path) => fillEmbeds(body, path, [path]),
+  onClick: onRenderedClick,
+});
 
 // Yan yana görünümde önizleme editörü izler.
 editor.onScroll((ratio) => {
