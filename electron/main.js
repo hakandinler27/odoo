@@ -9,6 +9,7 @@ import { isStreamedPath } from '../shared/media.js';
 import { serveFile } from './serve.js';
 import { initUpdater } from './updater.js';
 import { registerGitSyncIpc } from './gitsync.js';
+import { registerSiteIpc } from './site.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -220,6 +221,8 @@ function registerIpc() {
   });
   // Git ile eşitleme (electron/gitsync.js): kasa başına tek kilit; birleştirmeden önce pencereler kaydeder.
   registerGitSyncIpc({ ipcMain, getRoot: () => vault?.root ?? null, windows: () => BrowserWindow.getAllWindows(), broadcast });
+  // Web sitesi olarak dışa aktarma (electron/site.js): site:chooseFolder, site:begin, site:write, site:copy, site:finish, site:open.
+  registerSiteIpc({ ipcMain, dialog, shell, BrowserWindow, readConfig, writeConfig, requireVault, documents: () => app.getPath('documents') });
   handle('snippets:list', () => listSnippets(requireVault().root));
   handle('snippets:openFolder', async () => {
     const dir = snippetDir(requireVault().root);

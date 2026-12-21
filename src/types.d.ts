@@ -179,6 +179,17 @@ export interface Api {
   installUpdate(): Promise<boolean>;
   setAutoUpdate(value: boolean): Promise<UpdateInfo>;
   onUpdateStatus(cb: (status: UpdateStatus) => void): () => void;
+  /** Web sitesi olarak dışa aktarma: klasör seçtirir. state 'blocked' (boş değil, site değil) ya da 'vault' (kasanın içinde) ise yazılamaz. */
+  siteChooseFolder(): Promise<{ dir: string; state: 'empty' | 'site' | 'blocked' | 'vault'; previous: number } | null>;
+  /** Seçilen klasörü hazırlar; önceki dışa aktarmanın dosyalarını (yalnız onları) siler. */
+  siteBegin(dir: string, meta: { title: string }): Promise<{ removed: number }>;
+  /** Klasöre göre yol; ana süreç doğrular (shared/site.js: safeRelPath). */
+  siteWrite(relPath: string, data: string | Uint8Array): Promise<void>;
+  /** Kasadaki bir ek dosyayı (görsel, ses, video, PDF) siteye kopyalar. */
+  siteCopy(vaultPath: string, relPath: string): Promise<void>;
+  siteFinish(manifest: { complete: boolean }): Promise<{ dir: string; files: number }>;
+  /** Son dışa aktarılan siteyi açar; hata varsa iletisini döndürür. */
+  siteOpen(what: 'folder' | 'browser'): Promise<string>;
   onVaultChanged(cb: (paths: string[]) => void): () => void;
   /** Başka bir pencere `.defter/<name>` dosyasını yazdı. */
   onDataChanged(cb: (name: DataFile) => void): () => void;

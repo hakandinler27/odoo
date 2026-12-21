@@ -22,6 +22,7 @@ import { createFileView, fillMedia, mediaSpec } from './fileview';
 import { exportNote, type ExportKind } from './export';
 import { showGraph } from './graph';
 import { setupHover } from './hover';
+import { initSite } from './site';
 import { deletedNotesDialog, noteHistoryDialog, type HistoryHost } from './history';
 import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
@@ -1811,8 +1812,10 @@ async function commandPalette() {
   if (res && 'value' in res) await all.find((c) => c.id === res.value)?.run();
 }
 
+// Web sitesi olarak dışa aktarma (src/site.ts): palet komutu ve sol alttaki düğme.
+const site = initSite({ vault: () => vault, snapshot: () => snap, resolve: (target, from) => resolve(target, from), save: () => save() });
 // Yer imi, çalışma alanı ve dosya ağacı komutları palete ve kısayol ayarlarına eklenir.
-palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands);
+palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands, ...site.commands);
 palette.push(...updateCommands);
 
 // ---------- Eklentiler ----------

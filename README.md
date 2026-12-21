@@ -171,6 +171,8 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   F7 / Shift+F7 ile farklar arasında gezinme, yer değiştirme.
 - **PDF ve yazdırma:** komut paleti → “PDF olarak dışa aktar” / “Yazdır”. Gömülü notlar, formüller
   ve diyagramlar çıktıya dahildir; koyu temada bile çıktı açık renklidir.
+- **Web sitesi olarak dışa aktarma:** kasa (ya da bir bölümü) sunucu gerektirmeyen bir HTML sitesi
+  olur; ayrıntılar aşağıda, “Web sitesi olarak dışa aktarma” bölümünde.
 - **Kasa genelinde bul ve değiştir:** Ara sekmesinde “Değiştir”. Sorgudaki tek kelime, `"ifade"`
   ya da `/regex/` (`$1` grupları) değiştirilir; `tag:`, `path:` gibi işleçler yalnız kapsamı
   daraltır. Yazmadan önce her notta neyin değişeceği gösterilir ve notlar tek tek çıkarılabilir.
@@ -300,6 +302,59 @@ yıkıcı komutları hiçbir yerde çalıştırmaz.
 (`.defter/plugins`, `.defter/snippets`, `bookmarks.json`, `workspaces.json`) eşitlenir. Kasada zaten
 bir `.gitignore` varsa ona dokunulmaz. Pencere düzeni, tema ve öteki ayarlar kasada değil
 bilgisayarda durur, eşitlenmez.
+## Web sitesi olarak dışa aktarma
+
+Komut paleti → “Web sitesi olarak dışa aktar…” ya da sol alttaki küre düğmesi. Uygulama, seçtiğin
+klasöre kendi kendine yeten bir site yazar: klasördeki `index.html`'i tarayıcıda açabilir ya da
+klasörü herhangi bir durağan barındırmaya (GitHub Pages, Netlify…) yükleyebilirsin. Sunucu, hesap ya
+da servis yoktur; site ağdan hiçbir şey yüklemez (CDN yok, yazı tipleri ve stiller klasörün içinde).
+
+**Seçenekler** (kasa başına hatırlanır):
+
+- **Kapsam:** bütün kasa · bir klasör · bir aramaya uyan notlar (Ara sekmesindeki sorgu dili:
+  `tag:yayın path:Blog "ifade"`) · yalnız frontmatter'ında `publish: true` (ya da `yayınla: true`)
+  olan notlar. `publish: false` olan not hiçbir kapsamda dışa aktarılmaz.
+- **Ana sayfa** olacak not (ya da otomatik not listesi), **site başlığı**, **tema** (açık / koyu /
+  ziyaretçinin sistemine uy; sitede ayrıca tema düğmesi vardır).
+- Graf sayfası, geri bağlantılar ve arama ayrı ayrı açılıp kapatılabilir.
+
+**Çıktı:**
+
+- Her not, kasadaki klasör yapısını izleyen adres dostu bir yolda tek bir HTML sayfasıdır:
+  `Projeler/Defter Projesi.md` → `projeler/defter-projesi.html`. Türkçe harfler sadeleştirilir
+  (`Çalışma Günlüğü` → `calisma-gunlugu`), çakışan adlar numaralanır, Latin dışı yazılar korunur.
+  Bütün bağlantılar görelidir; site `file://` altında ve bir alt dizinde de çalışır.
+- `[[Bağlantılar]]` dışa aktarılan sayfalara gider (`#Başlık` ve `#^blok` çapalarıyla). Sitede
+  olmayan bir nota giden bağlantı düz, soluk metin olur.
+- `![[Not]]`, `![[Not#Başlık]]`, `![[Not#^blok]]` gömmeleri sayfaya yerleştirilir. Dışa aktarılmayan
+  bir notun içeriği gömülmez.
+- Yalnız notlarda kullanılan görsel, ses, video ve PDF dosyaları `assets/media/` altına kopyalanır.
+  İnternetteki görseller (`![](https://…)`) yüklenmez; bağlantıya çevrilir.
+- Bilgi kutuları (katlanabilenler `<details>`), dipnotlar, `==vurgu==`, özellik tablosu, kod
+  renklendirme, etiketler (her etiketin not listesi sayfası olur: `etiketler/`).
+- Matematik KaTeX ile, Mermaid diyagramları SVG olarak dışa aktarma sırasında çizilir (açık ve koyu
+  tema için ayrı ayrı); sitede bunun için betik çalışmaz. ` ```tablo ` blokları o andaki satırlarla
+  durağan tablo / liste / kart olarak yazılır (yalnız dışa aktarılan notlar). Eklenti kod blokları
+  düz kod olarak kalır.
+- `%%yorumlar%%`, `.defter/` altındaki hiçbir şey ve dışa aktarılmayan notların metni çıktıya girmez.
+- Her sayfada: site başlığı, katlanabilir klasör ağacı, klasör yolu, birkaç başlığı olan notlarda
+  ana hat, geri bağlantılar (yalnız dışa aktarılan notlardan). Arama, önceden hazırlanmış
+  `search.json` üzerinde tarayıcıda çalışır ve Türkçe İ/I/ı/i ayrımına duyarsızdır. Graf sayfasında
+  düğüm konumları dışa aktarma sırasında hesaplanır.
+- JavaScript kapalıyken de site okunur ve gezilir (arama, tema düğmesi ve grafta
+  kaydırma/yakınlaştırma dışında).
+
+**Klasör güvenliği:** Site yalnız boş bir klasöre ya da daha önce Defter'in yazdığı bir siteye
+(içinde `.defter-site` işaret dosyası olan klasöre) aktarılır; kasanın içine aktarılmaz. İşaret
+dosyası yazılan dosyaların listesini tutar. Aynı klasöre yeniden aktarırken yalnız bu listedeki
+dosyalar (ve onlardan boşalan dizinler) silinir; klasöre sonradan koyduğun `CNAME`, `.git` gibi
+dosyalara dokunulmaz ve üzerlerine yazılmaz. (`.git`, `.gitignore`, `.DS_Store` gibi dosyalar
+klasörü “dolu” saymaz; böylece boş bir git deposuna aktarılabilir.) Seçilen klasörün dışına hiçbir
+şey yazılmaz. Dışa aktarma iptal edilirse o ana dek yazılan dosyalar listede kalır ve bir sonraki
+dışa aktarmada temizlenir.
+
+Sınırlar: canvas dosyaları ve notlara gömülmemiş ekler siteye girmez; tablo bloklarındaki
+“bağlantılar / geri bağlantılar” sütunları kasadaki sayıları gösterir.
 
 ## Yapı
 
@@ -341,6 +396,10 @@ shared/gitsync.js      Git eşitleme: adres doğrulama, durum ayrıştırma, ile
 electron/gitsync.js    Git eşitleme: git'i çalıştırma, birleştirme, çakışma çözümü
 src/gitsync.ts         Git eşitleme arayüzü (düğme, çakışma penceresi, ayarlar bölümü)
 src/export.ts          PDF dışa aktarma ve yazdırma
+shared/site.js         Web sitesi: adresler, yol güvenliği, not seçimi, bağlantı çevirme, işaret dosyası, arama dizini
+electron/site.js       Web sitesi: dosyaları seçilen klasöre yazma (site:* IPC)
+src/site.ts            Web sitesi: seçenek penceresi ve ilerleme
+src/site/              Web sitesi: sayfa üretimi (build.ts), durağan tablo, sitenin stil ve betiği
 shared/diff.js         Satır ve kelime farkı (Myers)
 src/compare.ts         İki notu karşılaştırma penceresi
 src/replace.ts         Bul-değiştir arayüzü
