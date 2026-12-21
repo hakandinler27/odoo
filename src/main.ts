@@ -1521,6 +1521,8 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => current && deleteEntry({ type: 'file', name: noteName(current), path: current }) },
   { id: 'history', label: 'Dosya kurtarma: bu notun eski sürümleri', run: () => noteHistoryDialog(historyHost()) },
   { id: 'history-deleted', label: 'Dosya kurtarma: silinen notlar', run: () => deletedNotesDialog(historyHost()) },
+  { id: 'fold-all', label: 'Tümünü katla', run: () => activePane().editor.foldAll() },
+  { id: 'unfold-all', label: 'Tümünü aç', run: () => activePane().editor.unfoldAll() },
   { id: 'mode-live', label: 'Görünüm: Canlı önizleme', run: () => setMode('live') },
   { id: 'mode-edit', label: 'Görünüm: Kaynak', run: () => setMode('edit') },
   { id: 'mode-split', label: 'Görünüm: Bölünmüş', run: () => setMode('split') },

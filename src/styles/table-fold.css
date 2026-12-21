@@ -1,0 +1,62 @@
+/* Canlı önizleme: yerinde düzenlenen tablolar, başlık/liste katlama, katlanabilir bilgi kutuları. */
+
+/* ---------- Tablo ---------- */
+.cm-live-table { position: relative; cursor: default; }
+.cm-live-table .cm-table-cell { cursor: text; min-width: 3em; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm-live-table .cm-table-cell:empty::before { content: '\200b'; }
+.cm-live-table .cm-table-cell.cm-table-editing { box-shadow: inset 0 0 0 2px var(--accent); background: var(--bg); font-weight: inherit; }
+.cm-live-table tr:hover td.cm-table-editing { background: var(--bg); }
+
+/* Araç çubuğu: tablonun üstüne gelince ya da bir hücre düzenlenirken sol üstte belirir. */
+.cm-table-tools {
+  position: absolute; top: -20px; left: 40px; z-index: 5;
+  display: none; align-items: center; gap: 2px;
+  padding: 2px 4px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--bg-raised); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  font-family: var(--font); font-size: 11.5px; line-height: 1.3; white-space: nowrap; user-select: none;
+}
+.cm-live-table:hover > .cm-table-tools,
+.cm-live-table:focus-within > .cm-table-tools { display: flex; }
+.cm-table-tools-label { color: var(--faint); margin: 0 2px 0 6px; }
+.cm-table-tools-label:first-child { margin-left: 2px; }
+.cm-table-tools button {
+  border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer;
+  padding: 2px 5px; border-radius: 4px; min-width: 20px;
+}
+.cm-table-tools button:hover { background: var(--bg-hover); color: var(--text); }
+.cm-table-tools button[data-act$='-delete']:hover { color: var(--danger); }
+.cm-table-tools button[data-act='source'] { margin-left: 6px; color: var(--accent); }
+
+/* ---------- Başlık / liste katlama ---------- */
+/* Ok, satırın sol boşluğunda durur: yatayda metindeki yerinde (girintili öğede madde işaretinin solunda),
+   dikeyde ilk satırın ortasında. */
+.cm-editor .cm-line:has(> .cm-fold-chevron) { position: relative; }
+.cm-fold-chevron {
+  position: absolute; top: 0; height: 1.7em; width: 18px; margin-left: -20px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--muted); cursor: pointer; user-select: none; opacity: 0;
+  transition: opacity 0.12s;
+}
+.cm-fold-chevron::before {
+  content: '▾'; font-family: var(--font); font-size: 14px; font-weight: 400; font-style: normal; line-height: 1;
+  transition: transform 0.12s;
+}
+.cm-fold-chevron.cm-fold-h1 { height: 2.55em; }
+.cm-fold-chevron.cm-fold-h2 { height: 2.21em; }
+.cm-fold-chevron.cm-fold-h3 { height: 1.955em; }
+.cm-line:hover .cm-fold-chevron, .cm-fold-chevron.cm-fold-closed { opacity: 1; }
+.cm-fold-chevron:hover { color: var(--accent); }
+.cm-fold-chevron.cm-fold-closed::before { transform: rotate(-90deg); }
+.cm-editor .cm-foldPlaceholder {
+  background: var(--accent-soft); border: 0; border-radius: 4px; color: var(--muted);
+  margin: 0 4px; padding: 0 6px; font-size: 0.8em; font-weight: 400; cursor: pointer;
+}
+
+/* ---------- Katlanabilir bilgi kutusu ---------- */
+.cm-callout-fold {
+  display: inline-block; margin-left: 6px; width: 1em; text-align: center;
+  cursor: pointer; user-select: none; opacity: 0.75; transition: transform 0.12s;
+}
+.cm-callout-fold::before { content: '▾'; }
+.cm-callout-fold:hover { opacity: 1; }
+.cm-callout-fold.cm-callout-fold-closed { transform: rotate(-90deg); }

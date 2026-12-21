@@ -7,6 +7,8 @@ import { commentRanges, FOOTNOTE_DEF_RE, FOOTNOTE_REF_RE, HIGHLIGHT_RE } from '.
 import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { INLINE_MATH_RE, mathHtml, renderDiagram } from './rich';
+import './styles/table-fold.css';
+import { TableWidget } from './table';
 
 export interface LiveHost {
   /** Gösterilebilir bir görselse adresini, değilse null döndürür. */
@@ -183,6 +185,31 @@ class CalloutTitle extends WidgetType {
   }
 }
 
+/** Katlanabilir bilgi kutusunun (`[!tür]-` / `[!tür]+`) başlığındaki ok; tıklanınca gövde gizlenir/açılır. */
+class CalloutFold extends WidgetType {
+  constructor(readonly collapsed: boolean) {
+    super();
+  }
+  eq(other: CalloutFold) {
+    return other.collapsed === this.collapsed;
+  }
+  toDOM(view: EditorView) {
+    const el = document.createElement('span');
+    el.className = 'cm-callout-fold' + (this.collapsed ? ' cm-callout-fold-closed' : '');
+    el.dataset.fold = this.collapsed ? 'closed' : 'open';
+    el.title = this.collapsed ? 'Aç' : 'Katla';
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      view.dispatch({ effects: toggleCallout.of(view.state.doc.lineAt(view.posAtDOM(el)).from) });
+    });
+    return el;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
 class MathInline extends WidgetType {
   constructor(
     readonly tex: string,
@@ -236,6 +263,8 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
 
   // Bağlantı ve matematik aralıkları: içlerindeki `*`, `_` gibi işaretlere dokunulmaz.
   const wikilinks: [number, number][] = [];
+  // Gizlenen gövde görünür aralığı böler; aynı kutunun oku iki kez eklenmesin.
+  const foldMarked = new Set<number>();
   const overlaps = (from: number, to: number) => wikilinks.some(([a, b]) => from < b && to > a);
   const blocks = mathBlocks(state);
   const mathLine = Decoration.line({ class: 'cm-codeblock' });
@@ -369,9 +398,15 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
             if (!mark || !m) break;
             const kind = calloutKind(m[1]);
             const lastLine = doc.lineAt(node.to).number;
-            for (let n = first.number; n <= lastLine; n++) {
-              const cls = `cm-callout cm-callout-${kind.color}${n === first.number ? ' cm-callout-head' : ''}${n === lastLine ? ' cm-callout-end' : ''}`;
+            // Katlanabilir kutu: kapalıyken gövde satırları liveTables alanında gizlenir.
+            const fold = calloutFold(state, node.from, node.to);
+            for (let n = first.number; n <= (fold?.hidden ? first.number : lastLine); n++) {
+              const cls = `cm-callout cm-callout-${kind.color}${n === first.number ? ' cm-callout-head' : ''}${n === lastLine || fold?.hidden ? ' cm-callout-end' : ''}${fold?.hidden ? ' cm-callout-collapsed' : ''}`;
               out.push(Decoration.line({ class: cls }).range(doc.line(n).from));
+            }
+            if (fold && !foldMarked.has(first.from)) {
+              foldMarked.add(first.from);
+              out.push(Decoration.widget({ widget: new CalloutFold(fold.collapsed), side: 1 }).range(first.to));
             }
             if (!reveal.has(first.number)) {
               const start = first.from + mark[0].length;
@@ -474,90 +509,57 @@ const focusField = StateField.define<boolean>({
   update: (value, tr) => tr.effects.reduce((v, e) => (e.is(setFocus) ? e.value : v), value),
 });
 
-/** Bir tablo satırını hücrelere böler; `\|` ve [[a|b]] içindeki çizgiler ayırıcı sayılmaz. */
-function splitRow(line: string): string[] {
-  const cells: string[] = [];
-  let cell = '';
-  let depth = 0;
-  const text = line.trim();
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '\\' && text[i + 1] === '|') {
-      cell += '|';
-      i++;
-    } else if (text.startsWith('[[', i)) {
-      depth++;
-      cell += '[[';
-      i++;
-    } else if (text.startsWith(']]', i) && depth) {
-      depth--;
-      cell += ']]';
-      i++;
-    } else if (ch === '|' && !depth) {
-      cells.push(cell);
-      cell = '';
-    } else cell += ch;
-  }
-  cells.push(cell);
-  if (text.startsWith('|')) cells.shift();
-  if (text.endsWith('|') && !text.endsWith('\\|')) cells.pop();
-  return cells.map((c) => c.trim());
-}
+// ---------- Katlanabilir bilgi kutuları ----------
+// Katlama yalnız görünümdedir, belge değişmez: `-` kapalı, `+` açık başlar; okla değiştirilen kutuların
+// ilk satır konumları burada tutulur.
 
-class Table extends WidgetType {
-  constructor(
-    readonly source: string,
-    readonly version: number,
-    readonly host: LiveHost,
-  ) {
-    super();
-  }
-  eq(other: Table) {
-    return other.source === this.source && other.version === this.version;
-  }
-  toDOM(view: EditorView) {
-    const lines = this.source.split('\n');
-    const head = splitRow(lines[0]);
-    const align = splitRow(lines[1] ?? '').map((c) =>
-      c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : '',
-    );
-    const wrap = document.createElement('div');
-    wrap.className = 'cm-live-table markdown';
-    const table = wrap.appendChild(document.createElement('table'));
-    const addRow = (parent: HTMLElement, cells: string[], tag: 'th' | 'td', lineIndex: number) => {
-      const tr = parent.appendChild(document.createElement('tr'));
-      tr.dataset.row = String(lineIndex);
-      for (let i = 0; i < head.length; i++) {
-        const cell = tr.appendChild(document.createElement(tag));
-        cell.innerHTML = this.host.renderInline(cells[i] ?? '');
-        if (align[i]) cell.style.textAlign = align[i];
-      }
-    };
-    addRow(table.appendChild(document.createElement('thead')), head, 'th', 0);
-    const body = table.appendChild(document.createElement('tbody'));
-    lines.slice(2).forEach((line, i) => line.trim() && addRow(body, splitRow(line), 'td', i + 2));
+const toggleCallout = StateEffect.define<number>();
+const calloutToggles = StateField.define<readonly number[]>({
+  create: () => [],
+  update(value, tr) {
+    if (tr.docChanged && value.length) value = [...new Set(value.map((pos) => tr.changes.mapPos(pos)))];
+    for (const e of tr.effects) {
+      if (e.is(toggleCallout)) value = value.includes(e.value) ? value.filter((p) => p !== e.value) : [...value, e.value];
+    }
+    return value;
+  },
+});
 
-    wrap.addEventListener('click', (e) => this.host.onRenderedClick(e));
-    // Bağlantı dışında bir yere tıklanınca imleç o satıra gider ve tablo ham haline döner.
-    editOnClick(view, wrap, (el) => Number(el.closest<HTMLElement>('tr')?.dataset.row ?? 0));
-    return wrap;
-  }
-  ignoreEvent() {
-    return true;
-  }
+/**
+ * Alıntı düğümü katlanabilir bir bilgi kutusuysa durumu: collapsed = kapalı; hidden = gövde gerçekten
+ * gizli (imleç gövdeye girince düzenlenebilsin diye geçici olarak gösterilir).
+ */
+function calloutFold(state: EditorState, from: number, to: number) {
+  const doc = state.doc;
+  const first = doc.lineAt(from);
+  const mark = /^\s*>\s?/.exec(first.text);
+  const m = mark && from === first.from ? CALLOUT_RE.exec(first.text.slice(mark[0].length)) : null;
+  if (!m || !m[2]) return null;
+  const toggled = state.field(calloutToggles, false)?.includes(first.from) ?? false;
+  const collapsed = (m[2] === '-') !== toggled;
+  const last = doc.lineAt(to);
+  if (last.number === first.number) return { collapsed, hidden: false, bodyFrom: first.to, bodyTo: first.to };
+  const bodyFrom = first.to + 1;
+  const inBody = !!state.field(focusField, false) && state.selection.ranges.some((r) => r.from <= last.to && r.to >= bodyFrom);
+  return { collapsed, hidden: collapsed && !inBody, bodyFrom, bodyTo: last.to };
 }
 
 /** Blok bileşenine tıklanınca imleci kaynağına taşır; blok ham haline döner. */
-function editOnClick(view: EditorView, wrap: HTMLElement, rowOf: (el: HTMLElement) => number = () => 0) {
+function editOnClick(view: EditorView, wrap: HTMLElement) {
   wrap.addEventListener('mousedown', (e) => {
     const el = e.target as HTMLElement;
     if (el.closest('a, .tag') || e.button !== 0) return;
     e.preventDefault();
-    const start = view.state.doc.lineAt(view.posAtDOM(wrap));
-    const line = view.state.doc.line(Math.min(start.number + rowOf(el), view.state.doc.lines));
-    view.focus();
-    view.dispatch({ selection: { anchor: line.to }, effects: setFocus.of(true) });
+    showSource(view, wrap, 0);
   });
+}
+
+/** İmleci blok bileşeninin kaynağındaki `row`. satıra taşır (tablodaki "kaynak" düğmesi de bunu kullanır). */
+function showSource(view: EditorView, wrap: HTMLElement, row: number) {
+  const start = view.state.doc.lineAt(view.posAtDOM(wrap));
+  const line = view.state.doc.line(Math.min(start.number + row, view.state.doc.lines));
+  view.focus();
+  view.dispatch({ selection: { anchor: line.to }, effects: setFocus.of(true) });
 }
 
 class MathBlock extends WidgetType {
@@ -667,12 +669,18 @@ function buildTables(state: EditorState, host: LiveHost): DecorationSet {
         }
         return false;
       }
+      if (node.name === 'Blockquote') {
+        // Kapalı bilgi kutusunun gövdesi (ilk satırdan sonrası) gizlenir.
+        const fold = inMath(node.from, node.to) ? null : calloutFold(state, node.from, node.to);
+        if (fold?.hidden) out.push(Decoration.replace({ block: true }).range(fold.bodyFrom, fold.bodyTo));
+        return false;
+      }
       if (node.name === 'Table') {
         if (inMath(node.from, node.to)) return false;
         const from = doc.lineAt(node.from).from;
         const to = doc.lineAt(node.to).to;
         if (!editing(from, to)) {
-          const widget = new Table(doc.sliceString(from, to), host.embedVersion(), host);
+          const widget = new TableWidget(doc.sliceString(from, to), host.embedVersion(), host, showSource);
           out.push(Decoration.replace({ widget, block: true }).range(from, to));
         }
         return false;
@@ -692,7 +700,7 @@ function liveTables(host: LiveHost): Extension {
         tr.docChanged ||
         !!tr.selection ||
         syntaxTree(tr.startState) !== syntaxTree(tr.state) ||
-        tr.effects.some((e) => e.is(setFocus) || e.is(refreshLinks));
+        tr.effects.some((e) => e.is(setFocus) || e.is(refreshLinks) || e.is(toggleCallout));
       return changed ? buildTables(tr.state, host) : value;
     },
     provide: (f) => EditorView.decorations.from(f),
@@ -703,7 +711,7 @@ function liveTables(host: LiveHost): Extension {
     });
     return false;
   };
-  return [focusField, field, EditorView.domEventHandlers({ focus: track(true), blur: track(false) })];
+  return [focusField, calloutToggles, field, EditorView.domEventHandlers({ focus: track(true), blur: track(false) })];
 }
 
 export function livePreview(host: LiveHost): Extension {
@@ -724,7 +732,7 @@ function livePlugin(host: LiveHost) {
           u.selectionSet ||
           u.focusChanged ||
           syntaxTree(u.startState) !== syntaxTree(u.state) ||
-          u.transactions.some((tr) => tr.effects.some((e) => e.is(refreshLinks)))
+          u.transactions.some((tr) => tr.effects.some((e) => e.is(refreshLinks) || e.is(toggleCallout) || e.is(setFocus)))
         ) {
           this.decorations = build(u.view, host);
         }

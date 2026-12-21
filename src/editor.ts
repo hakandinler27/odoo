@@ -18,6 +18,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
+import { foldAll, folding, noBlockFolding, unfoldAll } from './fold';
 import { BLOCK_ID_RE, filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
 import { isMediaPath } from '../shared/media.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
@@ -217,9 +218,10 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     drawSelection(),
     EditorView.lineWrapping,
     // Kod bloklarının içi kendi diliyle renklendirilir (dil ayrıştırıcıları ihtiyaç olunca yüklenir).
-    yamlFrontmatter({ content: markdown({ base: markdownLanguage, codeLanguages: languages }) }),
+    yamlFrontmatter({ content: markdown({ base: markdownLanguage, codeLanguages: languages, extensions: noBlockFolding }) }),
     syntaxHighlighting(highlight),
     codeLinePlugin,
+    folding(),
     highlightSelectionMatches(),
     search({ top: true }),
     autocompletion({ override: [complete], icons: false }),
@@ -368,6 +370,9 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       view.dispatch({ effects: optionSlot.reconfigure(optionExtension()) });
     },
     focus: () => view.focus(),
+    /** Bütün başlık bölümlerini ve listeleri katlar / açar. */
+    foldAll: () => foldAll(view),
+    unfoldAll: () => unfoldAll(view),
     /** Yeni oluşturulan notlarda yazmaya hazır olmak için imleci sona koyar. */
     focusEnd() {
       view.dispatch({ selection: { anchor: view.state.doc.length } });
