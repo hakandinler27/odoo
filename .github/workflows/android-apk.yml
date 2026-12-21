@@ -30,6 +30,8 @@ jobs:
 
       # SDK lisanslarını kabul eder; eksik platform ve build-tools paketlerini Gradle kendisi indirir.
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       # Arayüz kökteki bağımlılıklarla (vite, codemirror, markdown-it…) derlenir; Electron ikilisi gerekmez.
       - name: Kök bağımlılıklar

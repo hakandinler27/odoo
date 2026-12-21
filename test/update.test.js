@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { checkTag, describe, errorMessage, IDLE, isSafeAssetName, reduce } from '../shared/update.js';
 
 const root = new URL('..', import.meta.url);
@@ -36,7 +37,7 @@ test('paket ayarı: güncelleme için gerekenler yerinde', () => {
 });
 
 test('check-tag betiği: uyuşmayan etikette hata verir', () => {
-  const script = new URL('scripts/check-tag.js', root).pathname;
+  const script = fileURLToPath(new URL('scripts/check-tag.js', root));
   assert.match(execFileSync(process.execPath, [script, 'v' + pkg.version], { encoding: 'utf8' }), /Defter-Kurulum-/);
   const bad = spawnSync(process.execPath, [script, 'v999.0.0'], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
