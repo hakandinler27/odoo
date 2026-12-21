@@ -1,9 +1,20 @@
-import { createResolver, fold, isNotePath, linkTextFor, noteName, parseNote, rewriteLinks } from '../shared/links.js';
+import {
+  createResolver,
+  findMentions,
+  fold,
+  isNotePath,
+  linkTextFor,
+  mentionHaystack,
+  mentionKey,
+  noteName,
+  parseNote,
+  rewriteLinks,
+} from '../shared/links.js';
 import { matchNote, parseQuery } from '../shared/search.js';
 
 /** Kasanın bellekteki indeksi. Her zaman dosyalardan yeniden üretilebilir. */
 export class VaultIndex {
-  /** @type {Map<string, {content: string, links: {target: string, line: number, embed: boolean}[], tags: string[], aliases: string[]}>} */
+  /** @type {Map<string, {content: string, links: {target: string, line: number, embed: boolean}[], tags: string[], aliases: string[], folded?: string}>} */
   notes = new Map();
   /** Not olmayan dosyalar (görseller vb.) */
   files = new Set();
@@ -65,6 +76,45 @@ export class VaultIndex {
       });
     }
     return out.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /**
+   * Notun adını ya da takma adlarını bağlantı kurmadan, düz metin olarak anan diğer notlar.
+   * Katlanmış içerik not başına bir kez üretilip saklanır; adı hiç geçmeyen notlar satır satır taranmaz.
+   * @returns {{path: string, lines: {line: number, text: string, start: number, end: number, match: string, offset: number}[]}[]}
+   *   start/end: anmanın satırdaki konumu; match: özgün yazımı; text: gösterilecek kesit; offset: anmanın kesitteki yeri
+   */
+  unlinkedMentions(path, { maxNotes = 50, maxLines = 5 } = {}) {
+    const target = this.notes.get(path);
+    if (!target) return [];
+    const names = [noteName(path), ...target.aliases];
+    const keys = names.map((n) => mentionKey(String(n).trim())).filter((k) => [...k].length >= 3);
+    if (!keys.length) return [];
+    const candidates = [];
+    for (const [from, note] of this.notes) {
+      if (from === path) continue;
+      note.folded ??= mentionHaystack(note.content);
+      if (keys.some((k) => note.folded.includes(k))) candidates.push(from);
+    }
+    const out = [];
+    for (const from of candidates.sort((a, b) => a.localeCompare(b))) {
+      const note = this.notes.get(from);
+      const found = findMentions(note.content, names);
+      if (!found.length) continue;
+      const lines = note.content.split('\n');
+      out.push({
+        path: from,
+        lines: found.slice(0, maxLines).map((m) => ({
+          line: m.line,
+          start: m.start,
+          end: m.end,
+          match: m.text,
+          ...snippet(lines[m.line], m.start, m.end),
+        })),
+      });
+      if (out.length >= maxNotes) break;
+    }
+    return out;
   }
 
   outgoing(path) {
@@ -153,4 +203,20 @@ export class VaultIndex {
     }
     this.#resolver = null;
   }
+}
+
+/** Uzun satırlarda anmanın çevresinden bir kesit alır. offset: anmanın kesit içindeki konumu. */
+function snippet(line, start, end, max = 160) {
+  const lead = line.length - line.trimStart().length;
+  let from = lead;
+  let prefix = '';
+  if (end - lead > max - 20) {
+    from = Math.max(lead, start - 40);
+    const space = line.indexOf(' ', from);
+    if (from > lead && space >= 0 && space < start) from = space + 1;
+    if (from > lead) prefix = '…';
+  }
+  const cut = line.slice(from, Math.max(end, from + max));
+  const text = prefix + cut.trimEnd() + (from + cut.length < line.trimEnd().length ? '…' : '');
+  return { text, offset: prefix.length + start - from };
 }

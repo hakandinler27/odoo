@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('api', {
   deletedNotes: call('history:deleted'),
   snapshotNote: call('history:snapshot'),
   removeHistory: call('history:remove'),
+  unlinked: call('index:unlinked'),
+  linkMention: call('index:linkMention'),
   listPlugins: call('plugins:list'),
   createSamplePlugin: call('plugins:createSample'),
   openPluginFolder: call('plugins:openFolder'),

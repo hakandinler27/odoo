@@ -30,12 +30,14 @@
         <div class="tabs segmented">
           <button data-tab="files" class="active">Dosyalar</button>
           <button data-tab="search">Ara</button>
+          <button data-tab="tags">Etiketler</button>
         </div>
         <div id="files-pane" class="pane"><div id="tree"></div></div>
         <div id="search-pane" class="pane" hidden>
           <input id="search-input" type="search" placeholder="Notlarda ara…" spellcheck="false" />
           <div id="search-results"></div>
         </div>
+        <div id="tags-pane" class="pane" hidden></div>
         <footer>
           <button id="vault-btn" title="Kasayı değiştir"><span data-icon="vault"></span><span id="vault-name"></span></button>
           <button id="plugins-btn" class="icon-btn" data-icon="puzzle" title="Eklentiler"></button>
@@ -112,6 +114,10 @@
           <section>
             <h3>Geri bağlantılar <span class="count" id="backlinks-count"></span></h3>
             <div id="backlinks"></div>
+          </section>
+          <section id="mentions-section">
+            <h3 id="mentions-head" title="Gizle / göster">Bağlantısız anmalar <span class="count" id="mentions-count"></span></h3>
+            <div id="mentions"></div>
           </section>
           <section>
             <h3>Giden bağlantılar <span class="count" id="outgoing-count"></span></h3>

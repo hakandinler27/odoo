@@ -279,6 +279,137 @@ export function parseNote(content) {
   return { links, tags: [...tags], aliases };
 }
 
+// ---------- Bağlantısız anmalar ----------
+
+/** Anma karşılaştırma anahtarı: `fold` + sözcük sonu sigması (ς) tek biçime iner. */
+export const mentionKey = (s) => fold(s).replace(/ς/g, 'σ');
+
+/**
+ * Not düzeyinde ucuz ön eleme için: [[bağlantılar]] atılmış, katlanmış içerik. Bir ad burada
+ * geçmiyorsa notta bağlantısız anması da yoktur (indeks bunu not başına bir kez üretip saklar).
+ */
+export const mentionHaystack = (content) => mentionKey(content.replace(WIKILINK_RE, ' '));
+
+const WORD_CHAR_RE = /[\p{L}\p{N}\p{M}]/u;
+const MD_LINK_RE = /!?\[[^\]\n]*\](?:\([^)\n]*\)|\[[^\]\n]*\])/g;
+const URL_RE = /(?:https?:\/\/|www\.)\S+|<[^<>\s][^<>]*>/gi;
+const TAG_MASK_RE = /(^|[\s(])(#[\p{L}\p{N}_/-]+)/gu;
+const blank = (m) => ' '.repeat(m.length);
+
+/** Bağlantı, adres ve etiketleri aynı uzunlukta boşlukla maskeler; geriye yalnız düz metin kalır. */
+const maskNonProse = (masked) =>
+  masked
+    .replace(WIKILINK_RE, blank)
+    .replace(MD_LINK_RE, blank)
+    .replace(URL_RE, blank)
+    .replace(TAG_MASK_RE, (_m, pre, tag) => pre + blank(tag));
+
+/**
+ * Satırı karakter karakter katlar. `fold` uzunluğu değiştirebildiği için ("I" + birleşen nokta -> "i")
+ * katlanmış metindeki her konumun özgün satırdaki karşılığı da tutulur.
+ * @returns {{text: string, map: number[] | null}} map[k]: text[k]'yi üreten karakterin satırdaki konumu
+ *   (map[text.length] = satır uzunluğu); null ise konumlar aynıdır
+ */
+function foldMapped(line) {
+  // Hızlı yol: uzunluk değişmediyse (neredeyse her satır) konumlar bire bir aynıdır.
+  const whole = mentionKey(line);
+  if (whole.length === line.length && !whole.includes('\u0307')) return { text: whole, map: null };
+  let text = '';
+  const map = [];
+  for (let i = 0; i < line.length; ) {
+    const ch = String.fromCodePoint(line.codePointAt(i));
+    // Ayrık yazılmış "İ" (I + U+0307): nokta önceki "i"ye aittir, ayrıca üretilmez.
+    if (!(ch === '\u0307' && text.endsWith('i'))) {
+      const folded = mentionKey(ch);
+      for (let k = 0; k < folded.length; k++) map.push(i);
+      text += folded;
+    }
+    i += ch.length;
+  }
+  map.push(line.length);
+  return { text, map };
+}
+
+/** Konumdaki (ya da hemen öncesindeki) tam kod noktası; vekil çiftler bölünmez. */
+const charBefore = (s, i) => {
+  if (i <= 0) return '';
+  const lo = s.charCodeAt(i - 1);
+  return i > 1 && lo >= 0xdc00 && lo <= 0xdfff ? s.slice(i - 2, i) : s[i - 1];
+};
+const charAt = (s, i) => (i < s.length ? String.fromCodePoint(s.codePointAt(i)) : '');
+
+/** Aranacak adları ayıklar: kısa (< 3 karakter) ve bağlantı sözdizimini bozacak adlar atılır; uzun olan önce gelir. */
+function mentionNames(names) {
+  const keys = new Set();
+  for (const raw of names) {
+    const name = String(raw ?? '').trim();
+    if ([...name].length < 3 || /[[\]|\n]/.test(name)) continue;
+    keys.add(mentionKey(name));
+  }
+  return [...keys].sort((a, b) => b.length - a.length);
+}
+
+/**
+ * Verilen adların düz metin olarak (bağlantı içinde olmadan) geçtiği yerleri bulur.
+ * Büyük/küçük harf ve Türkçe İ/I/ı/i ayrımı gözetilmez; yalnız tam sözcük eşleşmeleri sayılır.
+ * Frontmatter, kod blokları, satır içi kod, [[bağlantılar]], [metin](adres) bağlantıları, adresler ve #etiketler atlanır.
+ * @param {string} content
+ * @param {Iterable<string>} names not adı ve takma adları
+ * @returns {{line: number, start: number, end: number, text: string}[]} start/end: satır içi konum (end hariç); text: satırdaki özgün yazım
+ */
+export function findMentions(content, names) {
+  const keys = mentionNames(names);
+  const out = [];
+  if (!keys.length) return out;
+  eachProseLine(content, (line, masked, i) => {
+    // Ucuz ön eleme: ad satırda hiç geçmiyorsa maskeleme ve eşleme yapılmaz.
+    const rough = mentionKey(line);
+    if (!keys.some((k) => rough.includes(k))) return;
+    const { text, map } = foldMapped(maskNonProse(masked));
+    const found = [];
+    for (const key of keys) {
+      for (let at = text.indexOf(key); at >= 0; at = text.indexOf(key, at + 1)) {
+        const to = at + key.length;
+        if (WORD_CHAR_RE.test(charBefore(text, at)) || WORD_CHAR_RE.test(charAt(text, to))) continue;
+        const start = map ? map[at] : at;
+        const end = map ? map[to] : to;
+        // Daha uzun bir adın içinde kalan eşleşme ayrıca sayılmaz.
+        if (found.some((f) => start < f.end && f.start < end)) continue;
+        found.push({ line: i, start, end, text: line.slice(start, end) });
+      }
+    }
+    out.push(...found.sort((a, b) => a.start - b.start));
+  });
+  return out;
+}
+
+/**
+ * Anmanın yerine yazılacak bağlantı: metin not adıyla aynıysa (harf büyüklüğü dışında) `[[Ad]]`,
+ * değilse görünen metin korunur: `[[Ad|metin]]`. Yol biçimli hedefte de metin korunur.
+ */
+export function mentionLink(link, text) {
+  return !link.includes('/') && mentionKey(link) === mentionKey(text) ? `[[${link}]]` : `[[${link}|${text}]]`;
+}
+
+/**
+ * Tek bir anmayı bağlantıya çevirir. İçerik bu arada değiştiyse (konumda artık aynı düz metin yoksa) null döner.
+ * @param {string} content
+ * @param {{line: number, start: number, end: number, text: string}} at
+ * @param {string} link bağlantı hedefi ("Ad" ya da "klasör/Ad")
+ * @returns {string | null}
+ */
+export function linkMention(content, at, link) {
+  if (!link || /[[\]|\n]/.test(link)) return null;
+  const still = findMentions(content, [at.text]).some(
+    (m) => m.line === at.line && m.start === at.start && m.end === at.end && m.text === at.text,
+  );
+  if (!still) return null;
+  const lines = content.split('\n');
+  const line = lines[at.line];
+  lines[at.line] = line.slice(0, at.start) + mentionLink(link, at.text) + line.slice(at.end);
+  return lines.join('\n');
+}
+
 /**
  * Bağlantı hedeflerini yeniden yazar. fn yeni hedefi ya da (değişmeyecekse) null döndürür.
  * @param {string} content

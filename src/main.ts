@@ -22,7 +22,8 @@ import 'katex/dist/katex.min.css';
 import { createPlugins } from './plugins';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import { fillDiagrams } from './rich';
-import type { LineHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
+import { createMentionsSection, createTagPane, renderMentions } from './tags';
+import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, promptText, quickPick, toast } from './ui';
 
 type Mode = 'live' | 'edit' | 'split' | 'preview';
@@ -1017,6 +1018,7 @@ function historyHost(): HistoryHost {
 // ---------- Sağ panel ----------
 
 async function renderSide() {
+  void renderUnlinked();
   const path = current;
   const none = (text: string) => h('div', { className: 'none' }, text);
   if (!path) {
@@ -1063,20 +1065,61 @@ async function renderSide() {
   );
 }
 
+// ---------- Bağlantısız anmalar ve etiket bölmesi (ayrıntılar: tags.ts) ----------
+
+const mentionsSection = createMentionsSection($('mentions-section'), $('mentions-head'), () => void renderUnlinked());
+
+/** Bu notun adını/takma adını bağlantısız anan notlar. Bölüm daraltılmışsa hiç hesaplanmaz. */
+async function renderUnlinked() {
+  const path = current;
+  const items = path && !mentionsSection.collapsed() ? await api.unlinked(path).catch(() => []) : null;
+  if (path !== current) return;
+  renderMentions($('mentions'), $('mentions-count'), items, {
+    open: (p, line) => void openNote(p, { line }),
+    link: (from, hit) => linkMention(path!, from, hit),
+  });
+}
+
+/** `from` notundaki tek bir anmayı `target` notuna giden bağlantıya çevirir. */
+async function linkMention(target: string, from: string, hit: MentionHit) {
+  const stale = dirty || sideDirty;
+  await save(); // Not açık ve kaydedilmemişse diskteki hâli eskidir; önce yaz.
+  if (stale) {
+    // Kayıt satırları kaydırmış olabilir: aynı anmayı güncel indekste yeniden bul.
+    const fresh = (await api.unlinked(target).catch(() => [])).find((m) => m.path === from)?.lines ?? [];
+    hit =
+      fresh.find((l) => l.match === hit.match && l.line === hit.line && l.start === hit.start) ??
+      fresh.find((l) => l.match === hit.match && l.text === hit.text) ??
+      hit;
+  }
+  try {
+    await api.linkMention(from, hit.line, hit.start, hit.end, hit.match, linkName(target));
+  } catch (err) {
+    toast(message(err), 'error');
+  }
+  await refresh();
+  if (side?.path === from) await reloadSideIfChanged();
+}
+
+const tagPane = createTagPane($('tags-pane'), (tag) => searchFor('#' + tag));
+
 // ---------- Arama ----------
 
-function showSide(tab: 'files' | 'search') {
+type SideTab = 'files' | 'search' | 'tags';
+const SIDE_TABS: SideTab[] = ['files', 'search', 'tags'];
+
+function showSide(tab: SideTab) {
   if (store.get('hideLeft', false)) (store.set('hideLeft', false), applyLayout());
-  $('files-pane').hidden = tab !== 'files';
-  $('search-pane').hidden = tab !== 'search';
+  for (const t of SIDE_TABS) $(t + '-pane').hidden = t !== tab;
   for (const b of document.querySelectorAll<HTMLElement>('.tabs button')) b.classList.toggle('active', b.dataset.tab === tab);
+  if (tab === 'tags') tagPane.focus();
   if (tab === 'search') {
     $<HTMLInputElement>('search-input').focus();
     $<HTMLInputElement>('search-input').select();
   }
 }
 document.querySelector('.tabs')!.addEventListener('click', (e) => {
-  const tab = (e.target as HTMLElement).dataset.tab as 'files' | 'search' | undefined;
+  const tab = (e.target as HTMLElement).dataset.tab as SideTab | undefined;
   if (tab) showSide(tab);
 });
 
@@ -1458,6 +1501,7 @@ async function refresh() {
     ];
   });
   renderTree();
+  tagPane.render(snap.notes);
   editor.refreshLinks();
   schedulePreview();
   void renderSide();

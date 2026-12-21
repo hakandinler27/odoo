@@ -1,0 +1,47 @@
+/* Etiket bölmesi (sol panel) */
+.tag-filter { margin-bottom: 8px; }
+.tag-row .hash { color: var(--faint); flex: none; }
+.tag-row.dir .hash { font-weight: 400; }
+.tag-row .label { flex: 1; min-width: 0; }
+.tag-row .label .parent { color: var(--faint); }
+.tag-row .caret { display: inline-flex; flex: none; border-radius: 3px; }
+.tag-row .caret:hover { color: var(--text); background: var(--bg-active); }
+.tag-row .count {
+  flex: none;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--muted);
+  background: var(--bg-hover);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.tag-row:hover .count { color: var(--text); }
+.tag-empty { color: var(--muted); padding: 18px 10px; text-align: center; line-height: 1.6; }
+.tag-empty code { font: 12px var(--mono); color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; }
+.tag-total { color: var(--faint); font-size: 11px; padding: 8px 8px 0; }
+
+/* Bağlantısız anmalar (sağ panel) */
+#mentions-head { cursor: pointer; user-select: none; }
+#mentions-head:hover { color: var(--text); }
+#mentions-head .caret { display: inline-flex; order: -1; margin: 0 -3px 0 -4px; color: var(--faint); transform: rotate(90deg); transition: transform 0.12s; }
+#mentions-section.collapsed #mentions-head .caret { transform: none; }
+#mentions-section.collapsed #mentions { display: none; }
+#right .item .mention-line { display: flex; align-items: center; gap: 6px; min-height: 22px; overflow: visible; }
+.mention-line .mention-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-line:hover .mention-text { color: var(--text); }
+.mention-link {
+  flex: none;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  opacity: 0.7;
+}
+#right .item:hover .mention-link { opacity: 1; }
+.mention-link:hover, .mention-link:focus-visible { opacity: 1; color: #fff; background: var(--accent-strong); border-color: var(--accent-strong); }
+.mention-more { color: var(--faint); font-size: 11px; padding: 4px 8px; }

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import chokidar from 'chokidar';
-import { isNotePath } from '../shared/links.js';
+import { isNotePath, linkMention } from '../shared/links.js';
 import { History } from './history.js';
 import { VaultIndex } from './vault-index.js';
 
@@ -140,6 +140,20 @@ export class Vault extends EventEmitter {
     await this.history.beforeWrite(rel, content); // Hata fırlatmaz; kayıt geçmiş yüzünden bozulmaz.
     await fs.writeFile(abs, content, 'utf8');
     this.index.setNote(rel, content);
+  }
+
+  /**
+   * Bir bağlantısız anmayı `[[bağlantı]]`ya çevirir. Dosya diskten yeniden okunur; anma artık
+   * aynı yerde değilse (not bu arada değişmişse) hiçbir şey yazılmaz.
+   * @param {string} rel anmanın geçtiği not
+   * @param {string} text satırın start..end aralığında beklenen metin
+   * @param {string} link bağlantı hedefi ("Ad" ya da "klasör/Ad")
+   */
+  async linkMention(rel, line, start, end, text, link) {
+    const at = { line: Number(line), start: Number(start), end: Number(end), text: String(text) };
+    const next = linkMention(await this.read(rel), at, String(link));
+    if (next == null) throw new Error('Not bu arada değişmiş; anma artık aynı yerde değil.');
+    await this.write(rel, next);
   }
 
   /** Not yoksa oluşturur; varsa dokunmaz. */

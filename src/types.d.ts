@@ -17,6 +17,13 @@ export interface LineHit {
   line: number;
   text: string;
 }
+/** Bağlantısız anma: start/end satırdaki konum, match özgün yazım, offset anmanın `text` kesitindeki yeri. */
+export interface MentionHit extends LineHit {
+  start: number;
+  end: number;
+  match: string;
+  offset: number;
+}
 export interface GraphData {
   nodes: { id: string; label: string; exists: boolean }[];
   edges: { source: string; target: string }[];
@@ -67,6 +74,8 @@ export interface Api {
   /** Verilen metni koşulsuz bir sürüm olarak saklar (geri yüklemeden önce). */
   snapshotNote(path: string, content: string): Promise<void>;
   removeHistory(path: string): Promise<void>;
+  unlinked(path: string): Promise<{ path: string; lines: MentionHit[] }[]>;
+  linkMention(path: string, line: number, start: number, end: number, text: string, link: string): Promise<void>;
   listPlugins(): Promise<PluginInfo[]>;
   createSamplePlugin(): Promise<string>;
   openPluginFolder(): Promise<string>;

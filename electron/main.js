@@ -89,6 +89,10 @@ function registerIpc() {
   handle('index:outgoing', (rel) => requireVault().index.outgoing(rel));
   handle('index:search', (q) => requireVault().index.search(String(q)));
   handle('index:graph', () => requireVault().index.graph());
+  handle('index:unlinked', (rel) => requireVault().index.unlinkedMentions(rel));
+  handle('index:linkMention', (rel, line, start, end, text, link) =>
+    requireVault().linkMention(rel, line, start, end, text, link),
+  );
 
   handle('history:list', (rel) => requireVault().history.list(String(rel)));
   handle('history:read', (rel, id) => requireVault().history.read(String(rel), String(id)));
