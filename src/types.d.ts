@@ -102,6 +102,23 @@ export interface TableRow {
   links?: number;
   backlinks?: number;
 }
+/** Güncelleme durumu (shared/update.js). */
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
+  version?: string;
+  /** İndirme yüzdesi (0-100). */
+  percent?: number;
+  message?: string;
+}
+export interface UpdateInfo {
+  /** Çalışan uygulamanın sürümü. */
+  version: string;
+  /** Yalnız kurulu Windows uygulamasında true. */
+  supported: boolean;
+  /** Güncellemeler kendiliğinden indirilsin mi. */
+  auto: boolean;
+  status: UpdateStatus;
+}
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -153,6 +170,15 @@ export interface Api {
   popout(path: string): Promise<void>;
   /** Ek pencere: kaydetme bittikten sonra pencereyi kapattırır. */
   closeWindow(): Promise<void>;
+  appVersion(): Promise<string>;
+  updateInfo(): Promise<UpdateInfo>;
+  checkUpdate(): Promise<UpdateStatus>;
+  /** Bulunan sürümü indirir (kendiliğinden indirme kapalıyken). */
+  downloadUpdate(): Promise<UpdateStatus>;
+  /** İndirilen sürümü kurup uygulamayı yeniden başlatır; hazır sürüm yoksa false. */
+  installUpdate(): Promise<boolean>;
+  setAutoUpdate(value: boolean): Promise<UpdateInfo>;
+  onUpdateStatus(cb: (status: UpdateStatus) => void): () => void;
   onVaultChanged(cb: (paths: string[]) => void): () => void;
   /** Başka bir pencere `.defter/<name>` dosyasını yazdı. */
   onDataChanged(cb: (name: DataFile) => void): () => void;

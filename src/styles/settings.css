@@ -88,3 +88,4 @@ html .cm-editor .cm-lineNumbers .cm-gutterElement { padding: 0 2px 0 14px; min-w
 .snippet-row:hover { background: var(--bg-hover); }
 .snippet-row .info { flex: 1; min-width: 0; }
 .snippet-row .name { font-weight: 600; }
+.settings-note a { color: var(--accent); }

@@ -14,7 +14,8 @@
     "dist:win": "vite build && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
-    "chokidar": "^6.0.1"
+    "chokidar": "^6.0.1",
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -53,6 +54,14 @@
       "shared/**/*",
       "dist/**/*",
       "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "hakandinler27",
+        "repo": "odoo",
+        "releaseType": "release"
+      }
     ],
     "win": {
       "target": [

@@ -35,6 +35,7 @@ import { createBookmarks } from './bookmarks';
 import { createTreeTools } from './tree-tools';
 import { createWorkspaces } from './workspaces';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
+import { initUpdate, updateCommands } from './update';
 import { autosave, commandForKey, dailyName, initSettings, keyHint, keysOf, loadSnippets, openSettings, prefs } from './settings';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, promptText, quickPick, toast } from './ui';
 
@@ -1809,6 +1810,7 @@ async function commandPalette() {
 
 // Yer imi, çalışma alanı ve dosya ağacı komutları palete ve kısayol ayarlarına eklenir.
 palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands);
+palette.push(...updateCommands);
 
 // ---------- Eklentiler ----------
 
@@ -1904,6 +1906,8 @@ initSettings({
   changed: applyPrefs,
 });
 $('settings-btn').onclick = () => openSettings();
+// Güncelleme durumu; "hazır" bildirimi yalnız ana pencerede gösterilir.
+initUpdate({ notify: !POPOUT, beforeInstall: () => save() });
 
 const commands: Record<string, () => unknown> = {
   new: () => newNote(current ? dirname(current) : ''),

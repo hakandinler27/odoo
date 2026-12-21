@@ -16,6 +16,7 @@ import { icon } from './icons';
 import './styles/settings.css';
 import type { SnippetInfo } from './types';
 import { h, openModal, toast } from './ui';
+import { updateSection } from './update';
 
 type Theme = 'system' | 'light' | 'dark';
 type ViewMode = 'live' | 'edit' | 'split' | 'preview';
@@ -332,12 +333,13 @@ export function initSettings(appHost: SettingsHost) {
 
 // ---------- Ayarlar penceresi ----------
 
-type SectionId = 'appearance' | 'editor' | 'hotkeys' | 'snippets';
+type SectionId = 'appearance' | 'editor' | 'hotkeys' | 'snippets' | 'about';
 const SECTIONS: [SectionId, string][] = [
   ['appearance', 'Görünüm'],
   ['editor', 'Editör'],
   ['hotkeys', 'Kısayollar'],
   ['snippets', 'CSS parçacıkları'],
+  ['about', 'Hakkında / Güncelleme'],
 ];
 let lastSection: SectionId = 'appearance';
 
@@ -706,7 +708,7 @@ export function openSettings(section: SectionId = lastSection) {
           body.scrollTop = top;
         };
         body.replaceChildren(
-          ...(id === 'appearance' ? appearanceSection(redraw) : id === 'editor' ? editorSection(redraw) : id === 'hotkeys' ? hotkeySection() : snippetSection()),
+          ...(id === 'appearance' ? appearanceSection(redraw) : id === 'editor' ? editorSection(redraw) : id === 'hotkeys' ? hotkeySection() : id === 'about' ? updateSection() : snippetSection()),
         );
       };
       for (const [id, label] of SECTIONS) nav.append(h('button', { dataset: { section: id }, onclick: () => show(id) }, label));

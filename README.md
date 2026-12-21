@@ -32,11 +32,41 @@ Kurulum dosyası `release/Defter-Kurulum-<sürüm>.exe` olarak oluşur. Kurulum 
 masaüstü ve Başlat menüsü kısayolu eklenir, "Program ekle/kaldır" üzerinden kaldırılır.
 
 Bilgisayarında derlemek istemezsen GitHub'da **Actions → Windows kurulum paketi → Run workflow**
-ile derleyip çıkan `Defter-Kurulum` dosyasını indirebilirsin; `v*` etiketi gönderildiğinde de
-kendiliğinden çalışır.
+ile derleyip çıkan `Defter-Kurulum` dosyasını indirebilirsin (bu yol hiçbir şey yayınlamaz).
+Yayınlanmış sürümlerin kurulum dosyası şuradadır:
+<https://github.com/hakandinler27/odoo/releases/latest>
 
-Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("Ek bilgi → Yine de
+Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterebilir ("Ek bilgi → Yine de
 çalıştır"). Linux/macOS'tan Windows paketi derlemek wine gerektirir.
+
+## Güncellemeler ve sürüm yayınlama
+
+Kurulu Windows uygulaması kendini günceller. Açılıştan birkaç saniye sonra ve ardından dört saatte
+bir, bu deponun **herkese açık GitHub sürümlerine** (`releases/latest` içindeki `latest.yml`) bakar;
+güncelleme için başka bir sunucuya bağlanmaz, notlarından hiçbir şey göndermez. Yeni sürüm varsa arka planda indirir,
+bildirim gösterir ("Şimdi yeniden başlat") ve uygulama kapanırken sessizce kurar. **Ayarlar →
+Hakkında / Güncelleme** bölümünde geçerli sürüm, "Güncellemeleri denetle" düğmesi ve
+"Güncellemeleri kendiliğinden indir" anahtarı vardır (kapalıysa yalnızca haber verilir, indirme
+elle başlatılır). Komut paletinde de "Güncellemeleri denetle" bulunur. Bağlantı yokken ya da henüz
+sürüm yayınlanmamışken yalnızca durum satırı değişir; pencere açılmaz.
+
+Sınırı bilmekte yarar var: paket imzasız olduğundan indirilen güncellemenin yayıncı imzası
+denetlenmez. Doğrulama, dosyanın `latest.yml` içindeki SHA-512 özetiyle karşılaştırılmasından
+ibarettir; ikisi de HTTPS üzerinden GitHub'dan gelir. Yani güvenlik, bu GitHub deposuna kimin
+sürüm yükleyebildiğine bağlıdır. `npm start` / `npm run dev` ile ve Windows dışında güncelleme
+denetimi yapılmaz.
+
+Yeni sürüm yayınlamak için:
+
+1. `package.json` içindeki `version` alanını yükselt (ör. `0.1.0` → `0.2.0`), `npm install` ile
+   `package-lock.json`'ı eşitle ve değişikliği ana dala işle.
+2. Aynı sürümün etiketini gönder: `git tag v0.2.0 && git push origin v0.2.0`
+
+Etiket gelince **Windows kurulum paketi** iş akışı derler ve o etiket için bir GitHub sürümü
+oluşturup `Defter-Kurulum-<sürüm>.exe`, `.exe.blockmap` ve `latest.yml` dosyalarını ekler. Etiket
+`package.json` sürümüyle aynı değilse (`v` + sürüm) iş akışı açık bir hatayla durur
+(`node scripts/check-tag.js v0.2.0` ile önceden denenebilir). Güncelleme yalnızca daha yüksek
+sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işaretlenen sürümler görülmez.
 
 ## Özellikler
 
@@ -225,6 +255,10 @@ electron/vault.js      Dosya işlemleri, yeniden adlandırma, dosya izleyici
 electron/vault-index.js  Bellekteki indeks: geri bağlantılar, arama, graf
 electron/plugins.js    Eklenti keşfi, defter-plugin:// şeması, örnek eklenti
 electron/preload.cjs   Arayüze açılan API (window.api)
+electron/updater.js    Otomatik güncelleme (electron-updater, GitHub Releases)
+shared/update.js       Güncelleme durumu, hata iletileri, etiket/sürüm denetimi
+src/update.ts          Ayarlar > Hakkında / Güncelleme, güncelleme bildirimi
+scripts/check-tag.js   Yayın etiketi = package.json sürümü denetimi
 shared/canvas.js       Canvas (JSON Canvas) modeli
 shared/replace.js      Kasa genelinde bul-değiştir kuralları
 shared/hotkeys.js      Kısayol tablosu, çakışma ve doğrulama

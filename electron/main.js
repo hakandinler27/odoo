@@ -7,6 +7,7 @@ import { listSnippets, snippetDir } from './snippets.js';
 import { readData, writeData } from './data.js';
 import { isStreamedPath } from '../shared/media.js';
 import { serveFile } from './serve.js';
+import { initUpdater } from './updater.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -314,6 +315,8 @@ app.whenReady().then(async () => {
   const initial = process.env.DEFTER_VAULT || (await readConfig()).vaultPath;
   if (initial) await openVault(initial).catch(() => {});
   createWindow();
+  // Güncelleme: sürüm bilgisi her yerde; denetim yalnız kurulu Windows uygulamasında (electron/updater.js).
+  void initUpdater({ broadcast, readConfig, writeConfig, beforeInstall: closePopouts }).catch(() => {});
   app.on('activate', () => {
     if (!win) createWindow();
   });
