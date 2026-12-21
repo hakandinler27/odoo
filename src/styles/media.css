@@ -44,3 +44,6 @@
 @media print {
   .media-audio, .media-video, .media-pdf-frame, .media-open { display: none; }
 }
+
+/* Dosya görüntüleyici açıkken nota özgü denetimler gizlenir. */
+main:has(#file-view:not([hidden])) :is(#mode-btns, #side-btn) { display: none; }
