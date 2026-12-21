@@ -43,8 +43,12 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
 - **Editör:** CodeMirror 6, Markdown renklendirme, otomatik kaydetme, bul/değiştir (Ctrl+F)
 - **Canlı önizleme (varsayılan):** yazarken işlenmiş görünüm; imlecin bulunduğu satır ham Markdown
   olarak açılır. Başlık, kalın/italik, satır içi kod, bağlantılar, görev kutuları, alıntı, madde
-  işaretleri, yatay çizgi, görseller ve tablolar yerinde gösterilir. Tabloya tıklayınca düzenlemek
-  için ham haline döner; hücre içindeki `[[a|b]]` çizgisi `\|` olarak yazılmalıdır.
+  işaretleri, yatay çizgi, görseller ve tablolar yerinde gösterilir.
+- **Tablo düzenleme:** canlı önizlemede hücreye tıklayıp yerinde yaz. Tab / Shift+Tab hücreler
+  arasında gezer (son hücrede yeni satır ekler), Enter aşağı iner, Esc çıkar. Üzerine gelince çıkan
+  araç çubuğu ya da sağ tık ile satır/sütun ekle-sil ve hizala; “kaynak” düğmesi ham Markdown'ı açar.
+- **Katlama:** başlıkların ve çok satırlı liste öğelerinin yanında üzerine gelince çıkan oka
+  tıklayınca içerik katlanır (Ctrl+Shift+[ / ]; komut paleti → “Tümünü katla / aç”).
 - **Diğer görünümler:** kaynak (ham Markdown), yan yana (önizleme editörü izler), yalnız okuma
   (Ctrl+E ile sırayla)
 - **Sekmeler:** Ctrl+T yeni sekme, Ctrl+W kapat, Ctrl+Tab geçiş; dosyaya Ctrl+tıklama ya da orta
@@ -61,7 +65,7 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
   “Blok bağlantısını kopyala” imlecin bulunduğu bloğa kimlik ekler ve bağlantıyı panoya alır.
 - **Bilgi kutuları (callout):** `> [!note] Başlık` ile başlayan alıntılar renkli kutu olur
   (`note`, `tip`, `info`, `warning`, `danger`, `success`, `question`, `example`, `quote`…).
-  `[!tip]-` kapalı, `[!tip]+` açık katlanabilir kutu yapar (katlama okuma görünümünde çalışır).
+  `[!tip]-` kapalı, `[!tip]+` açık katlanabilir kutu yapar (okuma görünümünde ve canlı önizlemede).
 - **Matematik:** `$E = mc^2$` satır içinde, `$$ … $$` ayrı blok olarak KaTeX ile işlenir
   (`5$ ile 10$` gibi tutarlar formül sayılmaz).
 - **Diyagramlar:** ` ```mermaid ` kod blokları Mermaid ile çizilir (akış şeması, sıra diyagramı,
@@ -71,16 +75,29 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
   kaydedilir; aynı not iki bölmede açıksa yazılanlar anında ötekine yansır. Yan bölmedeki
   bağlantılar yan bölmede açılır (Ctrl+tık: ana bölmede yeni sekme); bölmeler yer değiştirebilir.
   Sekmeler, görünüm düğmeleri ve sağ panel (ana hat, geri bağlantılar) ana bölmeye aittir.
-- **Özellikler (frontmatter):** notun başındaki `---` arasındaki YAML okunur; `tags` etiketlere
-  eklenir, `aliases` ile nota takma adla (`[[Takma Ad]]`) bağlanılır ve hızlı geçişte aranır.
-  Okuma görünümünde özellik tablosu olarak görünür.
+- **Özellikler (frontmatter):** notun başındaki `---` arasındaki YAML canlı önizlemede bir özellik
+  paneli olarak görünür: metin, liste, sayı, onay kutusu, tarih türleri; “Özellik ekle”, tür
+  değiştirme, “kaynak” ile ham YAML. `tags` etiketlere eklenir, `aliases` ile nota takma adla
+  (`[[Takma Ad]]`) bağlanılır. Tanınmayan karmaşık YAML olduğu gibi korunur.
+- **Veritabanı görünümü:** ` ```tablo ` kod bloğu, notları özelliklerine göre canlı bir tablo
+  (ya da liste / kart) olarak listeler. Satırlar: `kaynak:` (arama sözdizimi), `sütunlar:`,
+  `sırala:`, `grupla:`, `filtre:` (`durum != "bitti" ve öncelik >= 2`), `görünüm:`, `limit:`.
+  Hücreye çift tıklayınca değer o notun özelliğine yazılır. Komut paleti → “Tablo görünümü ekle”.
+- **PDF, ses, video:** `![[belge.pdf]]`, `![[belge.pdf#page=3]]`, `![[klip.mp4|400]]`,
+  `![[ses.mp3]]` yerinde gösterilir/oynatılır. Bu dosyalar ve görseller dosya ağacında görünür ve
+  tıklanınca sekmede açılır; editöre yapıştırılır ya da bırakılırsa `Ekler/`e kaydedilir.
+- **Yer imleri:** not, başlık/blok, klasör, arama ya da canvas yer imlerine eklenir (not başlığındaki
+  yıldız, sağ tık, sol paneldeki “Yer imleri” sekmesi). Kasada `.defter/bookmarks.json` içinde durur.
+- **Çalışma alanları:** açık sekmeler, yan bölme ve görünüm bir adla kaydedilip sonra geri yüklenir
+  (Yer imleri sekmesinin altı ya da komut paleti).
+- **Dosya ağacı sıralama:** ada, değiştirilme ya da oluşturulma tarihine göre; tümünü daralt/genişlet.
 - **Şablonlar:** `Şablonlar/` klasöründeki notlar şablondur. Komut paletinden "Şablon ekle" ya da
   "Şablondan yeni not". `{{title}}`, `{{date}}`, `{{time}}` (ya da `{{başlık}}`, `{{tarih}}`,
   `{{saat}}`) doldurulur. `Şablonlar/Günlük.md` varsa günlük notlar ondan oluşturulur.
 - **Komut paleti** (Ctrl+P): tüm komutlar aranabilir bir listede
 - **Ana hat:** sağ panelde notun başlıkları; tıklayınca o başlığa gider
 - **Görsel yapıştırma / bırakma:** panodan yapıştırılan ya da sürüklenip bırakılan görseller
-  `Ekler/` klasörüne kaydedilir ve `![[...]]` olarak eklenir (PDF bağlantı olarak eklenir).
+  `Ekler/` klasörüne kaydedilir ve `![[...]]` olarak eklenir.
   Dosya ağacından editöre sürüklenen not, bağlantı olarak eklenir.
 - **Geri bağlantılar** ve giden bağlantılar paneli
 - **Yeniden adlandırma/taşıma** sırasında o nota işaret eden bağlantılar güncellenir
@@ -199,7 +216,20 @@ shared/graph.js        Graf süzme, yerel graf, renk grupları
 electron/history.js    Dosya kurtarma (eski sürümler)
 electron/snippets.js   CSS parçacıkları
 src/main.ts            Arayüz durumu ve bağlama
+shared/table.js        Markdown tablosu ayrıştırma/yazma
+shared/props.js        Frontmatter için YAML alt kümesi okuyucu/yazıcı
+shared/table-view.js   Veritabanı görünümü: tanım, filtre, sıralama, özellik yazma
+shared/media.js        Dosya türleri, MIME, Range ayrıştırma
+shared/bookmarks.js, workspaces.js, tree-sort.js  Yer imleri, çalışma alanları, ağaç sıralama
+electron/serve.js      Medya dosyaları için Range destekli sunum
+electron/data.js       .defter/ altındaki JSON veri dosyaları
 src/canvas.ts          Canvas görünümü
+src/table.ts           Canlı önizlemede tablo düzenleme
+src/fold.ts            Başlık/liste katlama
+src/props.ts           Özellik paneli
+src/tableview.ts       Veritabanı görünümü
+src/fileview.ts        PDF/ses/video/görsel gömme ve görüntüleyici sekmesi
+src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları, ağaç araçları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
 src/export.ts          PDF dışa aktarma ve yazdırma
 src/replace.ts         Bul-değiştir arayüzü
