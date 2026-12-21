@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import chokidar from 'chokidar';
+import { isCanvasPath, remapCanvasFiles } from '../shared/canvas.js';
 import { isNotePath, linkMention } from '../shared/links.js';
 import { History } from './history.js';
 import { planReplace, replaceTarget } from '../shared/replace.js';
@@ -118,6 +119,7 @@ export class Vault extends EventEmitter {
       const rel = dir ? `${dir}/${e.name}` : e.name;
       if (e.isDirectory()) out.push({ type: 'dir', name: e.name, path: rel, children: await this.tree(rel) });
       else if (e.isFile() && isNotePath(e.name)) out.push({ type: 'file', name: e.name.slice(0, -3), path: rel });
+      else if (e.isFile() && isCanvasPath(e.name)) out.push({ type: 'file', name: e.name.slice(0, -7), path: rel });
     }
     return out.sort((a, b) => (a.type === b.type ? collator.compare(a.name, b.name) : a.type === 'dir' ? -1 : 1));
   }
@@ -135,12 +137,14 @@ export class Vault extends EventEmitter {
   }
 
   async write(rel, content) {
-    if (!isNotePath(rel)) throw new Error('Yalnızca .md dosyaları yazılabilir');
+    if (!isNotePath(rel) && !isCanvasPath(rel)) throw new Error('Yalnızca .md ve .canvas dosyaları yazılabilir');
     const abs = this.abs(rel);
     await fs.mkdir(path.dirname(abs), { recursive: true });
     await this.history.beforeWrite(rel, content); // Hata fırlatmaz; kayıt geçmiş yüzünden bozulmaz.
     await fs.writeFile(abs, content, 'utf8');
-    this.index.setNote(rel, content);
+    // Canvas not değildir: indekste "dosya" olarak kalır (bağlantıları ve araması yoktur).
+    if (isCanvasPath(rel)) this.index.addFile(rel);
+    else this.index.setNote(rel, content);
   }
 
   /**
@@ -159,12 +163,13 @@ export class Vault extends EventEmitter {
 
   /** Not yoksa oluşturur; varsa dokunmaz. */
   async create(rel, content = '') {
-    if (!isNotePath(rel)) rel += '.md';
+    if (!isNotePath(rel) && !isCanvasPath(rel)) rel += '.md';
     const abs = this.abs(rel);
     await fs.mkdir(path.dirname(abs), { recursive: true });
     try {
       await fs.writeFile(abs, content, { encoding: 'utf8', flag: 'wx' });
-      this.index.setNote(rel, content);
+      if (isCanvasPath(rel)) this.index.addFile(rel);
+      else this.index.setNote(rel, content);
     } catch (err) {
       if (err.code !== 'EEXIST') throw err;
     }
@@ -218,7 +223,23 @@ export class Vault extends EventEmitter {
     for (const [oldPath, content] of edits) {
       await this.write(mapping.get(oldPath) ?? oldPath, content);
     }
-    return [...edits.keys()].map((p) => mapping.get(p) ?? p);
+    return [...[...edits.keys()].map((p) => mapping.get(p) ?? p), ...(await this.#remapCanvases(mapping))];
+  }
+
+  /** Taşınan dosyaları gösteren canvas kartlarının `file` yollarını günceller; değişen canvas yollarını döndürür. */
+  async #remapCanvases(mapping) {
+    const changed = [];
+    for (const rel of [...this.index.files].filter(isCanvasPath)) {
+      try {
+        const next = remapCanvasFiles(await this.read(rel), mapping);
+        if (next == null) continue;
+        await this.write(rel, next);
+        changed.push(rel);
+      } catch {
+        // Okunamayan canvas taşımayı engellemesin.
+      }
+    }
+    return changed;
   }
 
   /**

@@ -12,7 +12,9 @@ import {
   parseHeadings,
   splitLink,
 } from '../shared/links.js';
+import { isCanvasPath } from '../shared/canvas.js';
 import { highlightTerms as queryTerms } from '../shared/search.js';
+import { createCanvasView } from './canvas';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { exportNote, type ExportKind } from './export';
 import { showGraph } from './graph';
@@ -217,11 +219,33 @@ const rerender = debounce(() => {
   editor.refreshLinks();
   sideEditor.refreshLinks();
   renderPreview();
+  canvasView.refresh();
 }, 0);
 const render = createRenderer(
   (target, from) => resolve(target, from),
   (lang) => plugins.hasCodeBlock(lang),
 );
+/** Canvas (.canvas) sekmeleri editörün üstünde bu görünümle açılır; o sırada `current` boştur. */
+const canvasView = createCanvasView($('stage'), {
+  read: (path) => api.readNote(path),
+  write: (path, text) => api.writeNote(path, text),
+  readNote: (path) => readCached(path),
+  render: (source, path) => render(source, path),
+  fillEmbeds: (el, path, seen) => fillEmbeds(el, path, seen),
+  onRenderedClick: (e) => onRenderedClick(e),
+  kind: (path) => (snap.notes.some((n) => n.path === path) ? 'note' : snap.files.includes(path) ? 'file' : null),
+  notes: () => snap.notes,
+  open: (path, inNewTab) =>
+    void (isNotePath(path) || isCanvasPath(path) ? openNote(path, { newTab: inNewTab }) : api.openFile(path)),
+  openExternal: (url) => void api.openExternal(url),
+  saveAttachment: (name, bytes) => api.saveAttachment(name, bytes),
+  onState(unsaved, error) {
+    $('tabs').querySelector('.tab.active')?.classList.toggle('dirty', unsaved);
+    setSaveState(error ? 'Kaydedilemedi' : unsaved ? '•' : '', error ?? (unsaved ? 'Kaydedilmemiş değişiklik var' : ''), !!error);
+  },
+  enabled: () => !closeGraph,
+});
+const isCanvasFile = (p: string) => isCanvasPath(p) && snap.files.includes(p);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -305,7 +329,7 @@ function setSaveState(text: string, title = '', error = false) {
 }
 
 /** İki bölmeyi de kaydeder. */
-const save = (): Promise<void> => Promise.all([saveMain(), saveSide()]).then(() => {});
+const save = (): Promise<void> => Promise.all([saveMain(), saveSide(), canvasView.save()]).then(() => {});
 
 function setSideState(text: string, title = '') {
   $('side-state').textContent = text;
@@ -409,7 +433,7 @@ function renderTabs() {
       const el = h(
         'div',
         {
-          className: 'tab' + (i === active ? ' active' : '') + (i === active && dirty ? ' dirty' : ''),
+          className: 'tab' + (i === active ? ' active' : '') + (i === active && (dirty || canvasView.dirty()) ? ' dirty' : ''),
           title: t.path ?? 'Boş sekme',
           onclick: () => void activateTab(i),
           onauxclick: (e: MouseEvent) => e.button === 1 && void closeTab(i),
@@ -445,11 +469,12 @@ async function showActive(text?: string) {
     text = (await api.readNote(t.path).catch(() => null)) ?? undefined;
     if (text == null) t.path = t.state = null;
   }
-  current = t.path;
+  const canvas = !!t.path && isCanvasPath(t.path);
+  current = canvas ? null : t.path;
   dirty = false;
   hideGraph();
   let restored = false;
-  if (t.path && text != null) {
+  if (t.path && text != null && !canvas) {
     restored = !!t.state && t.state.doc.toString() === text;
     if (restored) editor.restore(t.state!, t.scroll);
     else editor.load(text);
@@ -461,6 +486,7 @@ async function showActive(text?: string) {
     $('preview').replaceChildren();
     $('status-links').textContent = '';
   }
+  await canvasView.show(canvas ? t.path : null, text);
   $('empty').hidden = !!t.path;
   $('note-dir').textContent = t.path && dirname(t.path) ? dirname(t.path) + ' / ' : '';
   $('note-title').textContent = t.path ? noteName(t.path) : '';
@@ -472,9 +498,9 @@ async function showActive(text?: string) {
   void renderSide();
   // Canlı önizlemede yeni açılan not odaksız gelir ki ilk satır ham görünmesin;
   // daha önce üzerinde çalışılan sekmeye dönülünce imleç yerinde kalır.
-  if (t.path && (mode === 'edit' || mode === 'split' || (mode === 'live' && restored))) editor.focus();
+  if (current && (mode === 'edit' || mode === 'split' || (mode === 'live' && restored))) editor.focus();
   $('tree').querySelector('.active')?.scrollIntoView({ block: 'nearest' });
-  plugins.emit('note-open', t.path);
+  plugins.emit('note-open', current);
 }
 
 async function activateTab(i: number) {
@@ -536,6 +562,7 @@ async function openNote(
   if (existing === active) {
     // Zaten ekranda: yeniden yükleme, geri alma geçmişi korunsun.
     hideGraph();
+    if (isCanvasPath(path)) return;
     if (opts.line != null) editor.gotoLine(opts.line);
     if (mode !== 'preview') editor.focus();
     return;
@@ -556,6 +583,7 @@ async function openNote(
     t.state = null;
   }
   await showActive(text);
+  if (isCanvasPath(path)) return;
   $('preview').scrollTop = 0;
   if (opts.line != null) editor.gotoLine(opts.line);
   if (opts.focus && mode !== 'preview') editor.focusEnd();
@@ -568,12 +596,13 @@ function closeNote() {
 }
 
 async function navigate(from: string[], to: string[]) {
-  const exists = (p: string) => snap.notes.some((n) => n.path === p);
+  const exists = (p: string) => snap.notes.some((n) => n.path === p) || isCanvasFile(p);
   let target = from.pop();
   while (target && !exists(target)) target = from.pop();
   if (target) {
     if (tabs.some((t, i) => i !== active && t.path === target)) return openNote(target);
-    if (current) to.push(current);
+    const here = tab().path;
+    if (here) to.push(here);
     await openNote(target, { history: false });
   }
   updateNav();
@@ -585,6 +614,7 @@ $('nav-fwd').onclick = () => void navigate(tab().fwd, tab().back);
 async function openLink(raw: string, from = current ?? '', inNewTab = false) {
   const { target, heading } = splitLink(raw);
   const resolved = target ? resolve(target, from) : from;
+  if (resolved && isCanvasPath(resolved)) return openNote(resolved, { newTab: inNewTab });
   if (resolved && !isNotePath(resolved)) return void api.openFile(resolved);
   if (resolved) {
     await openNote(resolved, { newTab: inNewTab });
@@ -635,6 +665,7 @@ function renderSideHeader() {
 
 /** Notu yan bölmede açar. line verilirse imleç o satıra gider. */
 async function openSide(path: string, line = -1, history = true) {
+  if (isCanvasPath(path)) return toast('Canvas yan bölmede açılamaz.');
   await saveSide();
   if (side?.path !== path) {
     // Not ana bölmede de açıksa oradaki (belki henüz kaydedilmemiş) metin esas alınır.
@@ -883,7 +914,10 @@ function renderTree() {
         const row = h(
           'div',
           {
-            className: 'tree-row file' + (n.path === current ? ' active' : ''),
+            className:
+              'tree-row file' +
+              (isCanvasPath(n.path) ? ' is-canvas' : '') +
+              (n.path === current || n.path === canvasView.path() ? ' active' : ''),
             title: n.path,
             onclick: (e: MouseEvent) => void openNote(n.path, { newTab: e.ctrlKey || e.metaKey }),
             onauxclick: (e: MouseEvent) => e.button === 1 && void openNote(n.path, { newTab: true }),
@@ -929,6 +963,7 @@ function entryMenu(e: MouseEvent, n: TreeNode) {
     n.type === 'file' ? { label: 'Yeni sekmede aç', run: () => void openNote(n.path, { newTab: true }) } : null,
     n.type === 'file' ? { label: 'Yan bölmede aç', run: () => void openSide(n.path) } : null,
     { label: 'Burada yeni not', run: () => void newNote(dir) },
+    { label: 'Burada yeni canvas', run: () => void newCanvas(dir) },
     { label: 'Burada yeni klasör', run: () => void newFolder(dir) },
     null,
     { label: 'Yeniden adlandır / taşı', run: () => void renameEntry(n.path, n.type === 'file') },
@@ -939,6 +974,7 @@ $('files-pane').addEventListener('contextmenu', (e) => {
   if (e.target !== e.currentTarget && e.target !== $('tree')) return;
   contextMenu(e, [
     { label: 'Yeni not', run: () => void newNote('') },
+    { label: 'Yeni canvas', run: () => void newCanvas('') },
     { label: 'Yeni klasör', run: () => void newFolder('') },
   ]);
 });
@@ -953,6 +989,19 @@ async function newNote(dir = '') {
     const path = await api.createNote(join(dir, name) + '.md');
     await refresh();
     await openNote(path, { focus: true });
+  } catch (err) {
+    toast(message(err), 'error');
+  }
+}
+
+/** Boş bir canvas (JSON Canvas biçiminde pano) oluşturur ve açar. */
+async function newCanvas(dir = '') {
+  const name = await promptText(dir ? `Yeni canvas — ${dir}/` : 'Yeni canvas', 'Adsız', invalidName);
+  if (!name) return;
+  try {
+    const path = await api.createNote(join(dir, name) + '.canvas', '{\n\t"nodes": [],\n\t"edges": []\n}');
+    await refresh();
+    await openNote(path);
   } catch (err) {
     toast(message(err), 'error');
   }
@@ -981,6 +1030,9 @@ async function movePath(from: string, to: string) {
   for (const [i, t] of tabs.entries()) {
     if (i !== active && t.path) t.path = remap(t.path);
   }
+  // Etkin sekme canvas ise (current boşken) yolu burada uyarlanır.
+  const canvasMoved = !current && !!tab().path && remap(tab().path!) !== tab().path;
+  if (canvasMoved) tab().path = remap(tab().path!);
   if (side) side = { path: remap(side.path), back: side.back.map(remap) };
   for (const d of [...expanded]) if (remap(d) !== d) (expanded.delete(d), expanded.add(remap(d)));
   for (let d = dirname(to); d; d = dirname(d)) expanded.add(d);
@@ -989,15 +1041,18 @@ async function movePath(from: string, to: string) {
   await refresh();
   // Açık not taşındıysa ya da içindeki bağlantılar güncellendiyse yeniden yükle.
   if (moved) await openNote(moved, { history: false });
+  else if (canvasMoved) await showActive();
   else await reloadIfChanged();
+  await canvasView.reloadIfChanged();
   await reloadSideIfChanged();
 }
 
 async function renameEntry(path: string, isFile: boolean) {
-  const shown = isFile ? path.slice(0, -3) : path;
+  const ext = isFile ? path.slice(path.lastIndexOf('.')) : ''; // ".md" ya da ".canvas"
+  const shown = path.slice(0, path.length - ext.length);
   const value = await promptText('Yeni ad — taşımak için klasör/ad yaz', shown, invalidName);
   if (!value || value === shown) return;
-  await movePath(path, join('', value) + (isFile ? '.md' : ''));
+  await movePath(path, join('', value) + ext);
 }
 $('note-title').onclick = () => current && void renameEntry(current, true);
 
@@ -1007,6 +1062,7 @@ async function deleteEntry(n: TreeNode) {
   const gone = (p: string | null) => !!p && (p === n.path || p.startsWith(n.path + '/'));
   if (gone(current)) dirty = false;
   if (gone(side?.path ?? null)) sideDirty = false;
+  if (gone(canvasView.path())) canvasView.discard();
   try {
     await api.remove(n.path);
     toast(`${what} çöp kutusuna taşındı`);
@@ -1261,6 +1317,7 @@ async function quickSwitch() {
       { label: noteName(n.path), detail: dirname(n.path), value: n.path },
       ...n.aliases.map((a) => ({ label: a, detail: `→ ${noteName(n.path)}`, value: n.path })),
     ])
+    .concat(snap.files.filter((p) => isCanvasPath(p) && p !== tab().path).map((p) => ({ label: basename(p), detail: dirname(p), value: p })))
     .sort((a, b) => (rank.get(a.value) ?? 1e9) - (rank.get(b.value) ?? 1e9) || a.label.localeCompare(b.label, 'tr'));
   const res = await quickPick('Not ara ya da oluştur…', items);
   if (!res) return;
@@ -1342,6 +1399,7 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(current ? dirname(current) : '') },
   { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
   { id: 'insert-template', label: 'Şablon ekle', run: insertTemplate },
+  { id: 'new-canvas', label: 'Yeni canvas', run: () => newCanvas(tab().path ? dirname(tab().path!) : '') },
   { id: 'new-folder', label: 'Yeni klasör', run: () => newFolder('') },
   { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: dailyNote },
   { id: 'switch', label: 'Nota git (hızlı geçiş)', keys: 'Ctrl+O', run: quickSwitch },
@@ -1581,7 +1639,7 @@ async function reloadIfChanged() {
 
 /** Notu artık var olmayan sekmeleri kapatır. Kaydedilmemiş değişikliği olan etkin sekme açık kalır. */
 async function dropMissingTabs() {
-  const exists = (p: string) => snap.notes.some((n) => n.path === p);
+  const exists = (p: string) => snap.notes.some((n) => n.path === p) || isCanvasFile(p);
   const keep = tabs.filter((t, i) => !t.path || exists(t.path) || (i === active && dirty));
   if (keep.length === tabs.length) return;
   const wasActive = tab();
@@ -1597,6 +1655,7 @@ api.onVaultChanged(async (paths) => {
   await dropMissingTabs();
   if (current && paths.includes(current)) await reloadIfChanged();
   if (side && paths.includes(side.path)) await reloadSideIfChanged();
+  canvasView.vaultChanged(paths);
 });
 
 async function chooseVault() {
@@ -1622,6 +1681,7 @@ async function start(info: VaultInfo | null) {
   dirty = false;
   side = null;
   sideDirty = false;
+  await canvasView.show(null); // Önceki kasanın panosu kapanır.
   setMode(mode);
   await refresh();
   await loadPlugins();
@@ -1630,7 +1690,7 @@ async function start(info: VaultInfo | null) {
   void runSearch();
   // Önceki oturumun sekmelerini geri yükle.
   const saved = store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 });
-  const paths = saved.paths.filter((p, i, all) => p && all.indexOf(p) === i && snap.notes.some((n) => n.path === p));
+  const paths = saved.paths.filter((p, i, all) => p && all.indexOf(p) === i && (snap.notes.some((n) => n.path === p) || isCanvasFile(p)));
   tabs = paths.length ? paths.map((p) => newTab(p)) : [newTab()];
   active = Math.max(0, paths.indexOf(saved.paths[saved.active] ?? null));
   await showActive();

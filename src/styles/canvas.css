@@ -1,0 +1,298 @@
+/* Canvas (sonsuz pano) görünümü. Etkileşim: src/canvas.ts */
+
+#canvas {
+  --zoom: 1;
+  --u: calc(1px / var(--zoom)); /* yakınlaştırmadan bağımsız 1 ekran pikseli */
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: var(--bg);
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+}
+#canvas :is(.canvas-node, .canvas-edge, .canvas-edge-label, .canvas-swatch)[data-color='1'] { --c: 233, 76, 86; }
+#canvas :is(.canvas-node, .canvas-edge, .canvas-edge-label, .canvas-swatch)[data-color='2'] { --c: 236, 130, 40; }
+#canvas :is(.canvas-node, .canvas-edge, .canvas-edge-label, .canvas-swatch)[data-color='3'] { --c: 214, 164, 20; }
+#canvas :is(.canvas-node, .canvas-edge, .canvas-edge-label, .canvas-swatch)[data-color='4'] { --c: 56, 176, 96; }
+#canvas :is(.canvas-node, .canvas-edge, .canvas-edge-label, .canvas-swatch)[data-color='5'] { --c: 0, 178, 170; }
+#canvas :is(.canvas-node, .canvas-edge, .canvas-edge-label, .canvas-swatch)[data-color='6'] { --c: 154, 120, 255; }
+
+/* Canvas açıkken nota özgü denetimler gizlenir; alttaki editöre sekmeyle de girilmez. */
+main:has(#canvas:not([hidden])) :is(#mode-btns, #side-btn) { display: none; }
+#stage:has(> #canvas:not([hidden])) > #workspace { visibility: hidden; }
+
+.tree-row.is-canvas::after {
+  content: 'canvas';
+  flex: none;
+  margin-left: auto;
+  font-size: 10px;
+  line-height: 15px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--faint);
+  font-weight: 400;
+}
+
+/* ---------- Görünüm penceresi ---------- */
+.canvas-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  background-image: radial-gradient(circle, var(--border) 1px, transparent 1.4px);
+}
+.canvas-viewport.no-grid { background-image: none; }
+#canvas.drop .canvas-viewport { box-shadow: inset 0 0 0 2px var(--accent); }
+#canvas.panning .canvas-viewport, #canvas.panning .canvas-viewport * { cursor: grabbing !important; }
+#canvas.space .canvas-viewport * { cursor: grab !important; }
+#canvas.connecting .canvas-viewport, #canvas.connecting .canvas-viewport * { cursor: crosshair !important; }
+
+.canvas-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.canvas-layer { position: absolute; left: 0; top: 0; z-index: 0; }
+.canvas-edges { position: absolute; z-index: 0; overflow: visible; pointer-events: none; }
+
+.canvas-band { position: absolute; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 2px; pointer-events: none; }
+
+/* ---------- Kartlar ---------- */
+.canvas-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-raised);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  cursor: default;
+  transition: box-shadow 0.12s;
+}
+:root[data-theme='light'] .canvas-node { box-shadow: 0 1px 4px rgba(30, 30, 60, 0.1); }
+.canvas-node.colored { border-color: rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 9%, var(--bg-raised)); }
+.canvas-node:not(.is-group):hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); }
+.canvas-node.selected, .canvas-node.editing { box-shadow: 0 0 0 2px var(--accent), 0 4px 16px rgba(0, 0, 0, 0.22) !important; }
+.canvas-node.connect-target { box-shadow: 0 0 0 3px var(--accent) !important; }
+
+.canvas-node-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  border-radius: 7px 7px 0 0;
+  background: color-mix(in srgb, var(--bg-side) 70%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.canvas-node.colored > .canvas-node-title { border-bottom-color: rgba(var(--c), 0.4); color: rgb(var(--c)); }
+.canvas-node-title span { overflow: hidden; text-overflow: ellipsis; }
+.canvas-node-title .sub { font-weight: 400; opacity: 0.8; }
+.canvas-title-name { cursor: pointer; }
+.canvas-title-name:hover { color: var(--accent); text-decoration: underline; }
+
+.canvas-node-body { flex: 1; min-height: 0; overflow: hidden; padding: 10px 14px; border-radius: 0 0 7px 7px; }
+.canvas-node.selected > .canvas-node-body { overflow: auto; }
+.canvas-node-body.markdown { font-size: 14px; line-height: 1.6; }
+.canvas-node-body.markdown > * { max-width: none; }
+.canvas-node-body.markdown > :first-child { margin-top: 0; }
+.canvas-node-body.markdown > :last-child { margin-bottom: 0; }
+.canvas-node-body.markdown :is(h1, h2, h3, h4) { margin-top: 0.8em; margin-bottom: 0.35em; }
+.canvas-node-body.markdown h1 { font-size: 1.45em; }
+.canvas-node-body.markdown h2 { font-size: 1.22em; border: 0; padding: 0; }
+.canvas-node-body.markdown h3 { font-size: 1.08em; }
+.canvas-node-body.markdown p { margin-top: 0.45em; margin-bottom: 0.45em; }
+.canvas-node-body :is(img, a) { -webkit-user-drag: none; }
+.canvas-placeholder { color: var(--faint); font-style: italic; }
+.canvas-missing { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--muted); font-style: italic; font-size: 12.5px; }
+
+.canvas-image { padding: 0; display: flex; }
+.canvas-image img { width: 100%; height: 100%; object-fit: contain; border-radius: 0 0 7px 7px; pointer-events: none; }
+.canvas-file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); text-align: center; }
+.canvas-file small { color: var(--faint); font-size: 11.5px; }
+
+.canvas-link { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.canvas-link-open { color: var(--accent); text-decoration: none; font-size: 13px; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.canvas-link-open:hover { text-decoration: underline; }
+.canvas-link-go { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.canvas-link-go:hover { color: var(--text); background: var(--bg-hover); }
+
+.canvas-node.editing > .canvas-node-body { padding: 0; overflow: hidden; }
+.canvas-editor {
+  display: block;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  margin: 0;
+  padding: 10px 14px;
+  background: transparent;
+  color: inherit;
+  font: 14px/1.6 var(--font);
+  user-select: text;
+  border-radius: 7px;
+}
+.canvas-editor::placeholder { color: var(--faint); }
+
+/* ---------- Gruplar ---------- */
+.canvas-node.is-group {
+  border: 2px solid var(--faint);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted) 7%, transparent);
+  box-shadow: none;
+  pointer-events: none; /* içi boş alan gibidir; kenarından ve etiketinden tutulur */
+}
+.canvas-node.is-group.colored { border-color: rgb(var(--c)); background: rgba(var(--c), 0.07); }
+.canvas-group-label {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  margin-bottom: 5px;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+  background: color-mix(in srgb, var(--muted) 18%, var(--bg));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+  cursor: grab;
+}
+.canvas-node.is-group.colored > .canvas-group-label { background: color-mix(in srgb, rgb(var(--c)) 24%, var(--bg)); }
+.canvas-group-edge { position: absolute; pointer-events: auto; cursor: grab; }
+.ge-top { left: 0; right: 0; top: -7px; height: 14px; }
+.ge-bottom { left: 0; right: 0; bottom: -7px; height: 14px; }
+.ge-left { top: 0; bottom: 0; left: -7px; width: 14px; }
+.ge-right { top: 0; bottom: 0; right: -7px; width: 14px; }
+
+/* ---------- Boyutlandırma tutamaçları ve bağlantı uçları ---------- */
+.canvas-handle { position: absolute; display: none; z-index: 2; pointer-events: auto; }
+.canvas-node.selected > .canvas-handle { display: block; }
+.canvas-node.editing > .canvas-handle { display: none; }
+.h-n, .h-s { left: calc(var(--u) * 8); right: calc(var(--u) * 8); height: calc(var(--u) * 10); cursor: ns-resize; }
+.h-e, .h-w { top: calc(var(--u) * 8); bottom: calc(var(--u) * 8); width: calc(var(--u) * 10); cursor: ew-resize; }
+.h-n { top: calc(var(--u) * -6); }
+.h-s { bottom: calc(var(--u) * -6); }
+.h-e { right: calc(var(--u) * -6); }
+.h-w { left: calc(var(--u) * -6); }
+.h-ne, .h-nw, .h-se, .h-sw { width: calc(var(--u) * 14); height: calc(var(--u) * 14); }
+.h-ne, .h-sw { cursor: nesw-resize; }
+.h-nw, .h-se { cursor: nwse-resize; }
+.h-ne { top: calc(var(--u) * -7); right: calc(var(--u) * -7); }
+.h-nw { top: calc(var(--u) * -7); left: calc(var(--u) * -7); }
+.h-se { bottom: calc(var(--u) * -7); right: calc(var(--u) * -7); }
+.h-sw { bottom: calc(var(--u) * -7); left: calc(var(--u) * -7); }
+:is(.h-ne, .h-nw, .h-se, .h-sw)::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * 3);
+  background: var(--bg);
+  border: calc(var(--u) * 1.5) solid var(--accent);
+  border-radius: calc(var(--u) * 2);
+}
+
+.canvas-port {
+  position: absolute;
+  z-index: 3;
+  width: calc(var(--u) * 14);
+  height: calc(var(--u) * 14);
+  border-radius: 50%;
+  background: var(--accent);
+  border: calc(var(--u) * 2.5) solid var(--bg);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  cursor: crosshair;
+  transition: opacity 0.12s, transform 0.12s;
+}
+.p-top { left: 50%; top: 0; }
+.p-bottom { left: 50%; top: 100%; }
+.p-left { left: 0; top: 50%; }
+.p-right { left: 100%; top: 50%; }
+.canvas-node:hover > .canvas-port, .canvas-node.selected > .canvas-port { opacity: 1; pointer-events: auto; }
+.canvas-port:hover { transform: translate(-50%, -50%) scale(1.35); }
+.canvas-node.editing > .canvas-port,
+#canvas:is(.dragging, .panning) .canvas-port { opacity: 0; pointer-events: none; }
+#canvas.connecting .canvas-node.connect-target > .canvas-port { opacity: 1; }
+
+/* ---------- Kenarlar ---------- */
+.canvas-edge .line { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+.canvas-edge .arrow { fill: var(--muted); stroke: var(--muted); stroke-width: 1; stroke-linejoin: round; }
+.canvas-edge.colored .line { stroke: rgb(var(--c)); }
+.canvas-edge.colored .arrow { fill: rgb(var(--c)); stroke: rgb(var(--c)); }
+.canvas-edge .hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
+.canvas-edge:hover .line { stroke-width: 3.2; }
+.canvas-edge.selected .line { stroke: var(--accent); stroke-width: 3.2; }
+.canvas-edge.selected .arrow { fill: var(--accent); stroke: var(--accent); }
+.canvas-edge-preview { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; stroke-linecap: round; }
+
+.canvas-edge-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.canvas-edge-label.colored { border-color: rgb(var(--c)); }
+.canvas-edge-label.selected { border-color: var(--accent); color: var(--accent); }
+.canvas-edge-label.editing { padding: 0; border: 0; background: none; }
+#canvas input.canvas-inline { font: inherit; font-weight: inherit; width: 180px; padding: 2px 8px; border-radius: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--accent); user-select: text; }
+
+/* ---------- Araç çubukları ---------- */
+.canvas-toolbar, .canvas-controls {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.24);
+}
+:root[data-theme='light'] :is(.canvas-toolbar, .canvas-controls) { box-shadow: 0 6px 22px rgba(30, 30, 60, 0.13); }
+.canvas-toolbar { animation: pop 0.1s ease-out; white-space: nowrap; }
+#canvas:is(.dragging, .panning, .connecting) .canvas-toolbar { opacity: 0; pointer-events: none; }
+.canvas-controls { left: 50%; bottom: 14px; transform: translateX(-50%); }
+#canvas.broken .canvas-controls, #canvas.broken .canvas-hint { display: none; }
+#canvas .sep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--border); }
+.canvas-toolbar .danger:hover { color: var(--danger); }
+.canvas-zoom { min-width: 50px; padding: 4px 4px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.canvas-swatch { flex: none; position: relative; width: 18px; height: 18px; margin: 0 2px; padding: 0; border-radius: 50%; background: rgb(var(--c)); transition: transform 0.1s; }
+.canvas-swatch:hover { background: rgb(var(--c)); transform: scale(1.15); }
+.canvas-swatch:not([data-color]) { background: transparent; border: 1.5px solid var(--faint); overflow: hidden; }
+.canvas-swatch:not([data-color])::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1.5px; margin-left: -0.75px; background: var(--faint); transform: rotate(45deg); }
+.canvas-swatch.active { box-shadow: 0 0 0 2px var(--bg-raised), 0 0 0 3.5px var(--text); }
+
+.canvas-hint { position: absolute; left: 14px; top: 10px; font-size: 11.5px; color: var(--faint); pointer-events: none; }
+.canvas-empty, .canvas-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+.canvas-empty strong, .canvas-error strong { font-size: 16px; font-weight: 600; }
+.canvas-error { background: var(--bg); pointer-events: auto; z-index: 2; }
+.canvas-error strong { color: var(--danger); }
