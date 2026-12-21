@@ -5,6 +5,7 @@ import { HIGHLIGHT_RE, stripComments } from '../shared/extras.js';
 import { BLOCK_ID_RE, isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
 import { isStreamedPath } from '../shared/media.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
+import { propsHtml } from './props';
 import { mathHtml } from './rich';
 import './styles/markdown-extras.css';
 
@@ -285,26 +286,11 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
     }
   });
 
-  // Frontmatter önizlemede bir özellik tablosu olarak gösterilir.
-  const properties = (data: Record<string, string | string[]>) => {
-    const rows = Object.entries(data).map(([key, value]) => {
-      const list = Array.isArray(value) ? value : [value];
-      const isTags = key === 'tags' || key === 'tag';
-      const cells = (isTags ? list.flatMap((v) => v.split(/[,\s]+/)) : list)
-        .filter(Boolean)
-        .map((v) => {
-          const t = v.replace(/^#/, '');
-          return isTags ? `<span class="tag" data-tag="${esc(t)}">#${esc(t)}</span>` : `<span>${esc(v)}</span>`;
-        });
-      return `<div class="prop"><span class="k">${esc(key)}</span><span class="v">${cells.join(isTags ? ' ' : ', ')}</span></div>`;
-    });
-    return rows.length ? `<div class="props">${rows.join('')}</div>` : '';
-  };
-
   // `%%yorum%%` okuma görünümünde gösterilmez; satır sayısı korunarak işlemeden önce çıkarılır.
   const render = (source: string, path: string) => {
     const fm = splitFrontmatter(source);
-    return properties(fm.data) + md.render(stripComments(fm.body), { path, offset: fm.lines, docId: String(++renderSeq) });
+    // Frontmatter salt okunur bir özellik tablosu olarak gösterilir (src/props.ts).
+    return propsHtml(source) + md.render(stripComments(fm.body), { path, offset: fm.lines, docId: String(++renderSeq) });
   };
   /** Tek satırlık içerik (tablo hücresi gibi) için satır içi işleme. */
   const inline = (source: string, path: string) =>

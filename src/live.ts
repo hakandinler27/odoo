@@ -6,6 +6,7 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate
 import { commentRanges, FOOTNOTE_DEF_RE, FOOTNOTE_REF_RE, HIGHLIGHT_RE } from '../shared/extras.js';
 import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
+import { propsPanel } from './props';
 import { INLINE_MATH_RE, mathHtml, renderDiagram } from './rich';
 import './styles/table-fold.css';
 import { TableWidget } from './table';
@@ -715,7 +716,7 @@ function liveTables(host: LiveHost): Extension {
 }
 
 export function livePreview(host: LiveHost): Extension {
-  return [liveTables(host), livePlugin(host)];
+  return [liveTables(host), livePlugin(host), propsPanel(host)];
 }
 
 function livePlugin(host: LiveHost) {

@@ -22,6 +22,7 @@ import { foldAll, folding, noBlockFolding, unfoldAll } from './fold';
 import { BLOCK_ID_RE, filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
 import { isMediaPath } from '../shared/media.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
+import { addProperty } from './props';
 import './styles/markdown-extras.css';
 
 export interface EditorHost extends LiveHost {
@@ -379,6 +380,8 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
       view.focus();
     },
     refreshLinks: () => view.dispatch({ effects: refreshLinks.of(null) }),
+    /** Özellikler panelinde yeni bir satır açar; frontmatter yoksa oluşturur. */
+    addProperty: () => addProperty(view),
     /** Önizlemedeki görev kutusuna tıklanınca kaynak satırdaki [ ] / [x] işaretini değiştirir. */
     toggleTask(line: number) {
       if (line < 0 || line >= view.state.doc.lines) return;

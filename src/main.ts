@@ -1499,6 +1499,7 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(current ? dirname(current) : '') },
   { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
   { id: 'insert-template', label: 'Şablon ekle', run: insertTemplate },
+  { id: 'add-property', label: 'Özellik ekle', run: () => (activePane().path ? activePane().editor.addProperty() : toast('Önce bir not aç.')) },
   { id: 'new-canvas', label: 'Yeni canvas', run: () => newCanvas(tab().path ? dirname(tab().path!) : '') },
   { id: 'new-folder', label: 'Yeni klasör', run: () => newFolder('') },
   { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: dailyNote },

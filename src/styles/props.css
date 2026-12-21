@@ -1,0 +1,61 @@
+/* Özellikler (frontmatter) paneli: canlı önizlemedeki düzenleyici ve okuma görünümündeki tablo. */
+
+/* --- Editördeki panel --- */
+.cm-props { padding: 0 40px 10px; font-family: var(--font); font-size: 13.5px; line-height: 1.5; cursor: default; }
+.cm-props-source { padding-bottom: 2px; }
+.cm-props .props-head { display: flex; align-items: center; gap: 8px; padding: 0 2px 4px; }
+.cm-props .props-title { font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); flex: 1; }
+.cm-props .props-source-toggle { font-size: 11.5px; padding: 1px 8px; border-radius: 10px; color: var(--muted); background: none; border: 1px solid var(--border); cursor: pointer; }
+.cm-props .props-source-toggle:hover { color: var(--text); background: var(--bg-hover); }
+.cm-props .props-source-toggle.active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.cm-props-panel .props-rows { border-top: 1px solid var(--border); }
+.cm-props-panel.empty .props-rows { border-top: 0; }
+
+.cm-props .prop-row { display: flex; align-items: flex-start; gap: 4px; min-height: 30px; padding: 2px 0; border-bottom: 1px solid var(--border); }
+.cm-props .prop-row:hover { background: var(--bg-hover); }
+.cm-props .prop-type { flex: none; width: 24px; height: 26px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; }
+.cm-props .prop-type:hover:not(:disabled):not(.fixed) { color: var(--text); background: var(--bg-hover); }
+.cm-props .prop-type:disabled, .cm-props .prop-type.fixed { cursor: default; }
+.cm-props .prop-row input:not([type='checkbox']) { height: 26px; padding: 2px 6px; border: 1px solid transparent; border-radius: 5px; background: none; box-shadow: none; color: var(--text); font: inherit; min-width: 0; }
+.cm-props .prop-row input:not([type='checkbox']):hover { border-color: var(--border); }
+.cm-props .prop-row input:not([type='checkbox']):focus { border-color: var(--accent); background: var(--bg); outline: none; }
+.cm-props .prop-row input.invalid { border-color: var(--danger, #e5534b); }
+.cm-props .prop-key { flex: none; width: 150px; color: var(--muted) !important; text-overflow: ellipsis; }
+.cm-props .prop-key:read-only { cursor: default; }
+.cm-props .prop-value { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 26px; }
+.cm-props .prop-input { width: 100%; }
+.cm-props .prop-input[type='number'] { max-width: 180px; }
+.cm-props .prop-input[type='date'] { max-width: 170px; }
+.cm-props .prop-input[type='datetime-local'] { max-width: 230px; }
+.cm-props .prop-input::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+:root:not([data-theme='light']) .cm-props .prop-input { color-scheme: dark; }
+.cm-props .prop-check { margin: 0 6px; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.cm-props .prop-remove { flex: none; width: 24px; height: 26px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; opacity: 0; }
+.cm-props .prop-row:hover .prop-remove, .cm-props .prop-remove:focus-visible { opacity: 1; }
+.cm-props .prop-remove:hover { color: var(--danger, #e5534b); background: var(--bg-hover); }
+
+.cm-props .prop-chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 4px; cursor: text; }
+.cm-props .prop-chip-input { flex: 1; width: auto; min-width: 70px; height: 22px !important; padding: 0 2px !important; border: 0 !important; background: none !important; }
+.prop-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 0 8px; border-radius: 10px; background: var(--bg-hover); border: 1px solid var(--border); font-size: 0.92em; line-height: 1.55; white-space: nowrap; }
+.cm-props .prop-chip { padding-right: 2px; cursor: pointer; }
+.cm-props .prop-chip.tag { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.cm-props .prop-chip-text { overflow: hidden; text-overflow: ellipsis; }
+.cm-props .prop-chip-remove { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0.55; font-size: 13px; line-height: 1; cursor: pointer; }
+.cm-props .prop-chip-remove:hover { opacity: 1; background: var(--bg-hover); }
+
+.prop-raw { margin: 0; padding: 3px 6px; font-family: var(--mono); font-size: 0.86em; line-height: 1.45; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm-props .prop-raw { cursor: help; }
+.cm-props .props-add { margin-top: 4px; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.cm-props .props-add:hover { color: var(--text); background: var(--bg-hover); }
+
+/* --- Okuma görünümü --- */
+.props.props-view { padding: 6px 14px; }
+.props.props-view .prop { align-items: baseline; gap: 12px; padding: 4px 0; }
+.props.props-view .prop + .prop { border-top: 1px solid var(--border); }
+.props.props-view .k { display: inline-flex; align-items: center; gap: 7px; width: 150px; min-width: 0; overflow-wrap: anywhere; }
+.props.props-view .prop-icon { display: inline-flex; flex: none; opacity: 0.75; }
+.props.props-view .v { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.props.props-view .v.empty { color: var(--muted); opacity: 0.6; }
+.props.props-view .prop-check { margin: 0; accent-color: var(--accent); }
+.props.props-view .prop-number { font-variant-numeric: tabular-nums; }
+.props.props-view .prop-raw { padding: 0; }
