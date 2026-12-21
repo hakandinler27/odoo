@@ -25,8 +25,11 @@ export interface MentionHit extends LineHit {
   offset: number;
 }
 export interface GraphData {
-  nodes: { id: string; label: string; exists: boolean }[];
+  nodes: { id: string; label: string; exists: boolean; tags?: string[] }[];
   edges: { source: string; target: string }[];
+  /** Notların bağlandığı not olmayan dosyalar (görseller vb.) ve onlara giden kenarlar. */
+  files?: { id: string; label: string }[];
+  fileEdges?: { source: string; target: string }[];
 }
 export interface PluginInfo {
   id: string;

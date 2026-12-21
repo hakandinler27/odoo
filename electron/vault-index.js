@@ -1,4 +1,5 @@
 import {
+  basename,
   createResolver,
   findMentions,
   fold,
@@ -147,27 +148,33 @@ export class VaultIndex {
       .map(({ path, hits }) => ({ path, hits }));
   }
 
+  /** `files`/`fileEdges`: notların bağlandığı ekler; graf bunları yalnızca istenirse gösterir. */
   graph() {
     const nodes = new Map();
     const edges = new Set();
-    for (const path of this.notes.keys()) nodes.set(path, { id: path, label: noteName(path), exists: true });
+    const files = new Map();
+    const fileEdges = new Set();
+    for (const [path, note] of this.notes) nodes.set(path, { id: path, label: noteName(path), exists: true, tags: note.tags });
     for (const [from, note] of this.notes) {
       for (const l of note.links) {
         const resolved = this.resolve(l.target, from);
-        if (resolved && !isNotePath(resolved)) continue;
+        if (resolved && !isNotePath(resolved)) {
+          files.set(resolved, { id: resolved, label: basename(resolved) });
+          fileEdges.add(from + '\n' + resolved);
+          continue;
+        }
         const id = resolved ?? '?' + fold(l.target);
         if (id === from) continue;
         if (!resolved && !nodes.has(id)) nodes.set(id, { id, label: l.target, exists: false });
         edges.add(from + '\n' + id);
       }
     }
-    return {
-      nodes: [...nodes.values()],
-      edges: [...edges].map((e) => {
+    const pairs = (set) =>
+      [...set].map((e) => {
         const [source, target] = e.split('\n');
         return { source, target };
-      }),
-    };
+      });
+    return { nodes: [...nodes.values()], edges: pairs(edges), files: [...files.values()], fileEdges: pairs(fileEdges) };
   }
 
   /**

@@ -1195,15 +1195,27 @@ function searchFor(query: string) {
 
 async function toggleGraph() {
   if (closeGraph) return hideGraph();
+  await openGraph(false);
+}
+async function openGraph(local: boolean) {
   await save();
   const data = await api.graph();
+  hideGraph();
   $('graph').hidden = false;
   $('graph-btn').classList.add('on');
+  const key = vault ? 'graph:' + vault.root : null;
   closeGraph = showGraph($('graph').querySelector('canvas')!, data, {
     current,
-    onOpen: (node) => void (node.exists ? openNote(node.id) : openLink(node.label, '')),
+    local,
+    settings: key ? { load: () => store.get<unknown>(key, null), save: (value) => store.set(key, value) } : undefined,
+    onOpen: (node) => {
+      if (node.kind === 'tag') return void (hideGraph(), searchFor('tag:' + node.label.slice(1)));
+      if (node.kind === 'attachment') return void api.openFile(node.id);
+      void (node.exists ? openNote(node.id) : openLink(node.label, ''));
+    },
   });
 }
+const localGraph = () => (current ? openGraph(true) : toast('Yerel graf için önce bir not aç.'));
 function hideGraph() {
   closeGraph?.();
   closeGraph = null;
@@ -1299,6 +1311,7 @@ const palette: { id: string; label: string; keys?: string; run: () => unknown }[
   { id: 'switch', label: 'Nota git (hızlı geçiş)', keys: 'Ctrl+O', run: quickSwitch },
   { id: 'search', label: 'Notlarda ara', keys: 'Ctrl+Shift+F', run: () => showSide('search') },
   { id: 'graph', label: 'Graf görünümünü aç / kapat', keys: 'Ctrl+Shift+G', run: toggleGraph },
+  { id: 'graph-local', label: 'Yerel grafı aç', run: localGraph },
   { id: 'tab', label: 'Yeni sekme', keys: 'Ctrl+T', run: addTab },
   { id: 'close-tab', label: 'Sekmeyi kapat', keys: 'Ctrl+W', run: () => closeTab(active) },
   { id: 'close-others', label: 'Diğer sekmeleri kapat', run: () => closeOtherTabs(active) },
