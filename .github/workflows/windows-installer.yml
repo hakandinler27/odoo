@@ -1,9 +1,15 @@
 name: Windows kurulum paketi
 
 # Elle çalıştırma: yalnız derler, kurulum dosyasını "Defter-Kurulum" çıktısı olarak yükler.
-# v* etiketi: ayrıca o etiket için GitHub sürümü (Release) oluşturur; uygulama güncellemeleri oradan alır.
+# v* etiketi ya da elle çalıştırırken "yayinla" işaretliyse: ayrıca GitHub sürümü (Release) oluşturur;
+# uygulama güncellemeleri oradan alır. Elle yayında etiket package.json sürümünden (v<sürüm>) türetilir.
 on:
   workflow_dispatch:
+    inputs:
+      yayinla:
+        description: 'Derlemeyi v<sürüm> etiketiyle Release olarak yayınla'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -13,6 +19,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,8 +29,13 @@ jobs:
           cache: npm
       # Etiket package.json sürümüyle aynı olmalı; yoksa latest.yml yanlış sürümü duyurur.
       - name: Etiket ile sürümü karşılaştır
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: node scripts/check-tag.js # Etiketi GITHUB_REF_NAME ortam değişkeninden okur.
+        id: tag
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.yayinla
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; else tag="v$(node -p "require('./package.json').version")"; fi
+          node scripts/check-tag.js "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm test
       # --publish never: burada hiçbir şey yayınlanmaz; latest.yml ve .blockmap yine de üretilir.
@@ -35,7 +48,7 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
       - name: Sürüm dosyalarını sakla
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.yayinla
         uses: actions/upload-artifact@v4
         with:
           name: surum-dosyalari
@@ -47,7 +60,7 @@ jobs:
 
   # Yazma izni yalnız bu işte; bağımlılık kurmaz, kod çalıştırmaz, yalnız derlenen dosyaları yayınlar.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.yayinla
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -67,6 +80,8 @@ jobs:
       # Taslak değil, yayınlanmış sürüm: electron-updater taslakları ve ön sürümleri görmez.
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.build.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           draft: false
           prerelease: false
           make_latest: 'true'
