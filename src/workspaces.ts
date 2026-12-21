@@ -1,4 +1,4 @@
-// Çalışma alanları: adlandırılmış düzenler (açık sekmeler, yan bölme, görünüm, paneller).
+// Çalışma alanları: adlandırılmış düzenler (açık sekmeler, yan bölmeler, görünüm, paneller).
 // Kasanın içinde, `.defter/workspaces.json` dosyasında durur; saf işlemler shared/workspaces.js içindedir.
 import {
   findWorkspace,
@@ -17,6 +17,9 @@ import { confirmDialog, contextMenu, h, promptText, quickPick, toast } from './u
 export interface Layout {
   tabs: (string | null)[];
   active: number;
+  /** Yan bölmelerdeki notlar, soldan sağa. */
+  sides: string[];
+  /** İlk yan bölme: eski sürümlerin okuyabilmesi için yazılmaya devam eder. */
   side: string | null;
   mode: string;
   hideLeft: boolean;
@@ -95,7 +98,7 @@ export function createWorkspaces(host: WorkspacesHost) {
       'div',
       {
         className: 'tree-row ws-row',
-        title: `${w.name}\n${tabs} sekme${w.side ? ' + yan bölme' : ''}\nYüklemek için tıkla`,
+        title: `${w.name}\n${tabs} sekme${w.sides.length > 1 ? ` + ${w.sides.length} yan bölme` : w.sides.length ? ' + yan bölme' : ''}\nYüklemek için tıkla`,
         dataset: { name: w.name },
         onclick: () => void load(w),
         oncontextmenu: (e: MouseEvent) =>

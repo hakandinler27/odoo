@@ -56,8 +56,21 @@ const newTab = (path: string | null = null): Tab => ({ path, state: null, scroll
 
 const api = window.api;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+/**
+ * Ek pencere ("Yeni pencerede aç"): aynı kasada, yalnız `note` sorgusundaki dosyayla açılan tam bir
+ * uygulama örneği. Ana pencerenin oturumunu (sekmeler, yan bölmeler, panel düzeni) okumaz ve yazmaz.
+ */
+const query = new URLSearchParams(location.search);
+const POPOUT = query.get('popout') === '1' ? { note: query.get('note') } : null;
+/** Ek pencerede yalnız bellekte tutulan anahtarlar; `:` ile bitenler kasa köküyle devam eder. */
+const WINDOW_KEYS = ['tabs:', 'side:', 'sides:', 'recent:', 'hideLeft', 'hideRight', 'leftW', 'rightW', 'paneW', 'sideW', 'mode', 'expanded'];
+const windowOnly = (key: string) => !!POPOUT && WINDOW_KEYS.some((k) => (k.endsWith(':') ? key.startsWith(k) : key === k));
+// Ek pencere kenar panelleri kapalı başlar; oturum anahtarları (tabs:, side:, sides:) hiç okunmaz.
+const local = new Map<string, unknown>(POPOUT ? [['hideLeft', true], ['hideRight', true]] : []);
 const store = {
   get: <T>(key: string, fallback: T): T => {
+    if (local.has(key)) return local.get(key) as T;
+    if (POPOUT && /^(tabs|sides?):/.test(key)) return fallback;
     try {
       const raw = localStorage.getItem(key);
       return raw == null ? fallback : (JSON.parse(raw) as T);
@@ -65,7 +78,7 @@ const store = {
       return fallback;
     }
   },
-  set: (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value)),
+  set: (key: string, value: unknown) => (windowOnly(key) ? void local.set(key, value) : localStorage.setItem(key, JSON.stringify(value))),
 };
 
 let vault: VaultInfo | null = null;
@@ -78,12 +91,28 @@ const noteCache = new Map<string, Promise<string | null>>();
 let current: string | null = null;
 let dirty = false;
 let saving: Promise<void> = Promise.resolve();
-/** Yan bölme: ana bölmenin yanında ikinci bir editör; kendi notu, kaydı ve geri geçmişi vardır. */
-let side: { path: string; back: string[] } | null = null;
-let sideDirty = false;
-let sideSaving: Promise<void> = Promise.resolve();
+/** Yan bölme: ana bölmenin yanında ek bir editör; kendi notu, kaydı ve geri geçmişi vardır. */
+interface SidePane {
+  el: HTMLElement;
+  title: HTMLElement;
+  state: HTMLElement;
+  backBtn: HTMLButtonElement;
+  editor: Editor;
+  /** Açık not; null ise bölme kapalıdır (gizli, yeniden kullanılmayı bekler). */
+  path: string | null;
+  back: string[];
+  dirty: boolean;
+  saving: Promise<void>;
+  scheduleSave: () => void;
+}
+const MAX_SIDES = 3;
+/** Açık yan bölmeler, soldan sağa. Kapalı olanlar `idleSides` içinde bekler. */
+let sides: SidePane[] = [];
+const idleSides: SidePane[] = [];
 /** Komutların (şablon ekle, blok bağlantısı) hangi bölmeye uygulanacağı: en son odaklanılan. */
-let lastPane: 'main' | 'side' = 'main';
+let lastPane: 'main' | SidePane = 'main';
+/** En son odaklanılan yan bölme: sınır dolunca yeni not buna açılır. */
+let lastSide: SidePane | null = null;
 let mode: Mode = store.get<Mode>('mode', 'live');
 if (!MODES.includes(mode)) mode = 'live';
 if (prefs().defaultMode !== 'last') mode = prefs().defaultMode as Mode; // Ayarlardaki başlangıç görünümü
@@ -101,16 +130,21 @@ $('empty-logo').innerHTML = logo('logo-empty');
 type Editor = ReturnType<typeof createEditor>;
 
 /** Bir bölmenin editörü için uygulama bağlantıları. path: o bölmede açık olan not. */
-function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof createEditor>[1] {
-  const path = () => (isSide ? side?.path : current) ?? '';
+function hostFor(pane: SidePane | null, onChange: () => void): Parameters<typeof createEditor>[1] {
+  const path = () => (pane ? pane.path : current) ?? '';
   return {
     completions: () => completions,
     anchors: (target) => anchorsOf(target ? resolve(target, path()) : path()),
     resolve: (target) => resolve(target, path()),
-    // Yan bölmedeki bağlantı yan bölmede açılır; Ctrl ile ana bölmede yeni sekmeye, Alt ile yan bölmeye.
-    openLink: (target, inNewTab, inSide) =>
-      void (inSide || (isSide && !inNewTab) ? openSideLink(target, path()) : openLink(target, path(), inNewTab)),
-    openUrl: (href, inNewTab) => openHref(href, inNewTab, path(), isSide && !inNewTab),
+    // Yan bölmedeki bağlantı aynı bölmede açılır; Ctrl ile ana bölmede yeni sekmeye, Alt ile (yeni) yan
+    // bölmeye, Ctrl+Alt ile yeni pencereye.
+    openLink(target, inNewTab, inSide) {
+      if (inNewTab && inSide) void popOutLink(target, path());
+      else if (inSide) void openSideLink(target, path());
+      else if (pane && !inNewTab) void openSideLink(target, path(), pane);
+      else void openLink(target, path(), inNewTab);
+    },
+    openUrl: (href, inNewTab) => openHref(href, inNewTab, path(), inNewTab ? null : pane),
     imageUrl(target) {
       if (/^https?:/i.test(target)) return target;
       let decoded = target;
@@ -164,46 +198,136 @@ async function anchorsOf(path: string | null) {
 
 const editor: Editor = createEditor(
   $('editor'),
-  hostFor(false, () => {
+  hostFor(null, () => {
     dirty = true;
     setSaveState('•', 'Kaydedilmemiş değişiklik var');
     $('tabs').querySelector('.tab.active')?.classList.add('dirty');
     scheduleSave();
     schedulePreview();
     notifyChange();
-    // Aynı not yan bölmede de açıksa orası da anında güncellenir.
-    if (side && side.path === current) sideEditor.sync(editor.text());
+    // Aynı not yan bölmelerde de açıksa oralar da anında güncellenir.
+    if (current) syncSides(current, editor.text(), null);
   }),
 );
-const sideEditor: Editor = createEditor(
-  $('side-editor'),
-  hostFor(true, () => {
-    sideDirty = true;
-    setSideState('•');
-    scheduleSideSave();
-    if (side && side.path === current) {
-      editor.sync(sideEditor.text());
-      schedulePreview();
-    }
-  }),
-);
+/** Aynı notu gösteren öteki yan bölmelere metni yansıtır (except: değişikliğin yapıldığı bölme). */
+function syncSides(path: string, text: string, except: SidePane | null) {
+  for (const s of sides) if (s !== except && s.path === path) s.editor.sync(text);
+}
+
+/** Yeni bir yan bölme (başlık çubuğu + editör) kurar; gizli başlar, openSide gösterir. */
+function createSidePane(): SidePane {
+  const btn = (cls: string, name: string, title: string, run: () => void) => {
+    const b = h('button', { className: 'icon-btn ' + cls, title, onclick: run });
+    b.append(icon(name));
+    return b;
+  };
+  const open = () => sides.includes(pane);
+  const backBtn = btn('side-back', 'arrow-left', 'Yan bölmede geri', () => {
+    const prev = pane.back.pop();
+    if (prev) void openSide(prev, { pane, history: false });
+  });
+  const title = h('span', { className: 'side-title', onclick: () => pane.path && void openNote(pane.path) });
+  const state = h('span', { className: 'side-state' });
+  const resizer = h('div', { className: 'resizer', dataset: { side: 'pane' } });
+  const host = h('div', { className: 'side-editor' });
+  const el = h(
+    'section',
+    { className: 'side-pane', hidden: true },
+    resizer,
+    h(
+      'header',
+      {},
+      backBtn,
+      title,
+      state,
+      btn('side-main', 'arrow-right', 'Ana bölmede sekme olarak aç', () => pane.path && void openNote(pane.path, { newTab: true })),
+      btn('side-popout', 'window', 'Yeni pencerede aç', () => pane.path && void popOut(pane.path)),
+      btn('side-swap', 'swap', 'Ana bölmedeki notla yer değiştir', () => void swapSide(pane)),
+      btn('side-close', 'x', 'Yan bölmeyi kapat', () => closeSide(pane)),
+    ),
+    host,
+  );
+  const pane: SidePane = {
+    el,
+    title,
+    state,
+    backBtn,
+    editor: null as unknown as Editor,
+    path: null,
+    back: [],
+    dirty: false,
+    saving: Promise.resolve(),
+    scheduleSave: autosave(() => void saveSide(pane)),
+  };
+  pane.editor = createEditor(
+    host,
+    hostFor(pane, () => {
+      if (!pane.path) return;
+      pane.dirty = true;
+      setSideState(pane, '•');
+      pane.scheduleSave();
+      const text = pane.editor.text();
+      syncSides(pane.path, text, pane);
+      if (pane.path === current) {
+        editor.sync(text);
+        schedulePreview();
+      }
+    }),
+  );
+  el.addEventListener('focusin', () => open() && setPane(pane));
+  // Tutamaç bölmenin sol kenarındadır: ilk bölmede ana bölmeyle, ötekilerde soldaki yan bölmeyle paylaşılır.
+  dragResize(resizer, () => {
+    const i = sides.indexOf(pane);
+    const widths = sides.map((s) => s.el.getBoundingClientRect().width);
+    return (ev) => {
+      if (i < 0) return;
+      const rect = pane.el.getBoundingClientRect();
+      const left = i > 0 ? sides[i - 1].el.getBoundingClientRect().left : $('stage').getBoundingClientRect().left;
+      const room = rect.right - left - (i > 0 ? MIN_SIDE_W : 200);
+      const w = Math.round(Math.min(Math.max(rect.right - ev.clientX, MIN_SIDE_W), Math.max(room, MIN_SIDE_W)));
+      const next = [...widths];
+      if (i > 0) next[i - 1] = Math.round(widths[i - 1] + widths[i] - w);
+      next[i] = w;
+      store.set('sideW', next);
+      layoutSides();
+    };
+  });
+  const p = prefs();
+  pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
+  pane.editor.setLive(mode !== 'edit');
+  return pane;
+}
+const MIN_SIDE_W = 200;
+/** Yan bölme genişlikleri sıraya göre saklanır (birinci, ikinci…); eski tek `paneW` değeri ilk bölmeye geçer. */
+function layoutSides() {
+  const widths = store.get<number[]>('sideW', []);
+  for (const [i, s] of sides.entries()) {
+    const w = Number(widths[i]) || (i === 0 ? store.get('paneW', 440) : 380);
+    s.el.style.flexBasis = Math.max(w, MIN_SIDE_W) + 'px';
+  }
+}
+
 $('editor').addEventListener('focusin', () => setPane('main'));
-$('side-pane').addEventListener('focusin', () => setPane('side'));
-function setPane(pane: 'main' | 'side') {
+function setPane(pane: 'main' | SidePane) {
   lastPane = pane;
-  $('side-pane').classList.toggle('focused', pane === 'side');
+  if (pane !== 'main') lastSide = pane;
+  for (const s of [...sides, ...idleSides]) s.el.classList.toggle('focused', s === pane);
 }
 /** Ayarlardaki editör seçeneklerini ve klasör adlarını uygular (açılışta ve her değişiklikte). */
 function applyPrefs() {
   const p = prefs();
   TEMPLATE_DIR = p.templateDir;
   DAILY_DIR = p.dailyDir;
-  for (const ed of [editor, sideEditor]) ed.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
+  for (const ed of [editor, ...[...sides, ...idleSides].map((s) => s.editor)]) ed.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
 }
 applyPrefs();
-/** Komutların uygulanacağı bölme: yan bölme açıksa ve en son oraya odaklanıldıysa orası. */
-const activePane = () =>
-  side && lastPane === 'side' ? { editor: sideEditor, path: side.path as string | null } : { editor, path: current };
+// Gizli bir bölme baştan hazır durur (ilk açılışta yeniden kullanılır).
+idleSides.push(createSidePane());
+$('stage-row').append(idleSides[0].el);
+renderSides();
+/** Komutların uygulanacağı bölme: en son bir yan bölmeye odaklanıldıysa (ve hâlâ açıksa) orası, yoksa ana bölme. */
+const activePane = (): { editor: Editor; path: string | null } =>
+  lastPane !== 'main' && sides.includes(lastPane) ? { editor: lastPane.editor, path: lastPane.path } : { editor, path: current };
 const plugins = createPlugins({
   notes: () => snap.notes,
   read: (path) => (path === current ? Promise.resolve(editor.text()) : api.readNote(path)),
@@ -231,7 +355,7 @@ const notifyChange = debounce(() => plugins.emit('note-change', current), 250);
 const rerender = debounce(() => {
   snapVersion++;
   editor.refreshLinks();
-  sideEditor.refreshLinks();
+  for (const s of sides) s.editor.refreshLinks();
   renderPreview();
   canvasView.refresh();
 }, 0);
@@ -300,30 +424,19 @@ function applyLayout() {
   app.classList.toggle('no-right', store.get('hideRight', false));
   app.style.setProperty('--left-w', store.get('leftW', 264) + 'px');
   app.style.setProperty('--right-w', store.get('rightW', 264) + 'px');
-  app.style.setProperty('--pane-w', store.get('paneW', 440) + 'px');
   $('toggle-left').classList.toggle('on', !store.get('hideLeft', false));
   $('toggle-right').classList.toggle('on', !store.get('hideRight', false));
 }
 $('toggle-left').onclick = () => (store.set('hideLeft', !store.get('hideLeft', false)), applyLayout());
 $('toggle-right').onclick = () => (store.set('hideRight', !store.get('hideRight', false)), applyLayout());
 
-for (const handle of document.querySelectorAll<HTMLElement>('.resizer')) {
+/** Sürükleme tutamacı: begin sürükleme başlarken çağrılır ve fare hareketlerini işleyecek işlevi döndürür. */
+function dragResize(handle: HTMLElement, begin: () => (ev: MouseEvent) => void) {
   handle.addEventListener('mousedown', (e) => {
     e.preventDefault();
-    const where = handle.dataset.side;
-    const left = where === 'left';
+    const move = begin();
     handle.classList.add('active');
     $('app').classList.add('resizing');
-    const move = (ev: MouseEvent) => {
-      if (where === 'pane') {
-        const row = $('stage-row').getBoundingClientRect();
-        store.set('paneW', Math.round(Math.min(Math.max(row.right - ev.clientX, 240), row.width - 280)));
-        return applyLayout();
-      }
-      const w = Math.round(Math.min(Math.max(left ? ev.clientX : window.innerWidth - ev.clientX, 180), 520));
-      store.set(left ? 'leftW' : 'rightW', w);
-      applyLayout();
-    };
     const up = () => {
       handle.classList.remove('active');
       $('app').classList.remove('resizing');
@@ -332,6 +445,14 @@ for (const handle of document.querySelectorAll<HTMLElement>('.resizer')) {
     };
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
+  });
+}
+for (const handle of document.querySelectorAll<HTMLElement>('#left > .resizer, #right > .resizer')) {
+  const left = handle.dataset.side === 'left';
+  dragResize(handle, () => (ev) => {
+    const w = Math.round(Math.min(Math.max(left ? ev.clientX : window.innerWidth - ev.clientX, 180), 520));
+    store.set(left ? 'leftW' : 'rightW', w);
+    applyLayout();
   });
 }
 applyLayout();
@@ -345,35 +466,37 @@ function setSaveState(text: string, title = '', error = false) {
   el.classList.toggle('error', error);
 }
 
-/** İki bölmeyi de kaydeder. */
-const save = (): Promise<void> => Promise.all([saveMain(), saveSide(), canvasView.save()]).then(() => {});
+/** Bütün bölmeleri (ana, yan bölmeler, canvas) kaydeder. */
+const save = (): Promise<void> => Promise.all([saveMain(), ...sides.map(saveSide), canvasView.save()]).then(() => {});
 
-function setSideState(text: string, title = '') {
-  $('side-state').textContent = text;
-  $('side-state').title = title;
+function setSideState(pane: SidePane, text: string, title = '') {
+  pane.state.textContent = text;
+  pane.state.title = title;
 }
 
-function saveSide(): Promise<void> {
-  if (!sideDirty || !side) return sideSaving;
-  const path = side.path;
-  const text = sideEditor.text();
-  sideDirty = false;
-  sideSaving = sideSaving
+function saveSide(pane: SidePane): Promise<void> {
+  if (!pane.dirty || !pane.path) return pane.saving;
+  const path = pane.path;
+  const text = pane.editor.text();
+  pane.dirty = false;
+  pane.saving = pane.saving
     .then(() => api.writeNote(path, text))
     .then(
       () => {
         noteCache.delete(path);
-        if (!sideDirty) setSideState('');
+        if (!pane.dirty) setSideState(pane, '');
       },
       (err) => {
-        sideDirty = true;
-        setSideState('!', message(err));
+        // Bölme bu arada kapandıysa ya da başka nota geçtiyse işaretlenecek bir şey kalmamıştır.
+        if (pane.path === path) {
+          pane.dirty = true;
+          setSideState(pane, '!', message(err));
+        }
         toast(`Kaydedilemedi: ${message(err)}`, 'error');
       },
     );
-  return sideSaving;
+  return pane.saving;
 }
-const scheduleSideSave = autosave(() => void saveSide());
 
 function saveMain(): Promise<void> {
   if (!dirty || !current) return saving;
@@ -457,6 +580,7 @@ function renderTabs() {
           oncontextmenu: (e: MouseEvent) =>
             contextMenu(e, [
               t.path ? { label: 'Yan bölmede aç', run: () => void openSide(t.path!) } : null,
+              t.path ? { label: 'Yeni pencerede aç', run: () => void popOut(t.path!) } : null,
               { label: 'Sekmeyi kapat', run: () => void closeTab(i) },
               { label: 'Diğer sekmeleri kapat', run: () => void closeOtherTabs(i) },
             ]),
@@ -509,6 +633,7 @@ async function showActive(text?: string) {
   $('empty').hidden = !!t.path;
   $('note-dir').textContent = t.path && dirname(t.path) ? dirname(t.path) + ' / ' : '';
   $('note-title').textContent = t.path ? noteName(t.path) : '';
+  if (POPOUT && vault) document.title = `${t.path ? noteName(t.path) + ' — ' : ''}${vault.name} — Defter`;
   setSaveState('');
   updateNav();
   renderTabs();
@@ -675,86 +800,175 @@ async function copyBlockLink() {
   toast(`Kopyalandı: ${link}`);
 }
 
-// ---------- Yan bölme ----------
+// ---------- Yan bölmeler ----------
 
-function renderSideHeader() {
-  $('side-pane').hidden = !side;
-  $('side-btn').classList.toggle('on', !!side);
-  if (vault) store.set('side:' + vault.root, side?.path ?? null);
-  if (!side) return setPane('main');
-  $('side-title').textContent = noteName(side.path);
-  $('side-title').title = `${side.path}\nAna bölmede açmak için tıkla`;
-  $<HTMLButtonElement>('side-back').disabled = !side.back.length;
-}
-
-/** Notu yan bölmede açar. line verilirse imleç o satıra gider. */
-async function openSide(path: string, line = -1, history = true) {
-  if (isCanvasPath(path)) return toast('Canvas yan bölmede açılamaz.');
-  if (isMediaPath(path)) return toast('Bu dosya yan bölmede açılamaz.');
-  await saveSide();
-  if (side?.path !== path) {
-    // Not ana bölmede de açıksa oradaki (belki henüz kaydedilmemiş) metin esas alınır.
-    const text = path === current ? editor.text() : await api.readNote(path).catch(() => null);
-    if (text == null) return toast(`Açılamadı: ${path}`, 'error');
-    if (side && history) side.back.push(side.path);
-    side = { path, back: side?.back ?? [] };
-    sideDirty = false;
-    setSideState('');
-    renderSideHeader();
-    sideEditor.load(text);
+/**
+ * Başlıkları, genişlikleri ve oturum kaydını açık bölmelere göre günceller. İlk bölmenin öğeleri eski
+ * tek bölmeli düzendeki kimlikleri (#side-pane, #side-editor…) taşır; hiç bölme yokken gizli bir bölme taşır.
+ */
+function renderSides(persist = true) {
+  $('side-btn').classList.toggle('on', !!sides.length);
+  if (persist && vault) store.set('sides:' + vault.root, sides.map((s) => s.path));
+  for (const s of sides) {
+    s.el.hidden = false;
+    s.title.textContent = noteName(s.path!);
+    s.title.title = `${s.path}\nAna bölmede açmak için tıkla`;
+    s.backBtn.disabled = !s.back.length;
   }
-  renderSideHeader();
-  if (line >= 0) sideEditor.gotoLine(line);
+  for (const s of idleSides) s.el.hidden = true;
+  const all = [...sides, ...idleSides];
+  const ids: [string, (s: SidePane) => Element | null][] = [
+    ['side-pane', (s) => s.el],
+    ['side-title', (s) => s.title],
+    ['side-state', (s) => s.state],
+    ['side-back', (s) => s.backBtn],
+    ['side-editor', (s) => s.el.querySelector('.side-editor')],
+    ['side-swap', (s) => s.el.querySelector('.side-swap')],
+    ['side-close', (s) => s.el.querySelector('.side-close')],
+  ];
+  for (const [id, of] of ids) {
+    for (const [i, s] of all.entries()) {
+      const el = of(s)!;
+      if (i === 0) el.id = id;
+      else el.removeAttribute('id');
+    }
+  }
+  layoutSides();
+  if (lastPane !== 'main' && !sides.includes(lastPane)) setPane('main');
 }
 
-function closeSide() {
-  void saveSide();
-  side = null;
-  sideDirty = false;
-  renderSideHeader();
+/** Not açıksa (ana bölmede ya da bir yan bölmede) oradaki, belki henüz kaydedilmemiş metni verir. */
+function liveText(path: string): string | null {
+  if (path === current) return editor.text();
+  return sides.find((s) => s.path === path)?.editor.text() ?? null;
 }
 
-/** Yan bölmedeki not diskte değiştiyse (ve burada kaydedilmemiş değişiklik yoksa) yeniden yükler. */
-async function reloadSideIfChanged() {
-  if (!side || sideDirty || side.path === current) return;
-  const path = side.path;
-  const text = await api.readNote(path).catch(() => null);
-  if (text == null || side?.path !== path || sideDirty || text === sideEditor.text()) return;
-  sideEditor.replace(text);
+/**
+ * Notu yan bölmede açar. pane verilirse o bölmede (bölme içi gezinme); verilmezse yer varsa yeni bir
+ * bölmede, sınır doluysa en son odaklanılan bölmede. Not zaten bir yan bölmede açıksa o bölme kullanılır;
+ * fresh (düğmeye Ctrl ile tıklama) aynı notu ikinci bir bölmede açmaya izin verir.
+ */
+async function openSide(
+  path: string,
+  opts: { line?: number; history?: boolean; pane?: SidePane | null; fresh?: boolean } = {},
+): Promise<SidePane | null> {
+  if (isCanvasPath(path)) return toast('Canvas yan bölmede açılamaz.'), null;
+  if (isMediaPath(path)) return toast('Bu dosya yan bölmede açılamaz.'), null;
+  const reusable = () => (lastSide && sides.includes(lastSide) ? lastSide : (sides.at(-1) ?? null));
+  let pane = opts.pane && sides.includes(opts.pane) ? opts.pane : null;
+  if (!pane && !opts.fresh) pane = sides.find((s) => s.path === path) ?? null;
+  if (!pane && sides.length >= MAX_SIDES) pane = reusable();
+  if (pane) await saveSide(pane);
+  if (!pane || pane.path !== path) {
+    // Not başka bir bölmede de açıksa oradaki (belki henüz kaydedilmemiş) metin esas alınır.
+    const text = liveText(path) ?? (await api.readNote(path).catch(() => null));
+    if (text == null) return toast(`Açılamadı: ${path}`, 'error'), null;
+    // Beklerken bölme kapanmış ya da sınır dolmuş olabilir.
+    if (pane && !sides.includes(pane)) pane = null;
+    if (!pane && sides.length >= MAX_SIDES) pane = reusable();
+    if (pane) {
+      if (opts.history !== false && pane.path) pane.back.push(pane.path);
+    } else {
+      pane = idleSides.shift() ?? createSidePane();
+      (sides.at(-1)?.el ?? $('stage')).after(pane.el);
+      sides.push(pane);
+      pane.back = [];
+    }
+    pane.path = path;
+    pane.dirty = false;
+    setSideState(pane, '');
+    renderSides();
+    pane.editor.load(text);
+  }
+  renderSides();
+  if (opts.line != null && opts.line >= 0) pane.editor.gotoLine(opts.line);
+  return pane;
 }
 
-async function openSideLink(raw: string, from: string) {
+/** Bölmeyi kapatır (önce kaydeder). Bölme atılmaz; gizlenip sonraki açılışta yeniden kullanılır. */
+function closeSide(pane: SidePane | null = activeSide(), persist = true) {
+  if (!pane || !sides.includes(pane)) return;
+  void saveSide(pane);
+  sides = sides.filter((s) => s !== pane);
+  pane.path = null;
+  pane.dirty = false;
+  pane.back = [];
+  setSideState(pane, '');
+  pane.editor.load('');
+  idleSides.push(pane);
+  $('stage-row').append(pane.el); // Açık bölmelerin sağına, gizli olarak.
+  if (lastSide === pane) lastSide = null;
+  renderSides(persist);
+}
+function closeAllSides() {
+  for (const s of [...sides]) closeSide(s);
+}
+/** Komutların hedef aldığı yan bölme: en son odaklanılan, yoksa en sağdaki. */
+function activeSide(): SidePane | null {
+  if (lastPane !== 'main' && sides.includes(lastPane)) return lastPane;
+  return lastSide && sides.includes(lastSide) ? lastSide : (sides.at(-1) ?? null);
+}
+
+/**
+ * Yan bölmelerdeki notlar diskte değiştiyse yeniden yükler (only verilirse yalnız o yollar). Ana bölmede
+ * de açık olan notu reloadIfChanged yönetir; notu gösteren bölmelerden birinde kaydedilmemiş değişiklik
+ * varsa hiçbirine dokunulmaz (bölmeler birbirinden ayrışmasın).
+ */
+async function reloadSidesIfChanged(only?: string[]) {
+  const paths = [...new Set(sides.map((s) => s.path!))].filter((p) => p !== current && (!only || only.includes(p)));
+  await Promise.all(
+    paths.map(async (path) => {
+      const showing = () => sides.filter((s) => s.path === path);
+      if (showing().some((s) => s.dirty)) return;
+      const text = await api.readNote(path).catch(() => null);
+      if (text == null || path === current || showing().some((s) => s.dirty)) return;
+      for (const s of showing()) if (s.editor.text() !== text) s.editor.replace(text);
+    }),
+  );
+}
+
+async function openSideLink(raw: string, from: string, pane: SidePane | null = null) {
   const { target, heading } = splitLink(raw);
   const resolved = target ? resolve(target, from) : from;
   if (!resolved || isMediaPath(resolved)) return openLink(raw, from);
   if (!isNotePath(resolved)) return void api.openFile(resolved);
-  await openSide(resolved);
-  const line = heading ? locate(sideEditor.text(), heading) : null;
-  if (line != null) sideEditor.gotoLine(line);
+  const shown = await openSide(resolved, { pane });
+  if (!shown) return;
+  const line = heading ? locate(shown.editor.text(), heading) : null;
+  if (line != null) shown.editor.gotoLine(line);
 }
 
-async function swapSide() {
-  if (!side) return;
-  const [inSide, inMain] = [side.path, current];
+/** Yan bölmedeki notla ana bölmedeki not yer değiştirir. */
+async function swapSide(pane: SidePane | null = activeSide()) {
+  if (!pane?.path) return;
+  const [inSide, inMain] = [pane.path, current];
   await openNote(inSide);
-  if (inMain) await openSide(inMain, -1, false);
+  if (inMain) await openSide(inMain, { pane, history: false });
 }
 
-$('side-btn').onclick = () => (side ? closeSide() : current ? void openSide(current) : toast('Önce bir not aç.'));
-$('side-close').onclick = closeSide;
-$('side-swap').onclick = () => void swapSide();
-$('side-title').onclick = () => side && void openNote(side.path);
-$('side-back').onclick = () => {
-  const prev = side?.back.pop();
-  if (prev) void openSide(prev, -1, false);
-};
+// Ctrl ile tıklanınca not zaten bir yan bölmede açık olsa bile yeni bir bölme açılır.
+$('side-btn').onclick = (e) => (current ? void openSide(current, { fresh: e.ctrlKey || e.metaKey }) : toast('Önce bir not aç.'));
 
+// ---------- Ek pencere ----------
+
+/** Dosyayı (not, canvas, ek dosya) aynı kasada ayrı bir pencerede açar. */
+async function popOut(path: string) {
+  await save(); // Yeni pencere diskteki hâli okur.
+  await api.popout(path).catch((err) => toast(message(err), 'error'));
+}
+async function popOutLink(raw: string, from: string) {
+  const { target } = splitLink(raw);
+  const resolved = target ? resolve(target, from) : from;
+  if (resolved && (isNotePath(resolved) || isCanvasPath(resolved) || isMediaPath(resolved))) return popOut(resolved);
+  return openLink(raw, from, true);
+}
 
 // ---------- Not gömme ----------
 
 function readCached(path: string) {
   if (path === current) return Promise.resolve<string | null>(editor.text());
-  if (path === side?.path) return Promise.resolve<string | null>(sideEditor.text());
+  const open = sides.find((s) => s.path === path);
+  if (open) return Promise.resolve<string | null>(open.editor.text());
   let hit = noteCache.get(path);
   if (!hit) noteCache.set(path, (hit = api.readNote(path).catch(() => null)));
   return hit;
@@ -803,7 +1017,7 @@ async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
 }
 
 /** Markdown bağlantısı: web adresi tarayıcıda, diğerleri not olarak açılır. */
-function openHref(href: string, inNewTab = false, from = current ?? '', toSide = false) {
+function openHref(href: string, inNewTab = false, from = current ?? '', toSide: SidePane | boolean | null = null) {
   if (/^(https?|mailto):/i.test(href)) return void api.openExternal(href);
   if (!href || href.startsWith('#')) return;
   let decoded = href;
@@ -811,7 +1025,7 @@ function openHref(href: string, inNewTab = false, from = current ?? '', toSide =
     decoded = decodeURI(href);
   } catch {}
   const raw = decoded.replace(/\.md$/i, '');
-  if (toSide) void openSideLink(raw, from);
+  if (toSide) void openSideLink(raw, from, toSide === true ? null : toSide);
   else void openLink(raw, from, inNewTab);
 }
 
@@ -832,8 +1046,8 @@ const schedulePreview = debounce(renderPreview, 120);
 /** İşlenmiş Markdown içindeki tıklamalar (önizleme ve gömülü notlar). */
 function onRenderedClick(e: MouseEvent) {
   const el = e.target as HTMLElement;
-  const inSide = !!el.closest('#side-pane');
-  const from = el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (inSide ? side?.path : current) ?? '';
+  const inSide = sideOf(el);
+  const from = el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (inSide ? inSide.path : current) ?? '';
   if (el instanceof HTMLInputElement && el.type === 'checkbox') {
     e.preventDefault();
     if (inSide || el.closest('.embed')) return; // Gömülü notlar salt okunurdur.
@@ -846,14 +1060,22 @@ function onRenderedClick(e: MouseEvent) {
   e.preventDefault();
   e.stopPropagation();
   const inNewTab = e.ctrlKey || e.metaKey;
+  // Yan bölmedeki bağlantı aynı bölmede, Alt ile (yeni) yan bölmede, Ctrl+Alt ile yeni pencerede açılır.
   const toSide = e.altKey || (inSide && !inNewTab);
+  const pane = e.altKey ? null : inSide;
   if (link.classList.contains('wikilink')) {
     if (link.dataset.target == null) return;
-    if (toSide) void openSideLink(link.dataset.target, from);
+    if (inNewTab && e.altKey) void popOutLink(link.dataset.target, from);
+    else if (toSide) void openSideLink(link.dataset.target, from, pane);
     else void openLink(link.dataset.target, from, inNewTab);
     return;
   }
-  openHref(link.getAttribute('href') ?? '', inNewTab, from, toSide);
+  openHref(link.getAttribute('href') ?? '', inNewTab, from, toSide ? (pane ?? true) : null);
+}
+/** Öğeyi içeren açık yan bölme (yoksa null). */
+function sideOf(el: Element): SidePane | null {
+  const host = el.closest('.side-pane');
+  return host ? (sides.find((s) => s.el === host) ?? null) : null;
 }
 $('preview').addEventListener('click', onRenderedClick);
 // Tablo görünümü (```tablo blokları, src/tableview.ts): not açma ve hücre yazmadan önce kaydetme.
@@ -866,7 +1088,7 @@ initTableView({
 
 // Bağlantı üzerinde beklenince hedef notun önizleme kartı (src/hover.ts).
 setupHover({
-  from: (el) => el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (el.closest('#side-pane') ? side?.path : current) ?? '',
+  from: (el) => el.closest<HTMLElement>('[data-path]')?.dataset.path ?? (sideOf(el) ? sideOf(el)!.path : current) ?? '',
   async load(raw, from) {
     const { target, heading } = splitLink(raw);
     const path = target ? resolve(target, from) : from;
@@ -892,7 +1114,8 @@ function setMode(next: Mode) {
   store.set('mode', mode);
   $('workspace').className = 'mode-' + mode;
   editor.setLive(mode === 'live');
-  sideEditor.setLive(mode !== 'edit'); // Yan bölme canlı önizlemededir; yalnız "Kaynak" görünümünde ham kalır.
+  // Yan bölmeler canlı önizlemededir; yalnız "Kaynak" görünümünde ham kalır.
+  for (const s of [...sides, ...idleSides]) s.editor.setLive(mode !== 'edit');
   for (const b of $('mode-btns').querySelectorAll('button')) b.classList.toggle('active', b.dataset.mode === mode);
   renderPreview();
   if (mode !== 'preview' && current) editor.focus();
@@ -997,6 +1220,7 @@ function entryMenu(e: MouseEvent, n: TreeNode) {
   contextMenu(e, [
     n.type === 'file' ? { label: 'Yeni sekmede aç', run: () => void openNote(n.path, { newTab: true }) } : null,
     n.type === 'file' ? { label: 'Yan bölmede aç', run: () => void openSide(n.path) } : null,
+    n.type === 'file' ? { label: 'Yeni pencerede aç', run: () => void popOut(n.path) } : null,
     { label: 'Burada yeni not', run: () => void newNote(dir) },
     { label: 'Burada yeni canvas', run: () => void newCanvas(dir) },
     { label: 'Burada yeni klasör', run: () => void newFolder(dir) },
@@ -1071,7 +1295,10 @@ async function movePath(from: string, to: string) {
   // Etkin sekme canvas ise (current boşken) yolu burada uyarlanır.
   const canvasMoved = !current && !!tab().path && remap(tab().path!) !== tab().path;
   if (canvasMoved) tab().path = remap(tab().path!);
-  if (side) side = { path: remap(side.path), back: side.back.map(remap) };
+  for (const s of sides) {
+    s.path = remap(s.path!);
+    s.back = s.back.map(remap);
+  }
   for (const d of [...expanded]) if (remap(d) !== d) (expanded.delete(d), expanded.add(remap(d)));
   for (let d = dirname(to); d; d = dirname(d)) expanded.add(d);
   store.set('expanded', [...expanded]);
@@ -1082,7 +1309,7 @@ async function movePath(from: string, to: string) {
   else if (canvasMoved) await showActive();
   else await reloadIfChanged();
   await canvasView.reloadIfChanged();
-  await reloadSideIfChanged();
+  await reloadSidesIfChanged();
 }
 
 async function renameEntry(path: string, isFile: boolean) {
@@ -1099,7 +1326,7 @@ async function deleteEntry(n: TreeNode) {
   if (!(await confirmDialog(`${what} çöp kutusuna taşınsın mı?`, 'Çöp kutusuna taşı'))) return;
   const gone = (p: string | null) => !!p && (p === n.path || p.startsWith(n.path + '/'));
   if (gone(current)) dirty = false;
-  if (gone(side?.path ?? null)) sideDirty = false;
+  for (const s of sides) if (gone(s.path)) s.dirty = false;
   if (gone(canvasView.path())) canvasView.discard();
   try {
     await api.remove(n.path);
@@ -1190,7 +1417,7 @@ async function renderUnlinked() {
 
 /** `from` notundaki tek bir anmayı `target` notuna giden bağlantıya çevirir. */
 async function linkMention(target: string, from: string, hit: MentionHit) {
-  const stale = dirty || sideDirty;
+  const stale = dirty || sides.some((s) => s.dirty);
   await save(); // Not açık ve kaydedilmemişse diskteki hâli eskidir; önce yaz.
   if (stale) {
     // Kayıt satırları kaydırmış olabilir: aynı anmayı güncel indekste yeniden bul.
@@ -1206,7 +1433,7 @@ async function linkMention(target: string, from: string, hit: MentionHit) {
     toast(message(err), 'error');
   }
   await refresh();
-  if (side?.path === from) await reloadSideIfChanged();
+  await reloadSidesIfChanged([from]);
 }
 
 const tagPane = createTagPane($('tags-pane'), (tag) => searchFor('#' + tag));
@@ -1233,7 +1460,8 @@ const workspaces = createWorkspaces({
   capture: () => ({
     tabs: tabs.map((t) => t.path),
     active,
-    side: side?.path ?? null,
+    side: sides[0]?.path ?? null,
+    sides: sides.map((s) => s.path!),
     mode,
     hideLeft: store.get('hideLeft', false),
     hideRight: store.get('hideRight', false),
@@ -1247,7 +1475,7 @@ const workspaces = createWorkspaces({
     applyLayout();
     // Arama sekmesi odağı arama kutusuna taşıdığı için sol panel sekmesi düzenden önce seçilir.
     if (SIDE_TABS.includes(w.sideTab as SideTab) && !w.hideLeft) showSide(w.sideTab as SideTab);
-    await restoreLayout({ paths: w.tabs, active: w.active }, w.side);
+    await restoreLayout({ paths: w.tabs, active: w.active }, w.sides);
   },
 });
 
@@ -1370,7 +1598,7 @@ const replaceUi = initReplace({
   async done(changed) {
     await refresh();
     if (current && changed.includes(current)) await reloadIfChanged();
-    if (side && changed.includes(side.path)) await reloadSideIfChanged();
+    await reloadSidesIfChanged(changed);
     await runSearch();
   },
 });
@@ -1522,8 +1750,10 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'tab-next', label: 'Sonraki sekme', keys: 'Ctrl+Tab', run: () => cycleTab(1) },
   { id: 'tab-prev', label: 'Önceki sekme', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
   { id: 'side', label: 'Bu notu yan bölmede aç', run: () => (current ? openSide(current) : toast('Önce bir not aç.')) },
-  { id: 'side-swap', label: 'Yan bölmedeki notla yer değiştir', run: swapSide },
-  { id: 'side-close', label: 'Yan bölmeyi kapat', run: closeSide },
+  { id: 'side-swap', label: 'Yan bölmedeki notla yer değiştir', run: () => swapSide() },
+  { id: 'side-close', label: 'Yan bölmeyi kapat', run: () => closeSide() },
+  { id: 'side-close-all', label: 'Tüm yan bölmeleri kapat', run: closeAllSides },
+  { id: 'popout', label: 'Bu notu yeni pencerede aç', run: () => (activePane().path ?? tab().path ? popOut((activePane().path ?? tab().path)!) : toast('Önce bir not aç.')) },
   { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: copyBlockLink },
   { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => current && renameEntry(current, true) },
   { id: 'export-pdf', label: 'PDF olarak dışa aktar', run: () => exportActive('pdf') },
@@ -1729,26 +1959,26 @@ async function refresh() {
   schedulePreview();
   void renderSide();
   plugins.emit('vault-change');
-  if (side) {
-    const exists = (p: string) => snap.notes.some((n) => n.path === p);
-    side.back = side.back.filter(exists);
-    if (!exists(side.path)) {
-      sideDirty = false; // Not silindi: kaydedip geri getirme.
-      closeSide();
-    } else {
-      renderSideHeader();
-      sideEditor.refreshLinks();
-    }
+  const exists = (p: string) => snap.notes.some((n) => n.path === p);
+  for (const s of [...sides]) {
+    s.back = s.back.filter(exists);
+    if (!exists(s.path!)) {
+      s.dirty = false; // Not silindi: kaydedip geri getirme.
+      closeSide(s);
+    } else s.editor.refreshLinks();
   }
+  renderSides();
 }
 
 async function reloadIfChanged() {
-  if (!current || dirty) return;
+  // Aynı notu gösteren bir yan bölmede kaydedilmemiş değişiklik varsa o metin esastır (ana bölmeyle eşittir).
+  const busy = () => dirty || sides.some((s) => s.path === current && s.dirty);
+  if (!current || busy()) return;
   const path = current;
   const text = await api.readNote(path).catch(() => null);
-  if (text == null || path !== current || dirty || text === editor.text()) return;
+  if (text == null || path !== current || busy() || text === editor.text()) return;
   editor.replace(text);
-  if (side && side.path === path && !sideDirty) sideEditor.sync(text);
+  syncSides(path, text, null);
   renderPreview();
 }
 
@@ -1769,11 +1999,18 @@ api.onVaultChanged(async (paths) => {
   await refresh();
   await dropMissingTabs();
   if (current && paths.includes(current)) await reloadIfChanged();
-  if (side && paths.includes(side.path)) await reloadSideIfChanged();
+  await reloadSidesIfChanged(paths);
   canvasView.vaultChanged(paths);
 });
+// Başka bir pencere yer imlerini ya da çalışma alanlarını yazdı: eski listeyle üzerine yazmamak için yeniden oku.
+api.onDataChanged((name) => void (name === 'bookmarks.json' ? bookmarks.load() : workspaces.load()));
+// Ana süreç bu (ek) pencereyi kapatmak istiyor: önce kaydet.
+api.onFlush(() => void save().finally(() => api.closeWindow()));
+// Tema öteki pencerede değişti.
+window.addEventListener('storage', (e) => e.key === 'theme' && (applyTheme(), rerender()));
 
 async function chooseVault() {
+  if (POPOUT) return toast('Kasa ana pencereden değiştirilir.');
   await save();
   const next = await api.chooseVault();
   if (next) await start(next);
@@ -1794,8 +2031,15 @@ async function start(info: VaultInfo | null) {
   recent = store.get<string[]>('recent:' + vault.root, []);
   current = null;
   dirty = false;
-  side = null;
-  sideDirty = false;
+  // Önceki kasanın bölmeleri kaydedilmeden ve oturum kaydına dokunmadan kapanır (chooseVault zaten kaydetti).
+  for (const s of [...sides]) {
+    s.dirty = false;
+    closeSide(s, false);
+  }
+  // Yan bölmeler: yeni kayıt bir dizidir (sides:<kasa>); eski sürümün tek yolu (side:<kasa>) da okunur.
+  // refresh() oturum kaydını yeniden yazdığı için ondan önce okunur.
+  const oldSide = store.get<string | null>('side:' + vault.root, null);
+  const savedSides = store.get<unknown>('sides:' + vault.root, null) ?? (oldSide ? [oldSide] : []);
   await canvasView.show(null); // Önceki kasanın panosu kapanır.
   fileView.show(null);
   setMode(mode);
@@ -1803,21 +2047,33 @@ async function start(info: VaultInfo | null) {
   await loadPlugins();
   void bookmarks.load(); // .defter/bookmarks.json ve workspaces.json
   void workspaces.load();
-  const savedSide = store.get<string | null>('side:' + vault.root, null);
-  renderSideHeader();
   void runSearch();
+  if (POPOUT) {
+    // Ek pencere yalnız kendisine verilen dosyayla açılır.
+    await restoreLayout({ paths: [POPOUT.note], active: 0 }, []);
+    return;
+  }
   // Önceki oturumun sekmelerini geri yükle.
-  await restoreLayout(store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 }), savedSide);
+  await restoreLayout(
+    store.get<{ paths: (string | null)[]; active: number }>('tabs:' + vault.root, { paths: [], active: 0 }),
+    Array.isArray(savedSides) ? savedSides : [],
+  );
 }
 
-/** Sekmeleri ve yan bölmeyi verilen düzene getirir (oturum geri yükleme ve çalışma alanları); artık olmayan yollar atlanır. */
-async function restoreLayout(saved: { paths: (string | null)[]; active: number }, savedSide: string | null) {
+/** Sekmeleri ve yan bölmeleri verilen düzene getirir (oturum geri yükleme ve çalışma alanları); artık olmayan yollar atlanır. */
+async function restoreLayout(saved: { paths: (string | null)[]; active: number }, savedSides: unknown[]) {
   const paths = saved.paths.filter((p, i, all) => p && all.indexOf(p) === i && (snap.notes.some((n) => n.path === p) || isCanvasFile(p)));
   tabs = paths.length ? paths.map((p) => newTab(p)) : [newTab()];
   active = Math.max(0, paths.indexOf(saved.paths[saved.active] ?? null));
   await showActive();
-  if (savedSide && snap.notes.some((n) => n.path === savedSide)) await openSide(savedSide, -1, false);
-  else if (side) closeSide();
+  const wanted = savedSides
+    .filter((p): p is string => typeof p === 'string' && snap.notes.some((n) => n.path === p))
+    .slice(0, MAX_SIDES);
+  // Açık bölmeler sırayla yeniden kullanılır; fazlası kapanır.
+  for (const s of sides.slice(wanted.length)) closeSide(s);
+  for (const [i, p] of wanted.entries()) await openSide(p, { pane: sides[i] ?? null, history: false, fresh: true });
+  for (const s of sides) s.back = [];
+  renderSides();
 }
 
 window.addEventListener('blur', () => void save());

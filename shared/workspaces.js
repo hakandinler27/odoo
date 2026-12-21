@@ -1,5 +1,7 @@
-// Çalışma alanları: adlandırılmış düzenler (açık sekmeler, yan bölme, görünüm, paneller). Saf işlemler.
-// Bir çalışma alanı: { name, tabs: (string|null)[], active, side, mode, hideLeft, hideRight, sideTab }
+// Çalışma alanları: adlandırılmış düzenler (açık sekmeler, yan bölmeler, görünüm, paneller). Saf işlemler.
+// Bir çalışma alanı: { name, tabs: (string|null)[], active, sides: string[], side, mode, hideLeft, hideRight, sideTab }
+// sides: yan bölmelerdeki notlar (soldan sağa). side: ilk yan bölme; tek yan bölmeli eski sürümle uyum için
+// yazılmaya devam eder ve `sides` içermeyen eski kayıtlar ondan okunur.
 import { remapPath } from './bookmarks.js';
 
 const str = (v) => (typeof v === 'string' ? v : '');
@@ -10,11 +12,13 @@ function normalizeOne(raw) {
   if (!name) return null;
   const tabs = (Array.isArray(raw.tabs) ? raw.tabs : []).map((p) => (typeof p === 'string' && p ? p : null));
   const active = Number.isInteger(raw.active) && raw.active >= 0 && raw.active < tabs.length ? raw.active : 0;
+  const sides = Array.isArray(raw.sides) ? raw.sides.filter((p) => typeof p === 'string' && p) : str(raw.side) ? [raw.side] : [];
   return {
     name,
     tabs,
     active,
-    side: str(raw.side) || null,
+    sides,
+    side: sides[0] ?? null,
     mode: str(raw.mode),
     hideLeft: !!raw.hideLeft,
     hideRight: !!raw.hideRight,
@@ -60,6 +64,9 @@ export function remapWorkspaces(list, from, to) {
     if (next !== p) changed = true;
     return next;
   };
-  const next = list.map((w) => ({ ...w, tabs: w.tabs.map(map), side: map(w.side) }));
+  const next = list.map((w) => {
+    const sides = w.sides.map(map);
+    return { ...w, tabs: w.tabs.map(map), sides, side: sides[0] ?? null };
+  });
   return changed ? next : list;
 }

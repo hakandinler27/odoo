@@ -149,7 +149,15 @@ export interface Api {
   /** `.defter/<name>` JSON dosyası; yalnız sabit adlar (bookmarks.json, workspaces.json). Dosya yoksa null. */
   readData(name: DataFile): Promise<unknown>;
   writeData(name: DataFile, value: unknown): Promise<void>;
+  /** Dosyayı aynı kasada ayrı bir pencerede açar. */
+  popout(path: string): Promise<void>;
+  /** Ek pencere: kaydetme bittikten sonra pencereyi kapattırır. */
+  closeWindow(): Promise<void>;
   onVaultChanged(cb: (paths: string[]) => void): () => void;
+  /** Başka bir pencere `.defter/<name>` dosyasını yazdı. */
+  onDataChanged(cb: (name: DataFile) => void): () => void;
+  /** Ana süreç pencereyi kapatmadan önce kaydetmesini ister. */
+  onFlush(cb: () => void): () => void;
 }
 declare global {
   interface Window {

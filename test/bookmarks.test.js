@@ -155,10 +155,27 @@ test('çalışma alanları taşınan yolları izler ve dosyadan temizlenerek oku
   const moved = remapWorkspaces(list, 'iş', 'arşiv/iş');
   assert.deepEqual(moved[0].tabs, ['a.md', null, 'arşiv/iş/b.md']);
   assert.equal(moved[0].side, 'arşiv/iş/c.md');
+  assert.deepEqual(moved[0].sides, ['arşiv/iş/c.md']);
   assert.equal(remapWorkspaces(list, 'yok.md', 'var.md'), list);
   const read = normalizeWorkspaces({ items: [{ name: 'A', tabs: ['a.md', 5, ''], active: 'x', side: 7, hideLeft: 1 }, { tabs: [] }, null, { name: 'a', tabs: ['z.md'] }] });
-  assert.deepEqual(read, [{ name: 'a', tabs: ['z.md'], active: 0, side: null, mode: '', hideLeft: false, hideRight: false, sideTab: '' }]);
+  assert.deepEqual(read, [{ name: 'a', tabs: ['z.md'], active: 0, sides: [], side: null, mode: '', hideLeft: false, hideRight: false, sideTab: '' }]);
   assert.deepEqual(normalizeWorkspaces(undefined), []);
+  assert.deepEqual(normalizeWorkspaces(JSON.parse(JSON.stringify({ version: 1, items: list }))), list);
+});
+
+test('çalışma alanları: birden çok yan bölme ve eski tek `side` alanı', () => {
+  // Eski kayıt (yalnız side) tek bölmeli listeye çevrilir.
+  const old = normalizeWorkspaces({ items: [{ name: 'Eski', tabs: ['a.md'], side: 'iş/c.md' }] });
+  assert.deepEqual(old[0].sides, ['iş/c.md']);
+  assert.equal(old[0].side, 'iş/c.md');
+  // Yeni kayıt: sides esastır, side ilk bölmeyi yansıtır; geçersiz girdiler atılır.
+  const list = putWorkspace([], { ...layout({ sides: ['x.md', 7, '', 'iş/y.md', 'x.md'], side: 'başka.md' }), name: 'Çok' });
+  assert.deepEqual(list[0].sides, ['x.md', 'iş/y.md', 'x.md']);
+  assert.equal(list[0].side, 'x.md');
+  assert.deepEqual(putWorkspace([], { ...layout({ sides: [], side: 'c.md' }), name: 'Boş' })[0], { ...layout({ sides: [], side: null }), name: 'Boş' });
+  const moved = remapWorkspaces(list, 'iş', 'arşiv');
+  assert.deepEqual(moved[0].sides, ['x.md', 'arşiv/y.md', 'x.md']);
+  assert.equal(remapWorkspaces(list, 'x.md', 'z.md')[0].side, 'z.md');
   assert.deepEqual(normalizeWorkspaces(JSON.parse(JSON.stringify({ version: 1, items: list }))), list);
 });
 

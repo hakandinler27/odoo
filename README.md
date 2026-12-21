@@ -70,11 +70,23 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
   (`5$ ile 10$` gibi tutarlar formül sayılmaz).
 - **Diyagramlar:** ` ```mermaid ` kod blokları Mermaid ile çizilir (akış şeması, sıra diyagramı,
   Gantt…). Canlı önizlemede formül ya da diyagrama tıklayınca kaynağı açılır.
-- **Yan bölme:** ikinci bir notu ana bölmenin yanında, kendi editöründe açar (üst çubuktaki düğme,
-  sağ tık → “Yan bölmede aç” ya da bağlantıya Alt+tık). İki bölme de düzenlenebilir ve ayrı ayrı
-  kaydedilir; aynı not iki bölmede açıksa yazılanlar anında ötekine yansır. Yan bölmedeki
-  bağlantılar yan bölmede açılır (Ctrl+tık: ana bölmede yeni sekme); bölmeler yer değiştirebilir.
-  Sekmeler, görünüm düğmeleri ve sağ panel (ana hat, geri bağlantılar) ana bölmeye aittir.
+- **Yan bölmeler:** ana bölmenin sağında, yan yana en çok üç ek bölme açılır; her birinin kendi
+  editörü, başlığı (geri, ana bölmede sekme olarak aç, yeni pencerede aç, ana bölmeyle yer değiştir,
+  kapat), kaydı ve sürüklenerek ayarlanan genişliği vardır (üst çubuktaki düğme, sağ tık → “Yan
+  bölmede aç” ya da bağlantıya Alt+tık). Yer varken her not yeni bir bölmede açılır; sınır dolunca en
+  son odaklanılan yan bölmedeki notun yerine geçer. Zaten bir yan bölmede açık olan not yeniden
+  açılmaz (düğmeye Ctrl+tık aynı notu ikinci bir bölmede açar). Aynı not birkaç bölmede açıksa
+  yazılanlar anında ötekilere yansır. Yan bölmedeki bağlantılar aynı bölmede açılır (Ctrl+tık: ana
+  bölmede yeni sekme). Komut paleti, dışa aktarma, özellikler ve katlama en son odaklanılan bölmeye
+  uygulanır. Sekmeler, görünüm düğmeleri ve sağ panel (ana hat, geri bağlantılar) ana bölmeye aittir;
+  canvas ve ek dosyalar yan bölmede açılmaz. Açık yan bölmeler oturumla ve çalışma alanlarıyla saklanır.
+- **Yeni pencere:** bir not (ya da canvas / ek dosya) aynı kasada ayrı bir pencerede açılır (dosya
+  ağacında ya da sekmede sağ tık → “Yeni pencerede aç”, yan bölme başlığındaki düğme, komut paleti
+  ya da bağlantıya Ctrl+Alt+tık). Ek pencere tam bir uygulama penceresidir (kendi sekmeleri ve yan
+  bölmeleri olur), kenar panelleri kapalı başlar ve ana pencerenin oturumuna (sekmeler, yan bölmeler,
+  panel düzeni) dokunmaz; kendi düzeni saklanmaz. Bir pencerede kaydedilen not ötekinde kendiliğinden
+  yenilenir (aynı not iki pencerede aynı anda kaydedilmemişse son kaydeden kazanır). Kasa yalnız ana
+  pencereden değiştirilir; kasa değişince ve ana pencere kapanınca ek pencereler kaydedip kapanır.
 - **Özellikler (frontmatter):** notun başındaki `---` arasındaki YAML canlı önizlemede bir özellik
   paneli olarak görünür: metin, liste, sayı, onay kutusu, tarih türleri; “Özellik ekle”, tür
   değiştirme, “kaynak” ile ham YAML. `tags` etiketlere eklenir, `aliases` ile nota takma adla
@@ -88,7 +100,7 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterir ("
   tıklanınca sekmede açılır; editöre yapıştırılır ya da bırakılırsa `Ekler/`e kaydedilir.
 - **Yer imleri:** not, başlık/blok, klasör, arama ya da canvas yer imlerine eklenir (not başlığındaki
   yıldız, sağ tık, sol paneldeki “Yer imleri” sekmesi). Kasada `.defter/bookmarks.json` içinde durur.
-- **Çalışma alanları:** açık sekmeler, yan bölme ve görünüm bir adla kaydedilip sonra geri yüklenir
+- **Çalışma alanları:** açık sekmeler, yan bölmeler ve görünüm bir adla kaydedilip sonra geri yüklenir
   (Yer imleri sekmesinin altı ya da komut paleti).
 - **Dosya ağacı sıralama:** ada, değiştirilme ya da oluşturulma tarihine göre; tümünü daralt/genişlet.
 - **Şablonlar:** `Şablonlar/` klasöründeki notlar şablondur. Komut paletinden "Şablon ekle" ya da
@@ -253,4 +265,9 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Obsidian eklentileriyle uyumluluk, ikiden fazla bölme ve mobil sürüm.
+Obsidian eklentileriyle uyumluluk ve mobil sürüm.
+
+Bölmeler Obsidian'daki kadar serbest değildir: ana bölmenin sağına en çok üç yan bölme dizilir.
+İstenen yerden yatay/dikey bölünen bölme ağaçları, yan bölmelerin içinde sekmeler ve sekmeleri
+bölmeler ya da pencereler arasında sürüklemek yoktur. Ek pencerelerin konumu ve içeriği oturumlar
+arasında saklanmaz.

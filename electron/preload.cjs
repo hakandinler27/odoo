@@ -5,6 +5,12 @@ const call =
   (...args) =>
     ipcRenderer.invoke(channel, ...args);
 
+const on = (channel) => (cb) => {
+  const listener = (_e, payload) => cb(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
 contextBridge.exposeInMainWorld('api', {
   getVault: call('vault:get'),
   chooseVault: call('vault:choose'),
@@ -43,9 +49,9 @@ contextBridge.exposeInMainWorld('api', {
   openSnippetFolder: call('snippets:openFolder'),
   readData: call('data:read'),
   writeData: call('data:write'),
-  onVaultChanged: (cb) => {
-    const listener = (_e, paths) => cb(paths);
-    ipcRenderer.on('vault:changed', listener);
-    return () => ipcRenderer.removeListener('vault:changed', listener);
-  },
+  popout: call('window:popout'),
+  closeWindow: call('window:close'),
+  onVaultChanged: on('vault:changed'),
+  onDataChanged: on('data:changed'),
+  onFlush: on('window:flush'),
 });

@@ -20,8 +20,11 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'defter-plugin', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
+/** Ana pencere. Ek pencereler ("Yeni pencerede aç") `popouts` içindedir; hepsi aynı kasayı paylaşır. */
 /** @type {BrowserWindow | null} */
 let win = null;
+/** @type {Set<BrowserWindow>} */
+const popouts = new Set();
 /** @type {Vault | null} */
 let vault = null;
 /** En son dışa aktarılan PDF'in yolu ("Aç" düğmesi için). */
@@ -48,8 +51,33 @@ async function openVault(root) {
   if (!stat.isDirectory()) throw new Error('Klasör değil');
   await vault?.close();
   vault = await new Vault(root).open();
-  vault.on('changed', (paths) => win?.webContents.send('vault:changed', paths));
+  // Değişiklikler bütün pencerelere duyurulur: bir pencerede kaydedilen not ötekinde yenilenir.
+  vault.on('changed', (paths) => broadcast('vault:changed', paths));
   return vaultInfo();
+}
+
+function broadcast(channel, payload, except = null) {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed() && w.webContents !== except) w.webContents.send(channel, payload);
+  }
+}
+
+/**
+ * Ek pencereleri kapatır (kasa değişmeden ya da ana pencere kapanınca). Her pencereden önce
+ * kaydetmesi istenir; yanıt vermeyen pencere kısa bir süre sonra zorla kapatılır.
+ */
+function closePopouts() {
+  return Promise.all(
+    [...popouts].map(
+      (w) =>
+        new Promise((resolve) => {
+          if (w.isDestroyed()) return resolve();
+          const timer = setTimeout(() => !w.isDestroyed() && w.destroy(), 3000);
+          w.once('closed', () => (clearTimeout(timer), resolve()));
+          w.webContents.send('window:flush');
+        }),
+    ),
+  );
 }
 
 const vaultInfo = () => (vault ? { root: vault.root, name: vault.name } : null);
@@ -61,14 +89,19 @@ function requireVault() {
 
 function registerIpc() {
   const handle = (channel, fn) => ipcMain.handle(channel, (_e, ...args) => fn(...args));
+  // Çağıran pencereyi de alan işleyiciler (pencereler, yazdırma, dışa aktarma).
+  const handleFrom = (channel, fn) =>
+    ipcMain.handle(channel, (e, ...args) => fn(BrowserWindow.fromWebContents(e.sender), ...args));
 
   handle('vault:get', vaultInfo);
-  handle('vault:choose', async () => {
-    const res = await dialog.showOpenDialog(win, {
+  handleFrom('vault:choose', async (from) => {
+    if (popouts.has(from)) throw new Error('Kasa yalnız ana pencereden değiştirilir');
+    const res = await dialog.showOpenDialog(from, {
       title: 'Kasa klasörünü seç',
       properties: ['openDirectory', 'createDirectory'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
+    await closePopouts(); // Ek pencereler eski kasaya aittir; yeni kasaya yazmasınlar diye önce kapanır.
     const info = await openVault(res.filePaths[0]);
     await writeConfig({ vaultPath: res.filePaths[0] });
     return info;
@@ -112,16 +145,16 @@ function registerIpc() {
     }),
   );
   // Dışa aktarma: arayüz yazdırılacak içeriği #print-root içine hazırladıktan sonra çağırır.
-  handle('export:pdf', async (name) => {
+  handleFrom('export:pdf', async (from, name) => {
     const clean = String(name ?? '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'not';
     const dir = (await readConfig()).exportDir || app.getPath('documents');
-    const res = await dialog.showSaveDialog(win, {
+    const res = await dialog.showSaveDialog(from, {
       title: 'PDF olarak dışa aktar',
       defaultPath: path.join(dir, clean + '.pdf'),
       filters: [{ name: 'PDF', extensions: ['pdf'] }],
     });
     if (res.canceled || !res.filePath) return null;
-    const data = await win.webContents.printToPDF({
+    const data = await from.webContents.printToPDF({
       printBackground: true,
       pageSize: 'A4',
       margins: { top: 0.75, bottom: 0.8, left: 0.75, right: 0.75 }, // inç
@@ -135,11 +168,11 @@ function registerIpc() {
   });
   // Yalnızca az önce dışa aktarılan dosya açılabilir; arayüz keyfi bir yol veremez.
   handle('export:open', () => (lastExport ? shell.openPath(lastExport) : 'Dosya yok'));
-  handle(
+  handleFrom(
     'export:print',
-    () =>
+    (from) =>
       new Promise((resolve) => {
-        win.webContents.print({ printBackground: true }, (ok, reason) => resolve({ ok, reason: reason ?? '' }));
+        from.webContents.print({ printBackground: true }, (ok, reason) => resolve({ ok, reason: reason ?? '' }));
       }),
   );
   handle('index:graph', () => requireVault().index.graph());
@@ -168,7 +201,21 @@ function registerIpc() {
   handle('shell:openFile', (rel) => shell.openPath(requireVault().abs(rel)));
   // Yer imleri ve çalışma alanları: .defter/ altındaki sabit adlı JSON dosyaları (electron/data.js).
   handle('data:read', (name) => readData(requireVault().root, String(name)));
-  handle('data:write', (name, value) => writeData(requireVault().root, String(name), value));
+  // Yazılan dosya öteki pencerelere duyurulur ki eski listeyle üzerine yazmasınlar.
+  ipcMain.handle('data:write', async (e, name, value) => {
+    await writeData(requireVault().root, String(name), value);
+    broadcast('data:changed', String(name), e.sender);
+  });
+  // "Yeni pencerede aç": aynı kasada yalnız bu dosyayı gösteren ek pencere.
+  handle('window:popout', (rel) => {
+    const v = requireVault();
+    v.abs(String(rel)); // Kasa dışına çıkan yol burada reddedilir.
+    createWindow(String(rel));
+  });
+  // Ek pencere kaydetmesini bitirince kendini kapattırır (closePopouts).
+  handleFrom('window:close', (from) => {
+    if (popouts.has(from)) from.destroy();
+  });
   handle('snippets:list', () => listSnippets(requireVault().root));
   handle('snippets:openFolder', async () => {
     const dir = snippetDir(requireVault().root);
@@ -218,12 +265,14 @@ function buildMenu() {
   ]);
 }
 
-function createWindow() {
-  win = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 720,
-    minHeight: 480,
+/** popout verilirse (kasaya göre dosya yolu) ek pencere, verilmezse ana pencere açılır. */
+function createWindow(popout = null) {
+  const isPopout = popout != null;
+  const w = new BrowserWindow({
+    width: isPopout ? 860 : 1280,
+    height: isPopout ? 720 : 820,
+    minWidth: isPopout ? 420 : 720,
+    minHeight: isPopout ? 320 : 480,
     backgroundColor: '#1e1f22',
     title: 'Defter',
     autoHideMenuBar: true,
@@ -235,14 +284,27 @@ function createWindow() {
     },
   });
   // Arayüz hiçbir zaman başka bir sayfaya gitmesin; dış bağlantılar tarayıcıda açılır.
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (e, url) => {
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', (e, url) => {
     if (!DEV_URL || !url.startsWith(DEV_URL)) e.preventDefault();
   });
-  win.on('closed', () => (win = null));
+  if (isPopout) {
+    popouts.add(w);
+    w.on('closed', () => popouts.delete(w));
+  } else {
+    win = w;
+    // Ana pencere kapanınca ek pencereler de kapanır (uygulama tek pencereymiş gibi kapanır).
+    w.on('closed', () => {
+      win = null;
+      void closePopouts();
+    });
+  }
 
-  if (DEV_URL) win.loadURL(DEV_URL);
-  else win.loadFile(path.join(here, '..', 'dist', 'index.html'));
+  // Ek pencere hangi notu açacağını adresteki sorgudan okur (src/main.ts: POPOUT).
+  const query = isPopout ? { popout: '1', note: popout } : {};
+  if (DEV_URL) w.loadURL(DEV_URL + (isPopout ? '?' + new URLSearchParams(query) : ''));
+  else w.loadFile(path.join(here, '..', 'dist', 'index.html'), { query });
+  return w;
 }
 
 app.whenReady().then(async () => {
@@ -253,7 +315,7 @@ app.whenReady().then(async () => {
   if (initial) await openVault(initial).catch(() => {});
   createWindow();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (!win) createWindow();
   });
 });
 
