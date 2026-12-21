@@ -97,6 +97,9 @@ function registerIpc() {
   handle('index:backlinks', (rel) => requireVault().index.backlinks(rel));
   handle('index:outgoing', (rel) => requireVault().index.outgoing(rel));
   handle('index:search', (q) => requireVault().index.search(String(q)));
+  // Tablo görünümü (```tablo): satırlar indeksten gelir; hücre düzenleme tek bir frontmatter anahtarını yazar.
+  handle('index:table', (q, counts) => requireVault().tableRows(String(q ?? ''), { counts: !!counts }));
+  handle('note:setProperty', (rel, key, value) => requireVault().setProperty(String(rel), String(key), value));
   // Bul ve değiştir: önizleme yalnız okur; uygulama eşleşmeleri güncel içerikten yeniden hesaplar.
   handle('replace:preview', (q, replacement, caseSensitive) => {
     const plan = requireVault().index.replacePlan(q, replacement, { caseSensitive: !!caseSensitive });

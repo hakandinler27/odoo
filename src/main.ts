@@ -28,6 +28,7 @@ import { createPlugins } from './plugins';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import { initReplace } from './replace';
 import { fillDiagrams } from './rich';
+import { fillTables, initTableView, TABLE_STARTER, tableBlock } from './tableview';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import { createBookmarks } from './bookmarks';
 import { createTreeTools } from './tree-tools';
@@ -134,7 +135,7 @@ function hostFor(isSide: boolean, onChange: () => void): Parameters<typeof creat
     fillEmbed: (el, raw) => fillEmbed(el, raw, path(), path() ? [path()] : []),
     embedVersion: () => snapVersion,
     renderInline: (source) => render.inline(source, path()),
-    codeBlock: (lang) => plugins.codeBlock(lang, path()),
+    codeBlock: (lang) => (lang === 'tablo' ? tableBlock(path()) : plugins.codeBlock(lang, path())),
     onRenderedClick: (e) => onRenderedClick(e),
     linkFor: (p) => `[[${linkName(p)}]]`,
     async attach(files, pasted) {
@@ -789,7 +790,7 @@ async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: strin
 }
 
 async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
-  const diagrams = fillDiagrams(root); // Dışa aktarma, çizimlerin bitmesini de bekler.
+  const diagrams = Promise.all([fillDiagrams(root), fillTables(root, from)]); // Dışa aktarma, çizimlerin bitmesini de bekler.
   plugins.process(root, from);
   fillMedia(root);
   await Promise.all(
@@ -855,6 +856,13 @@ function onRenderedClick(e: MouseEvent) {
   openHref(link.getAttribute('href') ?? '', inNewTab, from, toSide);
 }
 $('preview').addEventListener('click', onRenderedClick);
+// Tablo görünümü (```tablo blokları, src/tableview.ts): not açma ve hücre yazmadan önce kaydetme.
+initTableView({
+  open: (path, inNewTab) => void openNote(path, { newTab: inNewTab }),
+  openLink: (target, from, inNewTab) => void openLink(target, from, inNewTab),
+  save: () => save(),
+  notice: (text, kind) => toast(text, kind),
+});
 
 // Bağlantı üzerinde beklenince hedef notun önizleme kartı (src/hover.ts).
 setupHover({
@@ -1500,6 +1508,7 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
   { id: 'insert-template', label: 'Şablon ekle', run: insertTemplate },
   { id: 'add-property', label: 'Özellik ekle', run: () => (activePane().path ? activePane().editor.addProperty() : toast('Önce bir not aç.')) },
+  { id: 'insert-table-view', label: 'Tablo görünümü ekle', run: () => (activePane().path ? activePane().editor.insert(TABLE_STARTER + '\n') : toast('Önce bir not aç.')) },
   { id: 'new-canvas', label: 'Yeni canvas', run: () => newCanvas(tab().path ? dirname(tab().path!) : '') },
   { id: 'new-folder', label: 'Yeni klasör', run: () => newFolder('') },
   { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: dailyNote },

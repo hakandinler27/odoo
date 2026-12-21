@@ -13,6 +13,7 @@ import {
 } from '../shared/links.js';
 import { planVaultReplace } from '../shared/replace.js';
 import { matchNote, parseQuery } from '../shared/search.js';
+import { readProps } from '../shared/table-view.js';
 
 /** Kasanın bellekteki indeksi. Her zaman dosyalardan yeniden üretilebilir. */
 export class VaultIndex {
@@ -147,6 +148,36 @@ export class VaultIndex {
       .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
       .slice(0, limit)
       .map(({ path, hits }) => ({ path, hits }));
+  }
+
+  /**
+   * Tablo görünümü (```tablo): sorguya uyan notların özellikleri; boş sorgu bütün notları verir.
+   * Filtre, sıralama ve gruplama arayüzde yapılır (shared/table-view.js). Zaman damgalarını Vault ekler.
+   * @param {{counts?: boolean}} [opts] counts: bağlantı / geri bağlantı sayıları da hesaplansın
+   */
+  tableRows(query, { counts = false } = {}) {
+    const groups = parseQuery(String(query ?? ''));
+    const back = new Map();
+    if (counts) {
+      for (const [from, note] of this.notes) {
+        const seen = new Set();
+        for (const l of note.links) {
+          const to = this.resolve(l.target, from);
+          if (!to || to === from || seen.has(to)) continue;
+          seen.add(to);
+          back.set(to, (back.get(to) ?? 0) + 1);
+        }
+      }
+    }
+    const out = [];
+    for (const [path, note] of this.notes) {
+      if (groups.length && !matchNote(groups, { path, content: note.content, tags: note.tags })) continue;
+      note.table ??= readProps(note.content); // setNote her değişiklikte yeni kayıt oluşturur; önbellek eskimez.
+      const row = { path, name: noteName(path), props: note.table.props, readonly: note.table.readonly, tags: note.tags };
+      if (counts) Object.assign(row, { links: this.outgoing(path).length, backlinks: back.get(path) ?? 0 });
+      out.push(row);
+    }
+    return out;
   }
 
   /**

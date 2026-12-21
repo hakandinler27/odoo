@@ -7,6 +7,7 @@ import { isNotePath, linkMention } from '../shared/links.js';
 import { isMediaPath } from '../shared/media.js';
 import { History } from './history.js';
 import { planReplace, replaceTarget } from '../shared/replace.js';
+import { setProperty } from '../shared/table-view.js';
 import { VaultIndex } from './vault-index.js';
 
 const isIgnoredName = (name) => name.startsWith('.') || name === 'node_modules';
@@ -170,6 +171,32 @@ export class Vault extends EventEmitter {
     const next = linkMention(await this.read(rel), at, String(link));
     if (next == null) throw new Error('Not bu arada değişmiş; anma artık aynı yerde değil.');
     await this.write(rel, next);
+  }
+
+  /** Tablo görünümü satırları: indeksteki özelliklere dosyanın oluşturma/değişiklik zamanları eklenir. */
+  async tableRows(query, opts) {
+    const rows = this.index.tableRows(query, opts);
+    await Promise.all(
+      rows.map(async (row) => {
+        const st = await fs.stat(path.join(this.root, row.path)).catch(() => null);
+        row.mtime = st ? st.mtimeMs : null;
+        row.ctime = st ? st.birthtimeMs || st.ctimeMs : null;
+      }),
+    );
+    return rows;
+  }
+
+  /**
+   * Tablo görünümünde hücre düzenleme: notun frontmatter'ında tek bir özelliği yazar (null: siler).
+   * Dosya diskten yeniden okunur; yalnız o anahtarın satırları değişir (shared/table-view.js).
+   */
+  async setProperty(rel, key, value) {
+    if (!isNotePath(rel)) throw new Error('Yalnızca notların özellikleri düzenlenebilir');
+    const scalar = (v) => v == null || ['string', 'number', 'boolean'].includes(typeof v);
+    if (!(scalar(value) || (Array.isArray(value) && value.every(scalar)))) throw new Error('Geçersiz özellik değeri');
+    const old = await this.read(rel);
+    const next = setProperty(old, String(key), value);
+    if (next !== old) await this.write(rel, next);
   }
 
   /** Not yoksa oluşturur; varsa dokunmaz. */

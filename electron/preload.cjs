@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('api', {
   backlinks: call('index:backlinks'),
   outgoing: call('index:outgoing'),
   search: call('index:search'),
+  tableRows: call('index:table'),
+  setProperty: call('note:setProperty'),
   replacePreview: call('replace:preview'),
   replaceApply: call('replace:apply'),
   exportPdf: call('export:pdf'),

@@ -203,6 +203,8 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
     const lang = (tokens[idx].info ?? '').trim().split(/\s+/)[0].toLowerCase();
     const source = esc(tokens[idx].content.replace(/\n$/, ''));
     if (lang === 'mermaid') return `<div class="diagram" data-diagram="${source}"></div>\n`;
+    // ```tablo: notların tablo görünümü (src/tableview.ts doldurur).
+    if (lang === 'tablo') return `<div class="tableview" data-tablo="${source}"></div>\n`;
     if (lang && hasCodeBlock(lang)) return `<div class="plugin-block" data-lang="${esc(lang)}" data-source="${source}"></div>\n`;
     return defaultFence(tokens, idx, opts, env, self);
   };

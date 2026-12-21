@@ -86,6 +86,22 @@ export interface SnippetInfo {
   css: string;
 }
 export type DataFile = 'bookmarks.json' | 'workspaces.json';
+/** Tablo görünümü (```tablo) satırı: bir notun özellikleri. */
+export type PropValue = string | number | boolean | null | (string | number | boolean)[];
+export interface TableRow {
+  path: string;
+  name: string;
+  props: Record<string, PropValue>;
+  /** Değeri karmaşık YAML olan (düzenlenemeyen) özellikler. */
+  readonly: string[];
+  tags: string[];
+  /** Epoch ms */
+  mtime: number | null;
+  ctime: number | null;
+  /** Yalnız istenirse hesaplanır. */
+  links?: number;
+  backlinks?: number;
+}
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -100,6 +116,10 @@ export interface Api {
   backlinks(path: string): Promise<{ path: string; lines: LineHit[] }[]>;
   outgoing(path: string): Promise<{ target: string; path: string | null }[]>;
   search(query: string): Promise<{ path: string; hits: LineHit[] }[]>;
+  /** Tablo görünümü: sorguya (arama sözdizimi; boş = tüm notlar) uyan notların özellikleri. */
+  tableRows(query: string, counts?: boolean): Promise<TableRow[]>;
+  /** Notun frontmatter'ında tek bir özelliği yazar; null siler. */
+  setProperty(path: string, key: string, value: PropValue): Promise<void>;
   /** Bul ve değiştir önizlemesi. reason doluysa bu sorguyla değiştirme yapılamaz. */
   replacePreview(query: string, replacement: string, caseSensitive: boolean): Promise<{ reason: string | null; notes: ReplaceNote[] }>;
   replaceApply(query: string, replacement: string, caseSensitive: boolean, paths: string[]): Promise<ReplaceResult>;
