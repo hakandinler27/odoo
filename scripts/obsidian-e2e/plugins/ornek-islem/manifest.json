@@ -1,0 +1,8 @@
+{
+  "id": "ornek-islem",
+  "name": "Örnek İşleyiciler",
+  "version": "2.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Kod bloğu işleyici, son işleyici, CodeMirror 6 uzantısı, kasa işlemleri ve olayları, özel görünüm.",
+  "author": "Defter testleri"
+}

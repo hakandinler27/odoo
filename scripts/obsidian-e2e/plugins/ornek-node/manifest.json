@@ -1,0 +1,9 @@
+{
+  "id": "ornek-node",
+  "name": "Örnek Node",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "description": "En üstte require('child_process') yapar: yüklenememeli, uygulama etkilenmemeli.",
+  "author": "Defter testleri",
+  "isDesktopOnly": true
+}

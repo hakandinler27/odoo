@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createSamplePlugin, listPlugins, pluginDir, servePlugin } from './plugins.js';
+import { createObsidianBackend, serveObsidian } from './obsidian.js';
 import { listSnippets, snippetDir } from './snippets.js';
 import { readData, writeData } from './data.js';
 import { isStreamedPath } from '../shared/media.js';
@@ -198,6 +199,10 @@ function registerIpc() {
     return shell.openPath(dir);
   });
 
+  // Obsidian eklentileri (uyumluluk katmanı): tek kanal, sabit yöntem listesi (electron/obsidian.js).
+  const obsidian = createObsidianBackend({ fetch: (url, init) => net.fetch(url, init), openPath: (p) => shell.openPath(p), trashItem: (p) => shell.trashItem(p) });
+  handle('obsidian:call', (method, ...args) => obsidian.call(requireVault(), method, args));
+
   handle('shell:openExternal', (url) => {
     if (/^(https?|mailto):/i.test(url)) return shell.openExternal(url);
   });
@@ -233,7 +238,12 @@ function registerIpc() {
 
 function registerProtocol() {
   protocol.handle('defter-plugin', (request) =>
-    vault ? servePlugin(vault.root, request.url) : new Response('Bulunamadı', { status: 404 }),
+    // `o` sunucusu: Obsidian eklentisinin CommonJS sarmalayıcısıyla sunulan main.js'i.
+    !vault
+      ? new Response('Bulunamadı', { status: 404 })
+      : new URL(request.url).hostname === 'o'
+        ? serveObsidian(vault.root, request.url)
+        : servePlugin(vault.root, request.url),
   );
   protocol.handle('vault-file', (request) => {
     try {

@@ -1,0 +1,9 @@
+{
+  "id": "ornek-desteksiz",
+  "name": "Örnek Desteksiz",
+  "version": "0.0.1",
+  "minAppVersion": "1.9.0",
+  "description": "Bilerek desteklenmeyen API, require('fs') ve eval kullanır; uygulama çökmemeli, kullanım raporlanmalı.",
+  "author": "Defter testleri",
+  "isDesktopOnly": true
+}

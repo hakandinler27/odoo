@@ -1,0 +1,207 @@
+/* Obsidian eklentilerinin styles.css dosyaları Obsidian'ın CSS değişkenlerine ve sınıf adlarına dayanır.
+   Burada yaygın değişkenler Defter'in tema değişkenlerinden türetilir ve yaygın sınıflar biçimlendirilir.
+   Değişkenler Defter'in kendi adlarıyla çakışmaz; sınıf kuralları yalnız uyumluluk katmanının ürettiği
+   kapların (.ob-scope, .notice, .plugin-block, .ob-view) içinde geçerlidir, uygulamanın geri kalanına dokunmaz. */
+:root {
+  --background-primary: var(--bg);
+  --background-primary-alt: var(--bg-raised);
+  --background-secondary: var(--bg-side);
+  --background-secondary-alt: var(--bg-raised);
+  --background-modifier-border: var(--border);
+  --background-modifier-border-hover: var(--faint);
+  --background-modifier-border-focus: var(--accent);
+  --background-modifier-hover: var(--bg-hover);
+  --background-modifier-active-hover: var(--bg-active);
+  --background-modifier-form-field: var(--bg);
+  --background-modifier-error: var(--danger);
+  --background-modifier-error-hover: var(--danger);
+  --background-modifier-success: #3fa66b;
+  --background-modifier-message: var(--bg-raised);
+  --background-modifier-cover: rgba(0, 0, 0, 0.42);
+  --text-normal: var(--text);
+  --text-muted: var(--muted);
+  --text-faint: var(--faint);
+  --text-accent: var(--accent);
+  --text-accent-hover: var(--accent-strong);
+  --text-on-accent: #fff;
+  --text-error: var(--danger);
+  --text-warning: #e0a040;
+  --text-success: #3fa66b;
+  --text-selection: var(--accent-soft);
+  --text-highlight-bg: rgba(255, 208, 0, 0.4);
+  --interactive-normal: var(--bg-raised);
+  --interactive-hover: var(--bg-hover);
+  --interactive-accent: var(--accent-strong);
+  --interactive-accent-hover: var(--accent);
+  --interactive-accent-hsl: 248, 84%, 68%;
+  --interactive-success: #3fa66b;
+  --color-accent: var(--accent);
+  --color-accent-1: var(--accent);
+  --color-accent-2: var(--accent-strong);
+  --color-red: #e5484d;
+  --color-orange: #f08c3a;
+  --color-yellow: #e0b030;
+  --color-green: #3fa66b;
+  --color-cyan: #2fb3c0;
+  --color-blue: #4a90e2;
+  --color-purple: #9a8bff;
+  --color-pink: #e0629a;
+  --color-red-rgb: 229, 72, 77;
+  --color-orange-rgb: 240, 140, 58;
+  --color-yellow-rgb: 224, 176, 48;
+  --color-green-rgb: 63, 166, 107;
+  --color-cyan-rgb: 47, 179, 192;
+  --color-blue-rgb: 74, 144, 226;
+  --color-purple-rgb: 154, 139, 255;
+  --color-pink-rgb: 224, 98, 154;
+  --color-base-00: var(--bg);
+  --color-base-10: var(--bg-side);
+  --color-base-20: var(--bg-raised);
+  --color-base-25: var(--code-bg);
+  --color-base-30: var(--border);
+  --color-base-35: var(--border);
+  --color-base-40: var(--faint);
+  --color-base-50: var(--faint);
+  --color-base-60: var(--muted);
+  --color-base-70: var(--muted);
+  --color-base-100: var(--text);
+  --font-interface: var(--font);
+  --font-text: var(--font);
+  --font-monospace: var(--mono);
+  --font-ui-smaller: 12px;
+  --font-ui-small: 13px;
+  --font-ui-medium: 14px;
+  --font-ui-large: 16px;
+  --font-smallest: 0.8em;
+  --font-smaller: 0.875em;
+  --font-small: 0.933em;
+  --font-normal: 400;
+  --font-medium: 500;
+  --font-semibold: 600;
+  --font-bold: 700;
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-l: 10px;
+  --radius-xl: 14px;
+  --size-2-1: 2px;
+  --size-2-2: 4px;
+  --size-2-3: 6px;
+  --size-4-1: 4px;
+  --size-4-2: 8px;
+  --size-4-3: 12px;
+  --size-4-4: 16px;
+  --size-4-5: 20px;
+  --size-4-6: 24px;
+  --size-4-8: 32px;
+  --size-4-9: 36px;
+  --size-4-12: 48px;
+  --icon-size: 18px;
+  --icon-xs: 14px;
+  --icon-s: 16px;
+  --icon-m: 18px;
+  --icon-l: 18px;
+  --icon-color: var(--muted);
+  --icon-color-hover: var(--text);
+  --icon-color-active: var(--accent);
+  --line-height-normal: 1.5;
+  --line-height-tight: 1.3;
+  --input-height: 30px;
+  --shadow-s: var(--shadow);
+  --shadow-l: var(--shadow);
+  --code-background: var(--code-bg);
+  --code-normal: var(--text);
+  --tag-color: var(--accent);
+  --tag-background: var(--accent-soft);
+  --link-color: var(--accent);
+  --link-color-hover: var(--accent-strong);
+  --divider-color: var(--border);
+  --titlebar-background: var(--bg-side);
+  --modal-background: var(--bg-raised);
+  --modal-border-color: var(--border);
+  --prompt-border-color: var(--border);
+  --nav-item-color: var(--muted);
+  --nav-item-color-hover: var(--text);
+  --nav-item-background-hover: var(--bg-hover);
+  --h1-size: 1.8em;
+  --h2-size: 1.5em;
+  --h3-size: 1.25em;
+  --file-line-width: 720px;
+}
+
+/* ---- bildirim ---- */
+.toast.notice { cursor: pointer; white-space: pre-wrap; word-break: break-word; }
+
+/* ---- pencereler (Modal, SuggestModal, ayar sekmeleri) ---- */
+.modal-container.ob-scope { display: contents; }
+.ob-scope .ob-modal { position: relative; padding: 16px 18px; max-height: 76vh; overflow-y: auto; }
+.ob-scope .ob-modal.mod-settings { width: min(720px, 92vw); }
+.ob-scope .modal-close-button { position: absolute; top: 6px; right: 10px; width: 24px; height: 24px; line-height: 22px; text-align: center; font-size: 18px; color: var(--muted); border-radius: 6px; cursor: pointer; }
+.ob-scope .modal-close-button:hover { background: var(--bg-hover); color: var(--text); }
+.ob-scope .modal-title { font-size: 16px; font-weight: 600; margin: 0 24px 10px 0; }
+.ob-scope .modal-title:empty { display: none; }
+.ob-scope .modal-content { font-size: 14px; }
+.ob-scope .modal-button-container { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.ob-scope .ob-modal.prompt { padding: 12px; }
+.ob-scope .prompt-input { width: 100%; }
+.ob-scope .prompt-results { max-height: 46vh; overflow-y: auto; margin-top: 8px; }
+.ob-scope .suggestion-item { padding: 7px 10px; border-radius: var(--radius); cursor: pointer; }
+.ob-scope .suggestion-item.is-selected { background: var(--accent-soft); }
+.ob-scope .suggestion-empty { padding: 7px 10px; color: var(--faint); }
+.ob-scope .suggestion-highlight { font-weight: 700; color: var(--accent); }
+.ob-scope .suggestion-note, .ob-scope .suggestion-aux { color: var(--faint); font-size: 12px; }
+.ob-scope .prompt-instructions { display: flex; gap: 14px; justify-content: center; color: var(--faint); font-size: 11.5px; padding: 10px 0 0; margin-top: 8px; border-top: 1px solid var(--border); }
+.ob-scope .prompt-instruction-command { font-weight: 600; margin-right: 4px; }
+
+/* ---- ayar satırları ---- */
+.ob-scope .setting-item { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.ob-scope .setting-item:first-child { border-top: 0; }
+.ob-scope .setting-item-info { flex: 1 1 auto; min-width: 0; }
+.ob-scope .setting-item-name { font-weight: 500; }
+.ob-scope .setting-item-description { color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.ob-scope .setting-item-control { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.ob-scope .setting-item-heading { border-top: 0; padding-top: 16px; }
+.ob-scope .setting-item-heading .setting-item-name { font-size: 15px; font-weight: 700; }
+.ob-scope .setting-item.is-disabled { opacity: 0.5; pointer-events: none; }
+.ob-scope .setting-item-control textarea, .ob-scope .setting-item-control select {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 8px; font: inherit;
+}
+.ob-scope .setting-item-control textarea { min-width: 220px; min-height: 64px; resize: vertical; }
+.ob-scope .setting-item-control input[type='color'] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: none; }
+.ob-scope .setting-item-control input[type='range'] { accent-color: var(--accent-strong); }
+.ob-scope .checkbox-container { display: inline-flex; align-items: center; cursor: pointer; }
+.ob-scope .checkbox-container input { width: 16px; height: 16px; accent-color: var(--accent-strong); cursor: pointer; }
+.ob-scope .clickable-icon { display: inline-flex; align-items: center; justify-content: center; padding: 4px; border-radius: 6px; color: var(--muted); cursor: pointer; }
+.ob-scope .clickable-icon:hover { background: var(--bg-hover); color: var(--text); }
+.ob-scope .search-input-container { display: inline-flex; align-items: center; }
+
+/* ---- düğmeler ---- */
+:is(.ob-scope, .plugin-block, .ob-view) button { border: 1px solid var(--border); padding: 5px 12px; }
+:is(.ob-scope, .plugin-block, .ob-view) button.mod-cta { background: var(--accent-strong); color: #fff; border-color: transparent; }
+:is(.ob-scope, .plugin-block, .ob-view) button.mod-cta:hover { filter: brightness(1.1); }
+:is(.ob-scope, .plugin-block, .ob-view) button.mod-warning { background: var(--danger); color: #fff; border-color: transparent; }
+:is(.ob-scope, .plugin-block, .ob-view) .mod-warning { color: var(--danger); }
+:is(.ob-scope, .plugin-block, .ob-view) button.mod-warning { color: #fff; }
+
+/* ---- özel görünümler (sağ panel) ---- */
+.ob-view .view-header:empty { display: none; }
+.ob-view .view-content { font-size: 13px; }
+
+/* ---- şerit ve durum çubuğu ---- */
+.ob-ribbon .svg-icon { width: 16px; height: 16px; }
+.status-bar-item { display: inline-flex; align-items: center; gap: 4px; }
+.status-bar-item .svg-icon { width: 13px; height: 13px; }
+
+/* ---- Eklentiler penceresindeki bölüm ---- */
+.ob-section { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.ob-plugin-row { cursor: default; }
+.ob-plugin-row .ob-plugin-body { flex: 1; min-width: 0; }
+.ob-plugin-row .ob-meta { color: var(--faint); font-size: 12px; }
+.ob-plugin-row .ob-ok { color: var(--faint); font-size: 12px; }
+.ob-plugin-row .ob-settings-btn { flex: none; border: 1px solid var(--border); padding: 4px 10px; }
+.ob-report { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.ob-report summary { cursor: pointer; color: #d99a2b; }
+.ob-report-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ob-report-list code { background: var(--code-bg); border-radius: 4px; padding: 1px 5px; font-family: var(--mono); font-size: 11.5px; }
+/* İki liste tek pencerede: pencere kayar, Obsidian listesi kendi içinde kaymaz. */
+.modal.plugins { max-height: 82vh; overflow-y: auto; }
+.modal.plugins .ob-plugin-list { max-height: none; }

@@ -159,6 +159,8 @@ export interface Api {
   listPlugins(): Promise<PluginInfo[]>;
   createSamplePlugin(): Promise<string>;
   openPluginFolder(): Promise<string>;
+  /** Obsidian uyumluluk katmanı: electron/obsidian.js'teki sabit yöntemlerden birini çağırır. */
+  obsidian(method: string, ...args: unknown[]): Promise<any>;
   openExternal(url: string): Promise<void>;
   openFile(path: string): Promise<string>;
   listSnippets(): Promise<SnippetInfo[]>;

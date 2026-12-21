@@ -1,0 +1,10 @@
+{
+  "id": "ornek-komutlar",
+  "name": "Örnek Komutlar",
+  "version": "1.2.0",
+  "minAppVersion": "0.15.0",
+  "description": "Komutlar (editorCallback, checkCallback), şerit ikonu, durum çubuğu, zamanlayıcı.",
+  "author": "Defter testleri",
+  "authorUrl": "https://example.com",
+  "isDesktopOnly": false
+}

@@ -5,7 +5,7 @@ import { yamlFrontmatter } from '@codemirror/lang-yaml';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { languages } from '@codemirror/language-data';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, type Range, Transaction } from '@codemirror/state';
+import { Compartment, EditorState, type Extension, type Range, Transaction } from '@codemirror/state';
 import {
   Decoration,
   type DecorationSet,
@@ -41,6 +41,18 @@ export interface EditorHost extends LiveHost {
 export interface Anchors {
   headings: { text: string; level: number }[];
   blocks: { id: string; text: string }[];
+}
+
+/**
+ * Dışarıdan (Obsidian uyumluluk katmanı) eklenen CodeMirror uzantıları: bütün editörlerde ortak bir
+ * bölmede durur; liste değişince açık editörlerin hepsi yeniden yapılandırılır.
+ */
+const extraSlot = new Compartment();
+let extraExtensions: Extension[] = [];
+const editorViews = new Set<EditorView>();
+export function setExtraExtensions(extensions: Extension[]) {
+  extraExtensions = extensions;
+  for (const view of editorViews) view.dispatch({ effects: extraSlot.reconfigure(extraExtensions) });
 }
 
 export const NOTE_DRAG_TYPE = 'application/x-defter-path';
@@ -212,7 +224,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     options.lineNumbers && !live ? lineNumbers() : [],
     EditorView.contentAttributes.of({ spellcheck: options.spellcheck ? 'true' : 'false' }),
   ];
-  const slots = () => [liveSlot.reconfigure(live ? liveExtension : []), optionSlot.reconfigure(optionExtension())];
+  const slots = () => [liveSlot.reconfigure(live ? liveExtension : []), optionSlot.reconfigure(optionExtension()), extraSlot.reconfigure(extraExtensions)];
 
   const base = [
     history(),
@@ -291,10 +303,13 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
   ];
 
   const makeState = (doc: string) =>
-    EditorState.create({ doc, extensions: [...base, liveSlot.of(live ? liveExtension : []), optionSlot.of(optionExtension())] });
+    EditorState.create({ doc, extensions: [...base, liveSlot.of(live ? liveExtension : []), optionSlot.of(optionExtension()), extraSlot.of(extraExtensions)] });
   const view = new EditorView({ parent, state: makeState('') });
+  editorViews.add(view);
 
   return {
+    /** CodeMirror görünümü (uyumluluk katmanındaki Editor sarmalayıcısı için). */
+    cm: view,
     /** Yeni bir not yükler (geri alma geçmişi sıfırlanır). */
     load(text: string) {
       view.setState(makeState(text));

@@ -26,6 +26,7 @@ import { initSite } from './site';
 import { deletedNotesDialog, noteHistoryDialog, type HistoryHost } from './history';
 import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
+import { createObsidian } from './obsidian';
 import { createPlugins } from './plugins';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import { initReplace } from './replace';
@@ -353,6 +354,41 @@ const plugins = createPlugins({
   statusBar: () => $('statusbar'),
   sidebar: () => document.querySelector<HTMLElement>('.right-scroll')!,
   changed: () => rerender(),
+});
+/**
+ * Obsidian eklentileri için uyumluluk katmanı (src/obsidian). Uygulamaya yalnız bu dar arayüzden dokunur;
+ * komut, kod bloğu ve olay kayıtlarını Defter'in kendi eklenti yöneticisi (`plugins`) üzerinden yapar.
+ */
+const obsidian = createObsidian(plugins, {
+  vaultRoot: () => vault?.root ?? null,
+  vaultName: () => vault?.name ?? '',
+  snapshot: () => snap,
+  resolve: (target, from) => resolve(target, from),
+  linkName: (path) => linkName(path),
+  read: (path) => (activePane().path === path ? Promise.resolve(activePane().editor.text()) : path === current ? Promise.resolve(editor.text()) : api.readNote(path)),
+  async write(path, text) {
+    // Açık not editörden (geri alınabilir, olağan kayıt yoluyla) değiştirilir; öbürleri diske yazılır.
+    const pane = activePane().path === path ? activePane().editor : path === current ? editor : null;
+    if (pane) return pane.setText(text);
+    await api.writeNote(path, text);
+    noteCache.delete(path);
+  },
+  refresh: () => refresh(),
+  activePath: () => activePane().path,
+  activeView: () => (activePane().path ? activePane().editor.cm : null),
+  open: (path, inNewTab) => openNote(path, { newTab: !!inNewTab }),
+  openLink: (link, from, inNewTab) => openLink(link, from || (activePane().path ?? ''), !!inNewTab),
+  async renderMarkdown(el, source, path) {
+    el.innerHTML = render(source, path);
+    await fillEmbeds(el, path, path ? [path] : []);
+  },
+  renderedClick: (e) => onRenderedClick(e),
+  mode: () => mode,
+  ribbon: () => document.querySelector<HTMLElement>('#left .toolbar')!,
+  attachmentDir: () => prefs().attachmentDir,
+  notice: (text, kind) => toast(text, kind),
+  confirm: (text, okLabel) => confirmDialog(text, okLabel),
+  store,
 });
 const notifyChange = debounce(() => plugins.emit('note-change', current), 250);
 /** İşlenmiş içeriği (canlı önizleme bileşenleri ve okuma görünümü) baştan çizdirir. */
@@ -1741,7 +1777,7 @@ function exportActive(kind: ExportKind) {
 }
 
 /** keys: varsayılan kısayol(lar); kullanıcı Ayarlar > Kısayollar'dan değiştirebilir. hidden: palette listelenmez. */
-const palette: { id: string; label: string; keys?: string | string[]; hidden?: boolean; run: () => unknown }[] = [
+const palette: { id: string; label: string; keys?: string | string[]; hidden?: boolean; available?: () => boolean; run: () => unknown }[] = [
   { id: 'palette', label: 'Komut paleti', keys: ['Ctrl+P', 'Ctrl+Shift+P'], hidden: true, run: () => commandPalette() },
   { id: 'save', label: 'Kaydet', keys: 'Ctrl+S', run: () => save() },
   { id: 'new', label: 'Yeni not', keys: 'Ctrl+N', run: () => newNote(current ? dirname(current) : '') },
@@ -1798,12 +1834,12 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
 
 /** Kısayol atanabilen bütün komutlar. Eklenti komutları önde: aynı varsayılan kısayolda eskisi gibi onlar kazanır. */
 const allCommands = () => [
-  ...plugins.commands().map((c) => ({ id: 'plugin:' + c.id, label: c.name, keys: c.keys, hidden: false, plugin: true, run: () => plugins.run(c) })),
+  ...plugins.commands().map((c) => ({ id: 'plugin:' + c.id, label: c.name, keys: c.keys, hidden: false, plugin: true, available: c.available, run: () => plugins.run(c) })),
   ...palette,
 ];
 
 async function commandPalette() {
-  const all = allCommands().filter((c) => !c.hidden).sort((a, b) => Number('plugin' in a) - Number('plugin' in b));
+  const all = allCommands().filter((c) => !c.hidden && c.available?.() !== false).sort((a, b) => Number('plugin' in a) - Number('plugin' in b));
   const res = await quickPick(
     'Komut ara…',
     all.map((c) => ({ label: c.label, detail: keysOf(c.id).join(' · '), value: c.id })),
@@ -1828,6 +1864,7 @@ async function loadPlugins(): Promise<PluginInfo[]> {
   const enabled = enabledPlugins();
   plugins.unloadAll();
   for (const info of list) if (enabled.includes(info.id)) await plugins.load(info);
+  await obsidian.reload(); // .obsidian/plugins altındaki etkin Obsidian eklentileri
   return list;
 }
 
@@ -1880,6 +1917,7 @@ async function pluginDialog() {
           'Eklentiler bu kasadaki .defter/plugins klasöründen yüklenen kodlardır; notlarını okuyabilir ve değiştirebilir. Yalnızca içeriğini bildiğin eklentileri etkinleştir.',
         ),
         rows,
+        obsidian.section(),
         h(
           'div',
           { className: 'actions' },
@@ -2046,6 +2084,7 @@ async function start(info: VaultInfo | null) {
   $('welcome').hidden = !!vault;
   $('app').hidden = !vault;
   plugins.unloadAll();
+  obsidian.unloadAll();
   void loadSnippets(); // Etkin CSS parçacıkları kasaya göre yeniden uygulanır.
   if (!vault) return;
   $('vault-name').textContent = vault.name;

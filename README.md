@@ -245,7 +245,42 @@ export function activate(defter) {
 
 Eklentinin kaydettiği her şey kapatıldığında geri alınır. Eklenti kodu arayüz sürecinde çalışır:
 Node.js'e ve kasa dışındaki dosyalara erişemez, ama kasadaki notları okuyup değiştirebilir.
-Obsidian eklentileriyle uyumlu değildir; API bu uygulamaya özgüdür.
+Bu API Defter'e özgüdür. Obsidian topluluk eklentileri için ayrı bir uyumluluk katmanı vardır (aşağıda).
+
+## Obsidian eklentileri (uyumluluk katmanı)
+
+Defter, Obsidian topluluk eklentilerinin **bir kısmını** çalıştırabilir. Açık konuşmak gerekirse: tam uyumluluk
+mümkün değildir. Obsidian'ın API'si çok geniştir, pek çok eklenti belgelenmemiş iç API'lere, Node/Electron
+modüllerine ya da Obsidian'ın kendi arayüz yapısına dayanır. **Birçok eklenti çalışmaz ya da yarım çalışır**;
+düzenleyici komutu, durum çubuğu, ayar sekmesi, kod bloğu işleyicisi gibi yaygın API'lerle yetinen küçük
+eklentilerin çalışma olasılığı yüksektir.
+
+**Kurulum:** eklentinin yayın dosyalarını (`manifest.json`, `main.js`, varsa `styles.css`) kasada
+`.obsidian/plugins/<eklenti-kimliği>/` klasörüne kopyalayın (Obsidian'da kullandığınız kasada zaten oradadır).
+Eklentiler penceresinde "Obsidian eklentileri (uyumluluk katmanı)" grubunda görünür. Hepsi **kapalı** gelir;
+her eklenti tek tek açılır. Her eklentinin altında bir uyumluluk raporu vardır: eklentinin kullanmaya çalıştığı
+ama Defter'de olmayan API üyeleri ("desteklenmiyor: …") orada listelenir. Eklenti ayarları `data.json`
+dosyasında, Obsidian'la aynı yerde tutulur.
+
+**Güvenlik:** etkinleştirilen eklentinin kodu uygulama penceresinin yetkileriyle çalışır; açık notlarınızı
+okuyabilir, değiştirebilir ve `requestUrl` ile internete (yalnız https) bağlanabilir. Yalnızca güvendiğiniz
+eklentileri açın; ilk etkinleştirmede bu uyarı gösterilir. Sınırlar:
+
+- Node ve Electron erişimi yoktur: `require('fs')`, `require('electron')`, `child_process` vb. açık bir hatayla
+  reddedilir ve rapora yazılır.
+- İçerik güvenlik politikası gevşetilmedi: `eval` / `new Function` kullanan eklentiler çalışmaz, `fetch` ile
+  internete doğrudan bağlanılamaz (yalnız `requestUrl`/`request`, ana süreç üzerinden).
+- Dosya erişimi ana süreçte doğrulanır: kasanın görünür dosyaları ve eklentinin kendi klasörü; başka eklentinin
+  klasörüne, gizli klasörlere ya da kasa dışına çıkılamaz.
+
+| Durum | API |
+| --- | --- |
+| Destekleniyor | `Plugin` (komutlar, `editorCallback`/`checkCallback`, kısayollar, şerit simgesi, durum çubuğu, ayar sekmesi, `loadData`/`saveData`, `registerEvent`/`registerDomEvent`/`registerInterval`), `Component`, `Events`, `Notice`, `Modal`, `SuggestModal`, `FuzzySuggestModal`, `Menu`, `Setting` ve bileşenleri, `Editor` (imleç, seçim, satır, aralık, `transaction`), `registerEditorExtension` (uygulamanın kendi CodeMirror 6 örnekleriyle), `registerMarkdownCodeBlockProcessor`, `registerMarkdownPostProcessor`, `MarkdownRenderer`, `MarkdownRenderChild`, `Vault` (okuma, yazma, oluşturma, silme, yeniden adlandırma, `process`, olaylar), `vault.adapter`, `MetadataCache` (`getFileCache`, `getFirstLinkpathDest`, `resolvedLinks`, `changed`/`resolved`), `FileManager.processFrontMatter`, `requestUrl`, `normalizePath`, `debounce`, `setIcon`/`addIcon`, `Platform`, DOM yardımcıları (`createEl`, `createDiv`, …) |
+| Kısmen | `Workspace` (tek etkin not; `getActiveFile`, `getActiveViewOfType(MarkdownView)`, `openLinkText`, `file-open`/`editor-change`/`layout-change` olayları), `ItemView` (yalnız sağ panelde), `parseYaml`/`stringifyYaml` (YAML alt kümesi: çapa, etiket, çok belgeli akış yok), `moment` (biçimlendirme, ayrıştırma, toplama/çıkarma, `startOf`/`endOf`, karşılaştırma; eklentiler ve saat dilimi veritabanı yok), simgeler (uygulamadaki küme; bilinmeyen ad boş simge), işlenmiş çıktı işleyicileri (bölüm bölüm değil tüm not için bir kez çağrılır; `getSectionInfo` boş döner), `vault.delete` (her zaman çöp kutusuna), Obsidian CSS değişkenleri ve sınıfları (yaygın olanlar eşlenir) |
+| Yok | `EditorSuggest`, `AbstractInputSuggest`, `FileView`/`TextFileView` ve özel dosya türleri, bölme ağacı (`getLeaf('split')`, `leftSplit`, `iterateAllLeaves` gerçek yapraklar vermez), `file-menu`/`editor-menu` olayları, üzerine gelince önizleme, `obsidian://` protokol işleyicileri, `removeCommand`, Bases/Canvas API'leri, iç API'ler (`app.internalPlugins`, `app.setting`, `app.commands` dışındaki belgelenmemiş üyeler), Node/Electron modülleri, mobil API'ler |
+
+Olmayan bir üyeye erişen eklenti uygulamayı çökertmez: üye etkisiz bir vekille karşılanır ve eklentinin raporuna
+yazılır. Eklenti yine de beklediği gibi davranmayabilir.
 
 ## Eşitleme (git)
 
@@ -365,6 +400,8 @@ electron/main.js       Pencere, IPC, vault-file:// protokolü
 electron/vault.js      Dosya işlemleri, yeniden adlandırma, dosya izleyici
 electron/vault-index.js  Bellekteki indeks: geri bağlantılar, arama, graf
 electron/plugins.js    Eklenti keşfi, defter-plugin:// şeması, örnek eklenti
+electron/obsidian.js   Obsidian eklentileri: keşif, main.js sarmalayıcı, data.json, dosya ve ağ köprüsü
+shared/obsidian/       Katmanın arayüzden bağımsız kısımları (yol, YAML, moment alt kümesi, konum hesabı, önbellek)
 electron/preload.cjs   Arayüze açılan API (window.api)
 electron/updater.js    Otomatik güncelleme (electron-updater, GitHub Releases)
 shared/update.js       Güncelleme durumu, hata iletileri, etiket/sürüm denetimi
@@ -411,6 +448,7 @@ src/live.ts            Canlı önizleme (sözdizimi ağacından CodeMirror süsl
 src/preview.ts         markdown-it ile önizleme
 src/callouts.ts        Bilgi kutusu türleri
 src/plugins.ts         Eklenti yöneticisi ve eklenti API'si
+src/obsidian/          Obsidian uyumluluk katmanı (obsidian modülü, app, Editor, arayüz sınıfları)
 src/rich.ts            Matematik (KaTeX) ve diyagram (Mermaid) çizimi
 src/graph.ts           d3-force + canvas graf
 src/ui.ts              Pencereler, hızlı geçiş, bağlam menüsü, bildirimler
@@ -423,7 +461,7 @@ Karşılaştırma büyük/küçük harfe duyarsızdır ve Türkçe İ/I/ı/i har
 
 ## Bilinçli olarak yok
 
-Obsidian eklentileriyle uyumluluk ve mobil sürüm.
+Obsidian eklentileriyle tam uyumluluk (yalnız yukarıdaki alt küme) ve mobil sürüm.
 
 Bölmeler Obsidian'daki kadar serbest değildir: ana bölmenin sağına en çok üç yan bölme dizilir.
 İstenen yerden yatay/dikey bölünen bölme ağaçları, yan bölmelerin içinde sekmeler ve sekmeleri

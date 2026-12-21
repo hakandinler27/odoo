@@ -1,0 +1,9 @@
+{
+  "id": "ornek-ayarlar",
+  "name": "Örnek Ayarlar",
+  "version": "0.3.1",
+  "minAppVersion": "1.0.0",
+  "description": "Ayar sekmesi (loadData/saveData), SuggestModal, FuzzySuggestModal, Modal, Menu ve styles.css.",
+  "author": "Defter testleri",
+  "isDesktopOnly": true
+}

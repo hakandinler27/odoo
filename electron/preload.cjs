@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld('api', {
   listPlugins: call('plugins:list'),
   createSamplePlugin: call('plugins:createSample'),
   openPluginFolder: call('plugins:openFolder'),
+  obsidian: call('obsidian:call'),
   openExternal: call('shell:openExternal'),
   openFile: call('shell:openFile'),
   listSnippets: call('snippets:list'),

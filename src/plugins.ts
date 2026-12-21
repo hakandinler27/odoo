@@ -11,6 +11,8 @@ export interface PluginCommand {
   name: string;
   keys?: string;
   run: Fn;
+  /** Verilmişse ve false dönerse komut palette gösterilmez (Obsidian checkCallback). */
+  available?: () => boolean;
 }
 interface BlockContext {
   path: string;
@@ -38,7 +40,7 @@ export interface PluginHost {
 export { comboOf, normalizeKeys };
 
 export function createPlugins(host: PluginHost) {
-  const loaded = new Map<string, { info: PluginInfo; dispose: (() => void)[] }>();
+  const loaded = new Map<string, { info: PluginInfo; dispose: (() => void)[]; external?: boolean }>();
   const errors = new Map<string, string>();
   let commands: PluginCommand[] = [];
   let processors: { plugin: string; fn: (el: HTMLElement, ctx: BlockContext) => unknown }[] = [];
@@ -75,9 +77,9 @@ export function createPlugins(host: PluginHost) {
     };
     return {
       id,
-      addCommand(cmd: { id: string; name: string; keys?: string; run: Fn }) {
+      addCommand(cmd: { id: string; name: string; keys?: string; run: Fn; available?: () => boolean }) {
         if (!cmd?.id || !cmd.name || typeof cmd.run !== 'function') throw new Error('addCommand: id, name ve run gerekli');
-        const full = { plugin: id, id: `${id}:${cmd.id}`, name: String(cmd.name), keys: cmd.keys ? normalizeKeys(cmd.keys) : undefined, run: cmd.run };
+        const full = { plugin: id, id: `${id}:${cmd.id}`, name: String(cmd.name), keys: cmd.keys ? normalizeKeys(cmd.keys) : undefined, run: cmd.run, available: cmd.available };
         commands = [...commands.filter((c) => c.id !== full.id), full];
       },
       addStatusItem(text = '') {
@@ -177,9 +179,20 @@ export function createPlugins(host: PluginHost) {
   }
 
   return {
+    /**
+     * Dosyadan yüklenmeyen bir kayıt sahibi (Obsidian uyumluluk katmanı) için aynı API'yi verir;
+     * `unloadAll` bunlara dokunmaz, sahibi `dispose` ile kendisi kapatır.
+     */
+    external(id: string, name: string) {
+      unload(id);
+      const info: PluginInfo = { id, entry: '', name, description: '', version: '', css: '' };
+      const dispose: (() => void)[] = [];
+      loaded.set(id, { info, dispose, external: true });
+      return { api: apiFor(info, dispose), dispose: () => unload(id) };
+    },
     load,
     unload,
-    unloadAll: () => [...loaded.keys()].forEach(unload),
+    unloadAll: () => [...loaded].filter(([, p]) => !p.external).forEach(([id]) => unload(id)),
     isLoaded: (id: string) => loaded.has(id),
     error: (id: string) => errors.get(id) ?? null,
     commands: () => commands,

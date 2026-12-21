@@ -1,0 +1,9 @@
+/* Obsidian değişkenleriyle yazılmış stil: uyumluluk katmanındaki eşlemeyle renk almalı. */
+.ornek-ayar-kutu {
+  background-color: var(--background-secondary);
+  color: var(--text-accent);
+  border: 2px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+}
+.ornek-oneri-not { color: var(--text-muted); font-size: var(--font-ui-smaller); }
