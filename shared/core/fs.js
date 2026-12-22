@@ -20,6 +20,7 @@
  * @property {(from: string, to: string) => Promise<void>} rename  dosya ya da klasör
  * @property {(p: string) => Promise<void>} remove  dosya ya da klasör (içiyle); yoksa hata vermez
  * @property {(p: string) => Promise<boolean>} exists
+ * @property {(p: string, ms: number) => Promise<void>} [utimes] değişiklik zamanını ayarlar (içe aktarma; isteğe bağlı)
  */
 
 import { dirname, normalize } from './path.js';

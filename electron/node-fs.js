@@ -50,6 +50,7 @@ export function nodeFs(root) {
     mkdir: (p) => fs.mkdir(abs(p), { recursive: true }).then(() => {}),
     rename: (from, to) => fs.rename(abs(from), abs(to)),
     remove: (p) => fs.rm(abs(p), { recursive: true, force: true }),
+    utimes: (p, ms) => fs.utimes(abs(p), new Date(ms), new Date(ms)),
     exists: (p) =>
       fs.access(abs(p)).then(
         () => true,

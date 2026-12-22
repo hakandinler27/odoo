@@ -1,0 +1,25 @@
+/* "Web sayfasını kaydet…" penceresi (src/clipper.ts). */
+.modal.clip-dialog { width: min(720px, 94vw); padding: 14px 16px; }
+.clip-dialog h4 { margin: 0 0 10px; font-size: 14px; color: var(--text); font-weight: 600; }
+.clip-dialog .clip-field { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.clip-dialog .clip-field > span { flex: none; width: 72px; color: var(--muted); }
+.clip-dialog .clip-field > input { flex: 1; min-width: 0; padding: 5px 8px; }
+.clip-dialog .clip-note { margin: 8px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.clip-dialog .clip-request { margin: 8px 0 0 82px; overflow-wrap: anywhere; }
+.clip-dialog .clip-text { max-height: 26vh; overflow: auto; white-space: pre-wrap; padding: 8px 10px; border-left: 3px solid var(--border); color: var(--muted); }
+.clip-dialog .clip-meta { margin-bottom: 8px; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clip-dialog .clip-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+.clip-dialog .clip-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.clip-dialog .clip-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent-strong); }
+.clip-dialog .clip-toggle { padding: 4px 10px; font-size: 12px; border: 1px solid var(--border); }
+.clip-dialog .clip-preview, .clip-dialog .clip-source { height: 42vh; overflow: auto; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.clip-dialog .clip-preview:focus-visible { outline: none; border-color: var(--accent); }
+.clip-dialog .clip-preview > :first-child { margin-top: 0; }
+.clip-dialog .clip-source { display: block; width: 100%; box-sizing: border-box; resize: none; font: 12.5px/1.6 var(--mono); color: var(--text); outline: none; }
+.clip-dialog .clip-source:focus-visible { border-color: var(--accent); }
+.clip-dialog .clip-preview[hidden], .clip-dialog .clip-source[hidden] { display: none; }
+.clip-dialog .clip-image { display: inline-block; padding: 3px 9px; border: 1px dashed var(--border); border-radius: var(--radius); font-size: 12px; color: var(--faint); }
+.clip-dialog .clip-status { min-height: 1.4em; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.clip-dialog .error:empty { display: none; }
+.clip-dialog .actions { margin-top: 6px; }
+.clip-dialog .actions .go { background: var(--accent-strong); color: #fff; border-color: transparent; font-weight: 600; }

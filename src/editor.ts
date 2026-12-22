@@ -24,6 +24,7 @@ import { isMediaPath } from '../shared/media.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
 import { addProperty } from './props';
 import { toggleTaskAt } from './task-edit';
+import { pastedMarkdown } from './paste';
 import './styles/markdown-extras.css';
 
 export interface EditorHost extends LiveHost {
@@ -260,6 +261,13 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
     ]),
     EditorView.domEventHandlers({
       paste(e, view) {
+        // Tarayıcıdan gelen biçimli metin Markdown'a çevrilir (src/paste.ts).
+        const markdown = !view.state.readOnly && e.clipboardData ? pastedMarkdown(e.clipboardData, view) : null;
+        if (markdown) {
+          e.preventDefault();
+          view.dispatch(view.state.replaceSelection(markdown), { userEvent: 'input.paste', scrollIntoView: true });
+          return true;
+        }
         const files = [...(e.clipboardData?.files ?? [])].filter(isAttachable);
         if (!files.length) return false;
         e.preventDefault();

@@ -36,6 +36,7 @@ export interface Prefs {
   /** Oturum başında açılacak görünüm; 'last' en son kullanılanı sürdürür. */
   defaultMode: 'last' | ViewMode;
   spellcheck: boolean;
+  pasteMarkdown: boolean;
   lineNumbers: boolean;
   autosaveDelay: number;
   /** Şifreli notlar bu kadar dakika boşta kalınca kilitlenir. */
@@ -63,6 +64,7 @@ export const DEFAULTS: Prefs = {
   lineWidth: 720,
   defaultMode: 'last',
   spellcheck: false,
+  pasteMarkdown: true,
   lineNumbers: false,
   autosaveDelay: 400,
   lockMinutes: 5,
@@ -142,6 +144,7 @@ function sanitize(raw: Partial<Record<keyof Prefs, unknown>>): Prefs {
     readable: typeof raw.readable === 'boolean' ? raw.readable : d.readable,
     lineWidth: Math.round(clamp(raw.lineWidth, 400, 1600, d.lineWidth)),
     defaultMode: oneOf(raw.defaultMode, ['last', 'live', 'edit', 'split', 'preview'] as const, d.defaultMode),
+    pasteMarkdown: typeof raw.pasteMarkdown === 'boolean' ? raw.pasteMarkdown : d.pasteMarkdown,
     spellcheck: typeof raw.spellcheck === 'boolean' ? raw.spellcheck : d.spellcheck,
     lineNumbers: typeof raw.lineNumbers === 'boolean' ? raw.lineNumbers : d.lineNumbers,
     autosaveDelay: Math.round(clamp(raw.autosaveDelay, 100, 60000, d.autosaveDelay)),
@@ -512,6 +515,7 @@ function editorSection(redraw: () => void): HTMLElement[] {
       ),
     ),
     setting('Yazım denetimi', 'Yanlış yazılan kelimelerin altı editörde çizilir.', toggle('spellcheck', 'Yazım denetimi')),
+    setting('Yapıştırılan web içeriğini Markdown yap', 'Tarayıcıdan kopyalanan biçimli metin Markdown olarak yapıştırılır. Ctrl+Shift+V her zaman düz metin yapıştırır.', toggle('pasteMarkdown', 'Yapıştırılan web içeriğini Markdown yap')),
     setting('Satır numaraları', 'Kaynak ve Bölünmüş görünümde satır numaralarını gösterir.', toggle('lineNumbers', 'Satır numaraları')),
     setting('Otomatik kaydetme gecikmesi', 'Yazmayı bıraktıktan kaç milisaniye sonra kaydedilsin (100–60000).', delay, h('span', { className: 'value' }, 'ms')),
     setting(
@@ -533,8 +537,8 @@ function editorSection(redraw: () => void): HTMLElement[] {
     setting('Takvimde hafta numaraları', 'Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.', toggle('weekNumbers', 'Takvimde hafta numaraları')),
     setting('Görev hatırlatmaları', '⏰ tarihi gelen görevler, uygulama açıkken bildirilir.', toggle('reminders', 'Görev hatırlatmaları')),
     resetButton('Editör ayarlarını varsayılana döndür', () => {
-      const { defaultMode, spellcheck, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
-      update({ defaultMode, spellcheck, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
+      const { defaultMode, spellcheck, pasteMarkdown, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
+      update({ defaultMode, spellcheck, pasteMarkdown, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
       redraw();
     }),
   ];

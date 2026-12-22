@@ -11,6 +11,8 @@ import { serveFile } from './serve.js';
 import { initUpdater } from './updater.js';
 import { registerGitSyncIpc } from './gitsync.js';
 import { registerSiteIpc } from './site.js';
+import { initClipProtocol, registerClipIpc } from './clipper.js';
+import { registerImportIpc } from './importer.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -254,6 +256,10 @@ function registerIpc() {
   registerGitSyncIpc({ ipcMain, getRoot: () => vault?.root ?? null, windows: () => BrowserWindow.getAllWindows(), broadcast });
   // Web sitesi olarak dışa aktarma (electron/site.js): site:chooseFolder, site:begin, site:write, site:copy, site:finish, site:open.
   registerSiteIpc({ ipcMain, dialog, shell, BrowserWindow, readConfig, writeConfig, requireVault, documents: () => app.getPath('documents') });
+  // İçe aktarma (electron/importer.js) ve web sayfası kaydetme (electron/clipper.js). DEFTER_TEST_CLIP_ALLOW yalnız uçtan
+  // uca sınama içindir: ortam değişkenidir (bağlantı, arayüz ya da kasa ayarlayamaz) ve paketlenmiş uygulamada okunmaz.
+  registerImportIpc({ ipcMain, dialog, BrowserWindow, requireVault });
+  registerClipIpc({ ipcMain, requireVault, testAllow: app.isPackaged ? null : process.env.DEFTER_TEST_CLIP_ALLOW || null });
   handle('snippets:list', () => listSnippets(requireVault().root));
   handle('snippets:openFolder', async () => {
     const dir = snippetDir(requireVault().root);
@@ -353,7 +359,19 @@ function createWindow(popout = null) {
 // Windows bildirimleri yalnız kurulum kısayoluyla aynı kimliği taşıyan uygulamadan gösterir (package.json: appId).
 if (process.platform === 'win32') app.setAppUserModelId('local.defter.app');
 
+// defter:// bağlantıları ve tek kopya kilidi (electron/clipper.js). İkinci kopya pencere açmadan kapanır.
+const primary = initClipProtocol({
+  app,
+  focusWindow() {
+    if (win?.isMinimized()) win.restore();
+    win?.show();
+    win?.focus();
+    return win;
+  },
+});
+
 app.whenReady().then(async () => {
+  if (!primary) return;
   registerIpc();
   registerProtocol();
   Menu.setApplicationMenu(buildMenu());

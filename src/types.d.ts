@@ -137,6 +137,36 @@ export interface UpdateInfo {
   auto: boolean;
   status: UpdateStatus;
 }
+export interface ImportOptions {
+  /** 'auto' ya da shared/import/index.js: FORMATS anahtarı. */
+  format: string;
+  /** Çöp kutusundaki notlar da alınsın. */
+  trashed: boolean;
+}
+export interface ImportResult {
+  format: string;
+  notes: number;
+  attachments: number;
+  bytes: number;
+  tags: number;
+  samples: string[];
+  issues: { kind: string; label: string; count: number; items: string[] }[];
+  /** Önizlemede önerilen, sonuçta yazılan klasör. */
+  target: string;
+  report: string | null;
+}
+export interface ClipPage {
+  url: string;
+  title: string;
+  author: string;
+  date: string;
+  site: string;
+  description: string;
+  markdown: string;
+  images: string[];
+  /** Asıl yazı ayırt edilemedi; sayfanın tamamı alındı. */
+  partial: boolean;
+}
 export interface Api {
   getVault(): Promise<VaultInfo | null>;
   chooseVault(): Promise<VaultInfo | null>;
@@ -219,6 +249,22 @@ export interface Api {
   siteFinish(manifest: { complete: boolean }): Promise<{ dir: string; files: number }>;
   /** Son dışa aktarılan siteyi açar; hata varsa iletisini döndürür. */
   siteOpen(what: 'folder' | 'browser'): Promise<string>;
+  // İçe aktarma (electron/importer.js) ve web sayfası kaydetme (electron/clipper.js); mobilde olmayanlar isteğe bağlıdır.
+  /** Kaynağı sistem penceresinden seçtirir; yolu ana süreç tutar. */
+  importChoose?(kind: 'files' | 'folder'): Promise<{ name: string } | null>;
+  importPreview?(opts: ImportOptions): Promise<ImportResult>;
+  importRun?(opts: ImportOptions & { target: string }): Promise<ImportResult>;
+  importCancel?(): Promise<void>;
+  onImportProgress?(cb: (p: { done: number; total: number; label: string }) => void): () => void;
+  /** Sayfayı indirip asıl yazıyı Markdown olarak döndürür; kasaya yazmaz. */
+  clipFetch?(url: string): Promise<ClipPage>;
+  /** Son indirilen sayfadaki görselleri ekler klasörüne kaydeder: [adres, kasa yolu] çiftleri. */
+  clipImages?(urls: string[], dir: string): Promise<{ saved: [string, string][]; failed: number }>;
+  clipCancel?(): Promise<void>;
+  /** Bekleyen defter://clip isteğini alır (bir kez). */
+  clipTake?(): Promise<{ url: string; title: string; text: string } | null>;
+  onClipRequest?(cb: () => void): () => void;
+  onClipProgress?(cb: (p: { done: number; total: number }) => void): () => void;
   onVaultChanged(cb: (paths: string[]) => void): () => void;
   /** Başka bir pencere `.defter/<name>` dosyasını yazdı. */
   onDataChanged(cb: (name: DataFile) => void): () => void;

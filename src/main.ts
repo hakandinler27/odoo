@@ -40,6 +40,8 @@ import { createPdfNotes } from './pdfnotes';
 import { showGraph } from './graph';
 import { setupHover } from './hover';
 import { initSite } from './site';
+import { initImporter } from './importer';
+import { initClipper } from './clipper';
 import { deletedNotesDialog, noteHistoryDialog, type HistoryHost } from './history';
 import { icon, logo } from './icons';
 import 'katex/dist/katex.min.css';
@@ -2389,6 +2391,10 @@ const site = initSite({ vault: () => vault, snapshot: () => snap, resolve: (targ
 // Yer imi, çalışma alanı ve dosya ağacı komutları palete ve kısayol ayarlarına eklenir.
 palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands, ...site.commands, ...taskCommands);
 palette.push(...updateCommands);
+// "İçe aktar…" (src/importer.ts) ve "Web sayfasını kaydet…" (src/clipper.ts).
+const importer = initImporter({ vault: () => vault, refresh, open: (path) => openNote(path) });
+const clipper = initClipper({ vault: () => vault, snapshot: () => snap, refresh, open: (path) => openNote(path), render: (source) => render(source, ''), primary: !POPOUT });
+palette.push(...importer.commands, ...clipper.commands);
 
 // Kart tekrarı (src/cards.ts) ve sunum kipi (src/slides.ts).
 const rendering = { render: (text: string, path: string) => render(text, path), fill: (el: HTMLElement, path: string) => fillEmbeds(el, path, [path]), onClick: onRenderedClick };
@@ -2700,6 +2706,7 @@ async function start(info: VaultInfo | null) {
   void runSearch();
   // Önceki oturumun bölmelerini ve sekmelerini geri yükle.
   await restoreLayout(saved);
+  void clipper.check(); // Bekleyen defter://clip isteği
 }
 
 /** Bütün bölmeleri söküp ağacı verilen kökle değiştirir. */

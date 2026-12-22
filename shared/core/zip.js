@@ -28,7 +28,22 @@ async function pipe(bytes, stream) {
   return new Uint8Array(await new Response(out).arrayBuffer());
 }
 const deflate = (bytes) => pipe(bytes, new CompressionStream('deflate-raw'));
-const inflate = (bytes) => pipe(bytes, new DecompressionStream('deflate-raw'));
+/** Açılan veri dizinde yazan boyutu aşarsa hemen durur (boyutunu gizleyen zip bombaları belleği doldurmasın). */
+async function inflate(bytes, size) {
+  const out = new Uint8Array(size);
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  let at = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return at === size ? out : out.subarray(0, at);
+    if (at + value.length > size) {
+      await reader.cancel().catch(() => {});
+      throw new Error('Arşivdeki dosya, dizinde yazan boyuttan büyük');
+    }
+    out.set(value, at);
+    at += value.length;
+  }
+}
 
 // UTF-8 bayrağı olmayan adlar için: Türkçe Windows'un eski kod sayfası (CP857), 0x80–0xFF.
 const CP857 = '\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u0131\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u0130\u00d6\u00dc\u00f8\u00a3\u00d8\u015e\u015f\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u011e\u011f\u00bf\u00ae\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb\u2591\u2592\u2593\u2502\u2524\u00c1\u00c2\u00c0\u00a9\u2563\u2551\u2557\u255d\u00a2\u00a5\u2510\u2514\u2534\u252c\u251c\u2500\u253c\u00e3\u00c3\u255a\u2554\u2569\u2566\u2560\u2550\u256c\u00a4\u00ba\u00aa\u00ca\u00cb\u00c8\ufffd\u00cd\u00ce\u00cf\u2518\u250c\u2588\u2584\u00a6\u00cc\u2580\u00d3\u00df\u00d4\u00d2\u00f5\u00d5\u00b5\ufffd\u00d7\u00da\u00db\u00d9\u00ec\u00ff\u00af\u00b4\u00ad\u00b1\ufffd\u00be\u00b6\u00a7\u00f7\u00b8\u00b0\u00a8\u00b7\u00b9\u00b3\u00b2\u25a0\u00a0';
@@ -134,6 +149,7 @@ export function unzip(bytes) {
   if (count === 0xffff || at === 0xffffffff) throw new Error('ZIP64 arşivleri desteklenmiyor');
   const out = [];
   for (let n = 0; n < count; n++) {
+    if (at + 46 > bytes.length) throw new Error('ZIP dizini bozuk');
     if (view.getUint32(at, true) !== SIG_CENTRAL) throw new Error('ZIP dizini bozuk');
     const flags = view.getUint16(at + 8, true);
     const method = view.getUint16(at + 10, true);
@@ -164,10 +180,12 @@ export function unzip(bytes) {
       mtime,
       async read() {
         if (flags & 1) throw new Error('Şifreli arşivler desteklenmiyor');
-        if (view.getUint32(localAt, true) !== SIG_LOCAL) throw new Error('ZIP kaydı bozuk');
+        if (localAt + 30 > bytes.length || view.getUint32(localAt, true) !== SIG_LOCAL) throw new Error('ZIP kaydı bozuk');
         const start = localAt + 30 + view.getUint16(localAt + 26, true) + view.getUint16(localAt + 28, true);
         const packed = bytes.subarray(start, start + packedSize);
-        const raw = method === 0 ? packed.slice() : method === 8 ? await inflate(packed) : null;
+        // Sıkıştırma oranı 1032:1'i aşamaz; aşan boyut bildirimi için bellek ayrılmaz.
+        if (method === 8 && size > packed.length * 1100 + 1024) throw new Error('ZIP kaydı bozuk');
+        const raw = method === 0 ? packed.slice() : method === 8 ? await inflate(packed, size) : null;
         if (!raw) throw new Error(`Desteklenmeyen sıkıştırma yöntemi: ${method}`);
         if (raw.length !== size || crc32(raw) !== crc) throw new Error(`Arşivdeki dosya bozuk: ${path}`);
         return raw;

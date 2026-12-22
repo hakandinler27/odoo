@@ -9,6 +9,7 @@ import { exportVault, importVault } from '../../shared/core/zip.js';
 import type { Api, DataFile, ReplaceNote, TableRow, VaultInfo } from '../types';
 import { confirmDialog, h, openModal, promptText, toast } from '../ui';
 import { setUrlMappers } from '../vault-url';
+import { mobileImporter } from './importer';
 import type { OpenedVault, Platform } from './platform';
 
 const LAST_VAULT = 'mobile:vault';
@@ -310,6 +311,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
       toast(unavailable('Ayrı pencere'));
     },
     async closeWindow() {},
+    ...mobileImporter(need, rescan),
     onVaultChanged(cb) {
       changeListeners.add(cb);
       return () => changeListeners.delete(cb);

@@ -190,6 +190,12 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   aşağıda, “Sunum” bölümünde.
 - **Web sitesi olarak dışa aktarma:** kasa (ya da bir bölümü) sunucu gerektirmeyen bir HTML sitesi
   olur; ayrıntılar aşağıda, “Web sitesi olarak dışa aktarma” bölümünde.
+- **İçe aktarma:** Notion, Evernote, Joplin, Logseq, Google Keep, Bear ve düz Markdown/HTML; komut
+  paleti → “İçe aktar…”. Ayrıntılar “Başka uygulamalardan içe aktarma” bölümünde.
+- **Web sayfası kaydetme:** komut paleti → “Web sayfasını kaydet…” sayfadaki asıl yazıyı nota çevirir;
+  tarayıcıdan tek tıkla göndermek için “Web'den kaydetme” bölümüne bak.
+- **Markdown olarak yapıştırma:** tarayıcıdan kopyalanan biçimli metin Markdown'a çevrilir. Ctrl+Shift+V
+  düz metin yapıştırır; kod bloklarında ve özelliklerde hep düz metin kullanılır (Ayarlar → Editör'den kapatılır).
 - **Kasa genelinde bul ve değiştir:** Ara sekmesinde “Değiştir”. Sorgudaki tek kelime, `"ifade"`
   ya da `/regex/` (`$1` grupları) değiştirilir; `tag:`, `path:` gibi işleçler yalnız kapsamı
   daraltır. Yazmadan önce her notta neyin değişeceği gösterilir ve notlar tek tek çıkarılabilir.
@@ -605,6 +611,46 @@ dışa aktarmada temizlenir.
 Sınırlar: canvas dosyaları ve notlara gömülmemiş ekler siteye girmez; tablo bloklarındaki
 “bağlantılar / geri bağlantılar” sütunları kasadaki sayıları gösterir.
 
+## Başka uygulamalardan içe aktarma
+
+Komut paleti → **İçe aktar…**. Dosyayı (ya da klasörü) seçince biçim algılanır ve hiçbir şey yazılmadan kaç
+not, ek ve etiket geleceği, nelerin aktarılamayacağı gösterilir. Notlar her zaman **yeni bir klasöre**
+(`İçe aktarılanlar/…`) eklenir; var olan dosyaya dokunulmaz, iptal edilirse kasada bir şey kalmaz. Klasördeki
+“İçe aktarma raporu” notu çevrilemeyen her şeyi listeler.
+
+| Kaynak | Seçilecek dosya | Neler çevrilir |
+| --- | --- | --- |
+| Notion | “Markdown & CSV” zip'i | Adlardaki kimlikler atılır, bağlantılar düzelir; veritabanları özellikli notlara ve bir `tablo` bloğuna dönüşür |
+| Evernote | `.enex` | Biçimler, tablolar, onay kutuları, görevler, ekler, etiketler, tarihler, kaynak adresi (şifreli bölümler hariç) |
+| Joplin | `.jex` ya da RAW klasörü | Defterler klasör olur; etiketler, ekler, bağlantılar, yapılacaklar |
+| Logseq | Graf klasörü | Günlükler `Günlük/YYYY-AA-GG.md`; `anahtar:: değer` özellikleri, blok başvuruları (`^kimlik`), TODO/DONE, ekler. Sorgular ve beyaz tahtalar çevrilmez, `.org` sayfaları kod bloğunda saklanır |
+| Google Keep | Takeout `.zip` | Listeler, etiketler, ekler, arşiv; çöp kutusu isteğe bağlı |
+| Bear | `.bear2bk`, `.textbundle`, Markdown | Ekler, çok kelimeli etiketler, notlar arası bağlantılar |
+| Başka | `.md` / `.html` dosyaları, klasör ya da zip | Göreli bağlantılar ve ekler |
+
+Arşivler güvenilmez sayılır: klasör dışına çıkan yollar ve gizli dosyalar atlanır, açılmış boyut ve dosya sayısı
+sınırlıdır, çalıştırılabilir eklerin adına `.engellendi` eklenir, içe aktarma hiçbir ağ bağlantısı kurmaz.
+
+## Web'den kaydetme
+
+Komut paleti → **Web sayfasını kaydet…** (panodaki adres hazır gelir). Sayfa indirilir, menü ve reklamlar
+ayıklanır, sonuç kaydetmeden önce gösterilir; başlık, klasör, etiketler ve Markdown düzenlenebilir, görseller
+ekler klasörüne indirilebilir. Notun özelliklerinde kaynak adresi, yazar ve tarih durur.
+
+Yalnız `http`/`https` açılır; yerel ağdaki ve bu bilgisayardaki adresler reddedilir, çerez gönderilmez. Bu yüzden
+oturum açmayı gerektiren ve içeriğini betikle oluşturan sayfalar alınamaz; onlarda metni seçip yapıştır.
+İndirme sistemin vekil sunucu (proxy) ayarlarını kullanmaz.
+
+Tarayıcıdan göndermek için yeni bir yer imi oluştur ve adresine şunu yaz (kurulu uygulama gerekir):
+
+```js
+javascript:(()=>{location.href='defter://clip?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)+'&text='+encodeURIComponent(String(getSelection()).slice(0,2000))})()
+```
+
+Yer imine basınca Defter öne gelir ve kaydetme penceresi açılır. Bağlantı yalnız pencereyi doldurur: sen düğmeye
+basmadan sayfa indirilmez, not yazılmaz (`defter://` bağlantısını herhangi bir site de açtırabilir). Sayfada metin
+seçiliyse sayfayı hiç indirmeden yalnız o metni de kaydedebilirsin.
+
 ## Mobil (Android)
 
 Aynı arayüz ve aynı not mantığı, [Capacitor](https://capacitorjs.com) kabuğu içinde Android'de de
@@ -667,6 +713,7 @@ sonra gezinme geçmişinde geri gider.
 - Yan bölmeler, bölünmüş görünüm ve ek pencereler (menülerden çıkarıldı).
 - PDF'e aktarma (slaytlar dahil) ve yazdırma (cihazda "desteklenmiyor" bildirimi verir).
 - Otomatik güncelleme: yeni APK'yı elle kurarsın.
+- Web sayfası kaydetme ve içe aktarmada klasör seçimi (dosyadan içe aktarma vardır).
 - Git eşitlemesi ve site yayınlama gibi masaüstüne özgü işlemler: çağrılırsa hata vermek yerine
   "mobil sürümde yok" bildirimi gösterir.
 - "Sistemde aç / klasörde göster": bunun yerine dosya Android paylaşım penceresine verilir.
@@ -695,7 +742,7 @@ beklenmez, ama doğrulanmadı.
 shared/core/           Kasa mantığı (dosya sistemi arayüzü üzerinden; Node'a bağlı değil) + zip
 electron/node-fs.js    Masaüstü için dosya sistemi bağdaştırıcısı
 src/vault-url.ts       vault-file:// ve eklenti adresleri için tek yardımcı
-src/mobile/            window.api'nin mobil karşılığı, dokunmatik kabuk, biçim çubuğu, mobile.css
+src/mobile/            window.api'nin mobil karşılığı, içe aktarma, dokunmatik kabuk, biçim çubuğu, mobile.css
 mobile/                Capacitor projesi: kendi package.json'ı, Vite girişi, android/
 ```
 
@@ -766,6 +813,13 @@ shared/site.js         Web sitesi: adresler, yol güvenliği, not seçimi, bağl
 electron/site.js       Web sitesi: dosyaları seçilen klasöre yazma (site:* IPC)
 src/site.ts            Web sitesi: seçenek penceresi ve ilerleme
 src/site/              Web sitesi: sayfa üretimi (build.ts), durağan tablo, sitenin stil ve betiği
+shared/html.js, html-md.js  HTML ayrıştırma ve Markdown'a çevirme (DOM'suz)
+shared/import/         İçe aktarma: arşiv açma ve sınırlar (sources.js), çıktı ve rapor (output.js, index.js), biçimler
+shared/clip/           Web sayfası: yazı ayıklama (extract.js), defter:// doğrulama ve not kurma (request.js)
+shared/netaddr.js      Herkese açık adres denetimi
+electron/importer.js, import-worker.js, worker.js  İçe aktarma IPC'si ve işçi iş parçacığı
+electron/clipper.js, safe-fetch.js  Web sayfası indirme (sınırlı, yalnız herkese açık adresler), defter:// işleyicisi
+src/importer.ts, clipper.ts, paste.ts  İçe aktarma ve web kaydetme pencereleri, Markdown olarak yapıştırma
 shared/diff.js         Satır ve kelime farkı (Myers)
 src/compare.ts         İki notu karşılaştırma penceresi
 src/replace.ts         Bul-değiştir arayüzü

@@ -1,0 +1,30 @@
+/* "İçe aktar…" penceresi (src/importer.ts). */
+.modal.import-dialog { width: min(560px, 92vw); padding: 14px 16px; }
+.import-dialog h4 { margin: 0 0 8px; font-size: 14px; color: var(--text); font-weight: 600; }
+.import-dialog p { margin: 0 0 10px; line-height: 1.5; color: var(--muted); }
+.import-dialog .import-help { display: grid; grid-template-columns: max-content 1fr; gap: 5px 14px; margin: 0; font-size: 12.5px; }
+.import-dialog dt { font-weight: 600; }
+.import-dialog dd { margin: 0; color: var(--muted); }
+.import-dialog .import-source { font-weight: 600; margin-bottom: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-dialog .import-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.import-dialog .import-stat { flex: 1; min-width: 96px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-size: 12px; }
+.import-dialog .import-stat b { display: block; font-size: 20px; line-height: 1.3; color: var(--text); font-variant-numeric: tabular-nums; }
+.import-dialog .import-field { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.import-dialog .import-field > span { flex: none; width: 92px; color: var(--muted); }
+.import-dialog .import-field > input, .import-dialog .import-field > select { flex: 1; min-width: 0; padding: 5px 8px; }
+.import-dialog select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); outline: none; }
+.import-dialog select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.import-dialog .import-check { display: flex; align-items: center; gap: 8px; margin: 8px 0 0 102px; cursor: pointer; }
+.import-dialog .import-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent-strong); }
+.import-dialog .import-samples { max-height: 22vh; overflow: auto; margin: 12px 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-size: 12.5px; line-height: 1.6; }
+.import-dialog .import-more { color: var(--faint); }
+.import-dialog .import-issues { margin: 0 0 10px; font-size: 12.5px; }
+.import-dialog .import-issues summary { cursor: pointer; color: var(--muted); }
+.import-dialog .import-issues ul { max-height: 20vh; overflow: auto; margin: 6px 0 0; padding-left: 18px; }
+.import-dialog .import-items { color: var(--faint); overflow-wrap: anywhere; }
+.import-dialog .import-note { margin: 0; font-size: 12px; color: var(--faint); }
+.import-dialog .import-bar { display: block; width: 100%; height: 8px; accent-color: var(--accent-strong); }
+.import-dialog .import-status { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 12.5px; color: var(--muted); min-height: 1.5em; }
+.import-dialog .import-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-dialog .import-count { flex: none; font-variant-numeric: tabular-nums; color: var(--faint); }
+.import-dialog .actions .go { background: var(--accent-strong); color: #fff; border-color: transparent; font-weight: 600; }
