@@ -15,9 +15,11 @@ import {
   shortenStderr,
   validateRemoteUrl,
 } from '../shared/gitsync.js';
+import { mergeStores } from '../shared/cards.js';
 
 const LOCAL_TIMEOUT = 30_000;
 const NETWORK_TIMEOUT = 120_000;
+const CARDS_FILE = '.defter/cards.json';
 const STATE_FILE = 'defter-sync.json'; // .git/ içinde durur; depoya girmez.
 
 /** Git for Windows'un olağan kurulum yerleri (PATH'te yoksa denenir). */
@@ -340,7 +342,7 @@ export class GitSync {
 
     // Yarım kalmış bir birleştirme (uygulama dışında başlamış ya da yarıda kesilmiş): önce o çözülür.
     if (await this.#exists('MERGE_HEAD')) {
-      const pending = await this.#unmerged();
+      const pending = await this.#mergeCards(await this.#unmerged());
       if (pending.length) {
         if (!choices) return this.#result({ outcome: 'conflict', conflicts: pending, merging: true });
         const missing = pending.filter((c) => !choices.has(c.path));
@@ -415,6 +417,28 @@ export class GitSync {
   }
 
   /**
+   * Kart tekrarı kayıtları (`.defter/cards.json`) satır satır çakışsa da kart kart birleştirilebilir: kullanıcıya
+   * sorulmaz. Birleştirilemezse (bozuk dosya, tek tarafta silinmiş) olağan çakışma olarak kalır.
+   * @returns {Promise<{path: string, kind: string}[]>} hâlâ çözülmesi gereken çakışmalar
+   */
+  async #mergeCards(conflicts) {
+    const cards = conflicts.find((c) => c.path === CARDS_FILE && ['both-modified', 'both-added'].includes(c.kind));
+    if (!cards) return conflicts;
+    try {
+      const stage = async (n) => {
+        const res = await this.git(['show', `:${n}:${CARDS_FILE}`]);
+        return res.code === 0 ? JSON.parse(res.stdout) : null;
+      };
+      const [base, mine, theirs] = [cards.kind === 'both-added' ? null : await stage(1), await stage(2), await stage(3)];
+      if (!mine || !theirs) return conflicts;
+      await fs.writeFile(path.join(this.root, CARDS_FILE), JSON.stringify(mergeStores(base, mine, theirs), null, 2) + '\n');
+      return (await this.git(['add', '--', CARDS_FILE])).code === 0 ? conflicts.filter((c) => c !== cards) : conflicts;
+    } catch {
+      return conflicts;
+    }
+  }
+
+  /**
    * Uzak dalı birleştirir. Çakışma çıkarsa: seçimler tamsa uygulanıp birleştirme kaydı yapılır,
    * değilse `git merge --abort` ile önceki duruma dönülür.
    * @returns {Promise<{files: string[]} | {stop: object, raw?: string}>}
@@ -429,7 +453,8 @@ export class GitSync {
     };
     if (res.code === 0) return { files: await changed() };
 
-    const conflicts = await this.#unmerged();
+    const all = await this.#unmerged();
+    const conflicts = await this.#mergeCards(all);
     const merging = await this.#exists('MERGE_HEAD');
     const raw = res.stdout + '\n' + res.stderr;
     const undo = async () => {
@@ -437,17 +462,17 @@ export class GitSync {
       const back = await this.git(['merge', '--abort']);
       return back.code === 0 ? null : back;
     };
-    if (!conflicts.length) {
+    if (!all.length) {
       // Çakışma dışı bir neden (ör. izlenmeyen dosyanın üzerine yazılacaktı): birleştirme başlamadıysa bir şey değişmemiştir.
       const back = await undo();
       return { stop: { outcome: classifyGitError(raw, res) }, raw: back ? raw + '\n' + back.stderr : raw };
     }
-    if (!choices || conflicts.some((c) => !choices.has(c.path))) {
+    if (conflicts.some((c) => !choices?.has(c.path))) {
       const back = await undo();
       if (back) return { stop: { outcome: 'error', conflicts, merging: true, message: 'Birleştirme geri alınamadı; depo birleştirme durumunda kaldı.' }, raw: back.stderr };
       return { stop: { outcome: 'conflict', conflicts }, raw };
     }
-    const failed = await this.#applyChoices(conflicts, choices);
+    const failed = conflicts.length ? await this.#applyChoices(conflicts, choices) : null;
     if (failed) {
       await undo();
       return { stop: { outcome: 'error', conflicts }, raw: failed.detail };
@@ -548,7 +573,7 @@ export function registerGitSyncIpc({ ipcMain, getRoot, windows, broadcast }) {
   };
   // .defter/ izleyicinin dışındadır: çekilen yer imleri / çalışma alanları pencerelere ayrıca duyurulur.
   const announce = (result) => {
-    for (const name of ['bookmarks.json', 'workspaces.json']) {
+    for (const name of ['bookmarks.json', 'workspaces.json', 'cards.json']) {
       if (result?.files?.includes(`.defter/${name}`)) broadcast('data:changed', name);
     }
     return result;

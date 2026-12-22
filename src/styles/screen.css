@@ -1,0 +1,6 @@
+/* Pencerenin tamamını kaplayan ekranlar (src/screen.ts): kart tekrarı ve sunum */
+.overlay.screen { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; background: var(--bg); backdrop-filter: none; outline: none; }
+.screen-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 16px; border-bottom: 1px solid var(--border); }
+.screen-head h2 { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-body { flex: 1; min-height: 0; overflow-y: auto; }
+html.mobile .overlay.screen { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }

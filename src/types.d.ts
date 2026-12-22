@@ -85,7 +85,7 @@ export interface SnippetInfo {
   name: string;
   css: string;
 }
-export type DataFile = 'bookmarks.json' | 'workspaces.json';
+export type DataFile = 'bookmarks.json' | 'workspaces.json' | 'cards.json';
 /** Tablo görünümü (```tablo) satırı: bir notun özellikleri. */
 export type PropValue = string | number | boolean | null | (string | number | boolean)[];
 export interface TableRow {
@@ -140,8 +140,8 @@ export interface Api {
   /** Bul ve değiştir önizlemesi. reason doluysa bu sorguyla değiştirme yapılamaz. */
   replacePreview(query: string, replacement: string, caseSensitive: boolean): Promise<{ reason: string | null; notes: ReplaceNote[] }>;
   replaceApply(query: string, replacement: string, caseSensitive: boolean, paths: string[]): Promise<ReplaceResult>;
-  /** Kaydetme penceresini açıp #print-root içeriğini PDF'e yazar; vazgeçilirse null. */
-  exportPdf(name: string): Promise<string | null>;
+  /** Kaydetme penceresini açıp #print-root içeriğini PDF'e yazar; vazgeçilirse null. slides: kenar boşluksuz 16:9 sayfa. */
+  exportPdf(name: string, opts?: { slides?: boolean }): Promise<string | null>;
   /** Son dışa aktarılan PDF'i açar; hata varsa iletisini döndürür. */
   openExport(): Promise<string>;
   print(): Promise<{ ok: boolean; reason: string }>;

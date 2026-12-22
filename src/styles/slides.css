@@ -1,0 +1,49 @@
+/* Sunum (src/slides.ts). Slayt 1280×720 px'lik sabit bir kutudur; ekranda sahneyle ölçeklenir, PDF'te sayfanın kendisidir. */
+.slides-screen { user-select: none; }
+.slides-screen.idle { cursor: none; }
+.slide-wrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.slide-stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; }
+.slide { position: relative; width: 1280px; height: 720px; overflow: hidden; background: var(--bg); color: var(--text); }
+.slide > .slide-content { position: absolute; left: 80px; top: 56px; width: 1120px; transform-origin: 0 0; font-size: 30px; line-height: 1.5; }
+.slide-content > * { max-width: none; }
+.slide-content > :last-child { margin-bottom: 0; }
+.slide-content h1 { font-size: 60px; margin-top: 0; }
+.slide-content h2 { font-size: 46px; margin-top: 0; border-bottom: 0; padding-bottom: 0; }
+.slide-content h3 { font-size: 36px; }
+.slide-content li { margin: 0.35em 0; }
+.slide-content li.task input { width: 26px; height: 26px; pointer-events: none; }
+.slide-content pre { font-size: 24px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
+.slide-content table { display: table; overflow: visible; }
+.slide-content img { max-height: 470px; }
+.slide-content > p:only-child > img:only-child { max-height: 608px; }
+.slide-content > p:has(> img:only-child) { text-align: center; }
+.slide-content .diagram svg { max-height: 520px; }
+.slide.cover .slide-content { text-align: center; }
+.slide.cover .slide-content h1 { font-size: 76px; }
+.slide.cover .slide-content p { color: var(--muted); }
+.slide-content li.step-hidden { visibility: hidden; }
+
+.slide-progress { flex: none; height: 3px; background: var(--border); }
+.slide-progress > div { height: 100%; background: var(--accent); transition: width 0.18s; }
+.slide-controls { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 2px; padding: 3px 5px; background: var(--bg-raised); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow); transition: opacity 0.2s; }
+.slides-screen.idle .slide-controls:not(:focus-within) { opacity: 0; }
+.slide-counter { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; padding: 0 6px; }
+.slide-notes { flex: none; max-height: 34%; overflow-y: auto; padding: 12px 24px 18px; border-top: 1px solid var(--border); background: var(--bg-side); user-select: text; }
+.slide-notes[hidden] { display: none; }
+.slide-notes-head { display: flex; gap: 12px; color: var(--faint); font-size: 12px; margin-bottom: 6px; }
+.slide-clock { font-variant-numeric: tabular-nums; }
+.slide-notes .markdown > * { max-width: none; margin-block: 0 0.5em; }
+.slide-notes .markdown { padding-right: 270px; }
+.slide-notes .muted { color: var(--muted); }
+html.mobile .slide-notes .markdown { padding-right: 0; padding-bottom: 44px; }
+
+/* PDF: her slayt bir sayfa. Genel yazdırma stilleri (export-replace.css) ölçüleri değiştirmesin; sığdırma ekranda hesaplanır. */
+@media print {
+  #print-root.slides-print { line-height: normal; }
+  /* 1 px pay: yuvarlama yüzünden araya boş sayfa girmesin. */
+  /* contain: küçültülmüş uzun içerik, küçültülmemiş boyuna göre sayfalara bölünmesin. */
+  #print-root .slide { height: 719px; break-after: page; break-inside: avoid; contain: size layout; }
+  #print-root .slide:last-child { break-after: auto; }
+  #print-root .slide pre { font-size: 24px; border: 0; }
+  #print-root .slide table { max-width: none; }
+}

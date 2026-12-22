@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { GitSync } from '../electron/gitsync.js';
+import { schedule } from '../shared/fsrs.js';
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 const opts = { skip: hasGit ? false : 'git kurulu değil' };
@@ -468,4 +469,41 @@ test('kaynakta yıkıcı git komutu yok', async () => {
   for (const bad of ["'reset'", "'clean'", "'--force'", "'--hard'", "'-f', '--', '.'", "'stash'", 'shell: true', 'exec(']) {
     assert.ok(!code.includes(bad), bad);
   }
+});
+
+test('kart tekrarı kayıtları iki tarafta değişince sorulmadan birleşir', opts, async () => {
+  const T0 = NOW.getTime();
+  const entry = (at) => ({ ...schedule(null, 3, at), b: '', q: '' });
+  const text = (cards, n) => JSON.stringify({ version: 1, settings: { newPerDay: 20, retention: 0.9 }, days: { '2026-12-21': { n, again: 0 } }, cards }, null, 2) + '\n';
+  const file = '.defter/cards.json';
+  const old = { qaaaa: entry(T0 - 5000), qbbbb: entry(T0 - 5000) };
+  const s = await setup({ 'Ana.md': 'bir\niki\nüç\n', [file]: text(old, 2) });
+  // Aynı kart iki tarafta, yeni kartlar aynı yerde, gün sayacı aynı satırda değişir.
+  await write(s.rootB, file, text({ ...old, qaaaa: entry(T0 + 9000), qtttt: entry(T0) }, 4));
+  assert.equal((await s.b.sync()).outcome, 'synced');
+  await write(s.rootA, file, text({ ...old, qaaaa: entry(T0 + 1000), qmmmm: entry(T0) }, 5));
+  const res = await s.a.sync();
+  assert.equal(res.outcome, 'synced', res.detail);
+  assert.ok(res.files.includes(file));
+  const merged = JSON.parse(await read(s.rootA, file));
+  assert.deepEqual(Object.keys(merged.cards), ['qaaaa', 'qbbbb', 'qmmmm', 'qtttt']);
+  assert.equal(merged.cards.qaaaa.last, new Date(T0 + 9000).toISOString());
+  assert.equal(merged.days['2026-12-21'].n, 7);
+  assert.equal((await s.a.status()).merging, false);
+  assert.equal((await s.b.sync()).outcome, 'synced');
+  assert.equal(await read(s.rootB, file), await read(s.rootA, file));
+
+  // Bir not da çakışıyorsa yalnız o sorulur; seçimden sonra kartlar yine birleşir.
+  await write(s.rootB, file, text({ ...merged.cards, qbbbb: entry(T0 + 20000) }, 8));
+  await write(s.rootB, 'Ana.md', 'bir\nUZAK\nüç\n');
+  await s.b.sync();
+  await write(s.rootA, file, text({ ...merged.cards, qbbbb: entry(T0 + 10000) }, 8));
+  await write(s.rootA, 'Ana.md', 'bir\nBENİM\nüç\n');
+  const c = await s.a.sync();
+  assert.deepEqual([c.outcome, c.conflicts.map((x) => x.path)], ['conflict', ['Ana.md']]);
+  assert.equal(JSON.parse(await read(s.rootA, file)).cards.qbbbb.last, new Date(T0 + 10000).toISOString(), 'geri alınınca kendi hâli kalır');
+  assert.equal((await s.a.resolve({ 'Ana.md': 'mine' })).outcome, 'synced');
+  const last = JSON.parse(await read(s.rootA, file));
+  assert.deepEqual([last.cards.qbbbb.last, last.days['2026-12-21'].n], [new Date(T0 + 20000).toISOString(), 9]);
+  assert.equal(await read(s.rootA, 'Ana.md'), 'bir\nBENİM\nüç\n');
 });

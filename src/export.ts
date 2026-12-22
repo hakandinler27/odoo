@@ -30,7 +30,7 @@ function loadOptions(): Options {
   }
 }
 
-function printRoot(): HTMLElement {
+export function printRoot(): HTMLElement {
   let root = document.getElementById('print-root');
   if (!root) {
     root = h('div', { id: 'print-root', className: 'markdown' });
@@ -86,7 +86,7 @@ function askOptions(kind: ExportKind, name: string, can: Options): Promise<Optio
 }
 
 /** Eşzamansız içerik (gömmeler, diyagramlar, eklenti blokları, görseller, yazı tipleri) yerleşene kadar bekler. */
-async function settle(root: HTMLElement, filling: Promise<unknown>) {
+export async function settle(root: HTMLElement, filling: Promise<unknown>) {
   await within(filling, 15000);
   // Eklenti blokları kendi hızında çizilir; boş kalanlara kısa bir süre tanı.
   const pending = '.plugin-block:empty, .diagram[data-diagram]:empty, .embed[data-embed]:not(.embed-error):empty';
@@ -107,7 +107,7 @@ async function settle(root: HTMLElement, filling: Promise<unknown>) {
   await within(new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), 300);
 }
 
-function actionToast(text: string, label: string, run: () => unknown) {
+export function actionToast(text: string, label: string, run: () => unknown) {
   const el = h('div', { className: 'toast toast-action' }, h('span', {}, text));
   el.append(
     h(

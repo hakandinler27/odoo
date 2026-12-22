@@ -181,7 +181,7 @@ test('çalışma alanları: birden çok yan bölme ve eski tek `side` alanı', (
 
 test('.defter veri dosyaları: yalnız sabit adlar okunup yazılır', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'defter-data-'));
-  assert.deepEqual(DATA_FILES, ['bookmarks.json', 'workspaces.json']);
+  assert.deepEqual(DATA_FILES, ['bookmarks.json', 'workspaces.json', 'cards.json']);
   assert.equal(await readData(root, 'bookmarks.json'), null, 'dosya yoksa null');
   await writeData(root, 'bookmarks.json', { version: 1, items: sample() });
   assert.deepEqual((await readData(root, 'bookmarks.json')).items.map((b) => b.kind), ['note', 'heading', 'folder', 'search', 'canvas']);

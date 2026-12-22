@@ -49,6 +49,8 @@ import { fillDiagrams } from './rich';
 import { fillTables, initTableView, TABLE_STARTER, tableBlock } from './tableview';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import { createBookmarks } from './bookmarks';
+import { createCards } from './cards';
+import { createSlides } from './slides';
 import { createTreeTools } from './tree-tools';
 import { createWorkspaces, type SavedLayout, type SavedNode } from './workspaces';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
@@ -2090,6 +2092,27 @@ const site = initSite({ vault: () => vault, snapshot: () => snap, resolve: (targ
 palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands, ...site.commands);
 palette.push(...updateCommands);
 
+// Kart tekrarı (src/cards.ts) ve sunum kipi (src/slides.ts).
+const rendering = { render: (text: string, path: string) => render(text, path), fill: (el: HTMLElement, path: string) => fillEmbeds(el, path, [path]), onClick: onRenderedClick };
+const cards = createCards({
+  ...rendering,
+  accepts: (path) => !path.startsWith(TEMPLATE_DIR + '/'),
+  save: () => save(),
+  async open(path, line) {
+    await openNote(path);
+    if (focused.path === path) revealLine(line);
+  },
+});
+const slides = createSlides({
+  ...rendering,
+  note() {
+    const { path, editor } = activePane();
+    const { doc, selection } = editor.cm.state;
+    return path ? { path, text: editor.text(), line: doc.lineAt(selection.main.head).number - 1 } : null;
+  },
+});
+palette.push(...cards.commands, ...slides.commands);
+
 // ---------- Eklentiler ----------
 
 const enabledPlugins = () => (vault ? store.get<string[]>('plugins:' + vault.root, []) : []);
@@ -2245,6 +2268,7 @@ async function refresh() {
   });
   renderTree();
   tagPane.render(snap.notes);
+  cards.vaultChanged(snap.notes);
   for (const p of panes()) {
     p.editor.refreshLinks();
     p.schedulePreview();
@@ -2310,7 +2334,7 @@ api.onVaultChanged(vaultChanged);
 // Git ile eşitleme (src/gitsync.ts): yalnız ana pencere eşitler; ek pencereler kaydetme isteklerine uyar.
 initGitSync({ popout: !!POPOUT, vaultRoot: () => vault?.root ?? null, save, reload: vaultChanged, openSettings: () => openSettings('sync') });
 // Başka bir pencere yer imlerini ya da çalışma alanlarını yazdı: eski listeyle üzerine yazmamak için yeniden oku.
-api.onDataChanged((name) => void (name === 'bookmarks.json' ? bookmarks.load() : workspaces.load()));
+api.onDataChanged((name) => void (name === 'cards.json' ? cards.reload() : name === 'bookmarks.json' ? bookmarks.load() : workspaces.load()));
 // Ana süreç bu (ek) pencereyi kapatmak istiyor: önce kaydet.
 api.onFlush(() => void save().finally(() => api.closeWindow()));
 // Tema öteki pencerede değişti.

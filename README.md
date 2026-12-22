@@ -176,6 +176,10 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   F7 / Shift+F7 ile farklar arasında gezinme, yer değiştirme.
 - **PDF ve yazdırma:** komut paleti → “PDF olarak dışa aktar” / “Yazdır”. Gömülü notlar, formüller
   ve diyagramlar çıktıya dahildir; koyu temada bile çıktı açık renklidir.
+- **Kart tekrarı:** `#kart` etiketli notlardaki `soru :: cevap` satırlarından aralıklı tekrar
+  (FSRS); ayrıntılar aşağıda, “Kart tekrarı” bölümünde.
+- **Sunum kipi:** not, `---` satırlarından bölünüp tam ekran slayt olarak gösterilir; ayrıntılar
+  aşağıda, “Sunum” bölümünde.
 - **Web sitesi olarak dışa aktarma:** kasa (ya da bir bölümü) sunucu gerektirmeyen bir HTML sitesi
   olur; ayrıntılar aşağıda, “Web sitesi olarak dışa aktarma” bölümünde.
 - **Kasa genelinde bul ve değiştir:** Ara sekmesinde “Değiştir”. Sorgudaki tek kelime, `"ifade"`
@@ -340,9 +344,62 @@ yıkıcı komutları hiçbir yerde çalıştırmaz.
 **Eşitlenmeyenler.** Uygulamanın yazdığı `.gitignore` şunları dışarıda bırakır: `.defter/history/`
 (dosya kurtarmanın eski sürümleri; bilgisayara özeldir), `.trash/`, `.DS_Store`, `Thumbs.db`,
 `desktop.ini`. Eklentiler, CSS parçacıkları, yer imleri ve çalışma alanları
-(`.defter/plugins`, `.defter/snippets`, `bookmarks.json`, `workspaces.json`) eşitlenir. Kasada zaten
+(`.defter/plugins`, `.defter/snippets`, `bookmarks.json`, `workspaces.json`) ve kart ilerlemesi
+(`cards.json`) eşitlenir; iki bilgisayarda çalışılan kartlar çakışma sorulmadan kart kart birleştirilir. Kasada zaten
 bir `.gitignore` varsa ona dokunulmaz. Pencere düzeni, tema ve öteki ayarlar kasada değil
 bilgisayarda durur, eşitlenmez.
+## Kart tekrarı
+
+Kartlar notların içinde yazılır ve yalnız `#kart` etiketinin kapsadığı yerde aranır:
+`#kart/dil/ingilizce` desteyi de adlandırır, yalın `#kart` “Genel” destesidir. Etiket özelliklerdeyse
+(`tags: [kart/dil]`) bütün nota, başlıktaysa o bölüme, paragraftaysa izleyen kartlara, kart
+satırının sonundaysa yalnız o karta uygulanır. Kod blokları atlanır.
+
+```
+#kart/coğrafya
+
+Fransa’nın başkenti :: Paris
+köpek ::: dog
+
+Su kaç derecede kaynar?
+?
+100 °C (deniz düzeyinde)
+
+Cumhuriyet {{c1::1923}} yılında {{c2::Ankara::şehir}}’da ilan edildi.
+```
+
+- `::` tek yönlü, `:::` iki yönlü kart; tek başına `?` (iki yönlü için `??`) satırı çok satırlı
+  soruyu çok satırlı cevaptan ayırır; kart boş satırda biter.
+- `{{c1::gizli}}` boşluk doldurma: her numara ayrı bir karttır, `{{c1::gizli::ipucu}}` ipucu gösterir.
+- Şeritteki kart düğmesi (kasada `#kart` varsa görünür) ya da komut paleti → “Kart tekrarı”.
+  Boşluk cevabı açar; 1–4 Tekrar / Zor / İyi / Kolay (düğmelerde sonraki aralık yazar); Ctrl+Z son
+  yanıtı geri alır; K kaynak nota gider; Esc geri döner.
+- Günlük yeni kart sınırı bütün desteler için ortaktır; hedef hatırlama oranı aralıkları belirler.
+  Gün 04.00'te döner. “İstatistik” sekmesinde seri, başarı oranı, son 30 gün ve gelecek 14 gün.
+- İlerleme notlara değil `.defter/cards.json` dosyasına yazılır ve kartın sorusuna bağlıdır: notu
+  taşımak, yeniden adlandırmak ya da başka yerini düzenlemek onu etkilemez; soru biraz düzeltilirse
+  (cevap aynıysa) ilerleme yeni metne geçer. Silinen kartların kaydı dosyada kalır: kart geri
+  gelirse kaldığı yerden sürer.
+
+Sınırlar: `{{c1::…}}` notun kendi görünümünde ve dışa aktarılan sitede olduğu gibi yazılı kalır; çok
+satırlı `$$` blokları içinde boşluk desteklenmez.
+
+## Sunum
+
+Komut paleti → “Sunum: notu slayt olarak göster” ya da “Sunum: imlecin olduğu slayttan başlat”.
+Slaytlar `---` satırlarından ayrılır (özellikler bloğu ve kod içindekiler sayılmaz), tema uygulamayı
+izler, sığmayan içerik küçültülür.
+
+- → / Boşluk / PageDown ileri, ← / PageUp geri, Home / End, F tam ekran, Esc bitir; slayta tıklamak
+  ilerletir, sol kenarına tıklamak geri götürür.
+- `not: …` ya da `note: …` ile başlayan paragraf konuşmacı notudur, slaytta görünmez; tek başına
+  `not:` satırı slaydın kalanını not yapar. N, notları ve geçen süreyi alt panelde gösterir. (Büyük
+  harfli “Not:” sıradan metindir.)
+- M, liste maddelerini tek tek gösterir.
+- “Sunum: slaytları PDF olarak dışa aktar”: her slayt bir sayfa (16:9, açık renkli, notlar hariç).
+
+Ayrı ekranda sunucu görünümü yoktur: açılan not paneli izleyicilere de görünür.
+
 ## Web sitesi olarak dışa aktarma
 
 Komut paleti → “Web sitesi olarak dışa aktar…” ya da sol alttaki küre düğmesi. Uygulama, seçtiğin
@@ -445,7 +502,7 @@ Not oluşturma/düzenleme (canlı önizleme, kaynak, okuma), wikilink'ler ve tam
 bağlantılar, etiketler, arama, hızlı geçiş, komut paleti, yer imleri, günlük not, şablonlar,
 yeniden adlandırınca bağlantıların güncellenmesi, dosya kurtarma (eski sürümler), graf (tek
 parmakla sürükleme, iki parmakla yakınlaştırma), canvas (iki parmakla kaydırma/yakınlaştırma),
-veritabanı görünümü, ayarlar ve temalar, CSS parçacıkları, gömülü görseller/PDF/ses/video.
+veritabanı görünümü, kart tekrarı, sunum, ayarlar ve temalar, CSS parçacıkları, gömülü görseller/PDF/ses/video.
 
 Dokunmatik düzen: tek sütun; dosya ağacı ve sağ panel kenardan kaydırılarak ya da üst çubuktaki
 düğmelerle açılan çekmecelerdir; sekmeler üstteki sayaç düğmesinden açılan listeden değiştirilir;
@@ -457,7 +514,7 @@ sonra gezinme geçmişinde geri gider.
 ### Telefonda olmayanlar
 
 - Yan bölmeler, bölünmüş görünüm ve ek pencereler (menülerden çıkarıldı).
-- PDF'e aktarma ve yazdırma (cihazda "desteklenmiyor" bildirimi verir).
+- PDF'e aktarma (slaytlar dahil) ve yazdırma (cihazda "desteklenmiyor" bildirimi verir).
 - Otomatik güncelleme: yeni APK'yı elle kurarsın.
 - Git eşitlemesi ve site yayınlama gibi masaüstüne özgü işlemler: çağrılırsa hata vermek yerine
   "mobil sürümde yok" bildirimi gösterir.
@@ -534,6 +591,13 @@ src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
 shared/gitsync.js      Git eşitleme: adres doğrulama, durum ayrıştırma, iletiler
 electron/gitsync.js    Git eşitleme: git'i çalıştırma, birleştirme, çakışma çözümü
 src/gitsync.ts         Git eşitleme arayüzü (düğme, çakışma penceresi, ayarlar bölümü)
+shared/cards.js        Kartlar: ayrıştırma, desteler, ilerleme kaydı, birleştirme, istatistik
+shared/fsrs.js         Aralıklı tekrar zamanlaması (FSRS-6)
+shared/slides.js       Notu slaytlara ve konuşmacı notlarına bölme
+shared/fences.js       Satır satır okurken kod ve formül bloklarını izleme
+src/cards.ts           Kart tekrarı: desteler, çalışma ekranı, istatistik
+src/slides.ts          Sunum kipi ve slayt PDF'i
+src/screen.ts          Pencereyi kaplayan ekran (kart tekrarı, sunum)
 src/export.ts          PDF dışa aktarma ve yazdırma
 shared/site.js         Web sitesi: adresler, yol güvenliği, not seçimi, bağlantı çevirme, işaret dosyası, arama dizini
 electron/site.js       Web sitesi: dosyaları seçilen klasöre yazma (site:* IPC)

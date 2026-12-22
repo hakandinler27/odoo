@@ -149,7 +149,7 @@ function registerIpc() {
     }),
   );
   // Dışa aktarma: arayüz yazdırılacak içeriği #print-root içine hazırladıktan sonra çağırır.
-  handleFrom('export:pdf', async (from, name) => {
+  handleFrom('export:pdf', async (from, name, opts) => {
     const clean = String(name ?? '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'not';
     const dir = (await readConfig()).exportDir || app.getPath('documents');
     const res = await dialog.showSaveDialog(from, {
@@ -164,6 +164,8 @@ function registerIpc() {
       margins: { top: 0.75, bottom: 0.8, left: 0.75, right: 0.75 }, // inç
       generateTaggedPDF: true,
       generateDocumentOutline: true,
+      // Sunum slaytları (src/slides.ts): sayfa 1280×720 px, yani slaytın kendisi.
+      ...(opts?.slides ? { pageSize: { width: 1280 / 96, height: 720 / 96 }, margins: { top: 0, bottom: 0, left: 0, right: 0 } } : {}),
     });
     await fs.writeFile(res.filePath, data);
     lastExport = res.filePath;
