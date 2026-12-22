@@ -290,6 +290,8 @@ export function createMobileBackend(platform: Platform): MobileBackend {
       toast(text);
       return text;
     },
+    // Yazımı ekran klavyesi denetler; WebView'in sözlüğü seçilemez.
+    setSpellcheck: async () => [],
     async openExternal(url) {
       if (/^(https?|mailto):/i.test(url)) await platform.openExternal(url);
     },

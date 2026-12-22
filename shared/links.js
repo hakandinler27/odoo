@@ -151,6 +151,12 @@ function blockRange(lines, at) {
   }
   if (isItem(to)) return { from: to, to };
   let from = to;
+  // Kod ve matematik bloğu, içindeki boş satırlarla birlikte bir bütündür (kimlik altındaki satırdaysa).
+  const fence = to < at ? /^\s*(`{3,}|~{3,}|\$\$)\s*$/.exec(lines[to])?.[1] : null;
+  if (fence) {
+    const open = lines.findLastIndex((l, i) => i < to && l.trimStart().startsWith(fence));
+    if (open >= 0) return { from: open, to };
+  }
   while (from > 0 && !blank(from - 1) && !isItem(from) && !/^#{1,6}\s/.test(lines[from - 1])) from--;
   return { from, to };
 }

@@ -79,6 +79,22 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   araç çubuğu ya da sağ tık ile satır/sütun ekle-sil ve hizala; “kaynak” düğmesi ham Markdown'ı açar.
 - **Katlama:** başlıkların ve çok satırlı liste öğelerinin yanında üzerine gelince çıkan oka
   tıklayınca içerik katlanır (Ctrl+Shift+[ / ]; komut paleti → “Tümünü katla / aç”).
+- **`/` menüsü:** satır başında ya da boşluktan sonra `/` yazınca blok ekleme menüsü açılır; Türkçe ya
+  da İngilizce adla süzülür (`/baslik 2`, `/todo`, `/code`): başlık, liste, görev, tablo, bilgi kutusu,
+  kod, matematik, mermaid, ayırıcı, alıntı, not bağlantısı, görsel, tarih/saat, şablon, tablo görünümü.
+  Esc yazılanı olduğu gibi bırakır; kod, matematik, adres, yol ve frontmatter içinde açılmaz.
+- **Blok tutamacı:** bloğun üstüne gelince solda beliren ⠿ sürüklenince blok taşınır (başlık bölümüyle,
+  liste öğesi alt öğeleriyle); tıklayınca dönüştür, çoğalt, taşı, bağlantısını kopyala, yakınlaş, sil.
+  Klavyeyle: komut paleti → “Blok menüsü”. Her işlem tek geri alma adımıdır. Dokunmatikte yoktur.
+- **Anahat düzenleme:** listede Alt+↑/↓ öğeyi alt öğeleriyle taşır, Tab / Shift+Tab düzeyini değiştirir;
+  numaralar kendiliğinden düzelir. Ctrl+. imlecin olduğu öğeye ya da başlık bölümüne yakınlaşır (gerisi
+  yalnız görünümde gizlenir, not her zaman bütün olarak kaydedilir); üstteki yoldan geri dönülür.
+- **Seçim çubuğu:** canlı önizlemede metin seçince kalın (Ctrl+B), italik, üstü çizili, vurgu, kod,
+  bağlantı. Aynı biçimler komut paletinde de vardır.
+- **Odak modu ve daktilo kaydırması:** yalnız yazılan paragraf parlak kalır ve paneller gizlenir;
+  imleç satırı ekranın ortasında tutulur. Komut paletinden ya da Ayarlar → Editör'den.
+- **Yazım denetimi:** Türkçe ve İngilizce birlikte; sağ tık öneri gösterir ve sözlüğe ekler. Ayarlar →
+  Editör'den açılır (Linux'ta ve sistemde dil paketi yoksa Windows'ta sözlük internetten bir kez iner).
 - **Diğer görünümler:** kaynak (ham Markdown), yan yana (önizleme editörü izler), yalnız okuma
   (Ctrl+E ile sırayla). Görünüm bölmeye özgüdür: bir bölmede yazarken ötekinde okunabilir.
 - **Sekmeler:** Ctrl+T yeni sekme, Ctrl+W kapat, Ctrl+Tab geçiş; dosyaya Ctrl+tıklama ya da orta
@@ -93,7 +109,8 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   (canlı önizlemede ve okuma görünümünde). `[[Not#Başlık]]` bağlantısı o başlığa gider.
 - **Blok bağlantıları:** bir paragrafın ya da liste öğesinin sonuna `^kimlik` yazınca
   `[[Not#^kimlik]]` o bloğa gider, `![[Not#^kimlik]]` yalnızca o bloğu gömer. Komut paletindeki
-  “Blok bağlantısını kopyala” imlecin bulunduğu bloğa kimlik ekler ve bağlantıyı panoya alır.
+  “Blok bağlantısını kopyala” imlecin bulunduğu bloğa kimlik ekler ve bağlantıyı panoya alır. Tablo,
+  kod ve matematik bloğunda kimlik bloğun altına, ayrı satıra yazılır.
 - **Bilgi kutuları (callout):** `> [!note] Başlık` ile başlayan alıntılar renkli kutu olur
   (`note`, `tip`, `info`, `warning`, `danger`, `success`, `question`, `example`, `quote`…).
   `[!tip]-` kapalı, `[!tip]+` açık katlanabilir kutu yapar (okuma görünümünde ve canlı önizlemede).
@@ -205,6 +222,7 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   kısayolu değiştirilebilir; çakışmalar gösterilir.
 - **CSS parçacıkları:** `.defter/snippets/*.css` dosyaları Ayarlar → CSS parçacıkları'ndan açılıp
   kapatılır.
+- **Rastgele not:** komut paleti → “Rastgele not aç”
 - **Günlük not** (Ctrl+Shift+D): `Günlük/YYYY-AA-GG.md`
 - **Görseller:** `![[resim.png]]` ve `![](göreli/yol.png)`
 - **Görev listeleri:** `- [ ]` / `- [x]`; önizlemede kutuya tıklayınca dosyada işaretlenir
@@ -233,6 +251,10 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
 | Ctrl+Shift+D | Bugünün notu |
 | Ctrl+, | Ayarlar |
 | Alt+← / Alt+→ | Geri / ileri |
+| Alt+↑ / Alt+↓ | Satırı ya da liste öğesini (alt öğeleriyle) taşı |
+| Tab / Shift+Tab | Listede düzeyi artır / azalt |
+| Ctrl+. | Başlığa / liste öğesine yakınlaş, yeniden basınca çık |
+| Ctrl+B | Kalın |
 | Ctrl+Tıklama / Ctrl+Enter | Editörde imlecin altındaki bağlantıyı aç |
 
 Hepsi Ayarlar → Kısayollar'dan değiştirilebilir. macOS'ta Ctrl yerine Cmd.
@@ -782,6 +804,15 @@ src/pane-dom.ts        Bir bölmenin iskeleti (sekme çubuğu, başlık, sahne)
 src/canvas.ts          Canvas görünümü
 src/table.ts           Canlı önizlemede tablo düzenleme
 src/fold.ts            Başlık/liste katlama
+shared/blocks.js       Notu bloklara ayırma; taşıma, girinti, numaralandırma, dönüştürme, silme hesapları
+shared/slash.js        `/` menüsü: komutlar, ne zaman açılacağı, satıra uygulama
+shared/format.js       Seçime kalın/italik/vurgu… uygulama ve kaldırma
+src/blocks.ts          Blok ve liste işlemlerini editöre uygulama, liste kısayolları
+src/blockhandle.ts     Blok tutamacı (sürükleme, blok menüsü)
+src/slash.ts, seltoolbar.ts  `/` menüsü ve seçim çubuğu
+src/zoom.ts, zoom-state.ts   Bölüme yakınlaşma ve yol çubuğu
+src/focus.ts           Odak modu ve daktilo kaydırması
+electron/spell.js      Yazım denetimi dilleri ve sağ tık menüsü
 src/props.ts           Özellik paneli
 src/tableview.ts       Veritabanı görünümü
 src/table-board.ts, table-calendar.ts, table-timeline.ts, table-drag.ts  Pano, takvim, zaman ve sürükleme

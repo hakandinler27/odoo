@@ -1,0 +1,69 @@
+/* Blok tutamacı, eğik çizgi menüsü, yakınlaşma yolu, seçim çubuğu, odak modu ve daktilo kaydırması. */
+
+/* ---------- Blok tutamacı ---------- */
+/* Satırın 40px'lik sol boşluğunun ilk yarısında durur; ikinci yarısı katlama okunundur. */
+.cm-block-handle {
+  position: absolute; z-index: 4; width: 18px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 4px; color: var(--faint); cursor: grab; user-select: none;
+}
+.cm-block-handle[hidden], .cm-block-drop[hidden] { display: none; }
+.cm-block-handle svg { fill: currentColor; stroke: none; }
+.cm-block-handle:hover { background: var(--bg-hover); color: var(--text); }
+.cm-block-handle.dragging { color: var(--accent); }
+.cm-block-drop { position: absolute; z-index: 4; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.cm-block-drop::before { content: ''; position: absolute; left: -4px; top: -2.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.block-ghost {
+  position: fixed; left: 0; top: 0; z-index: 40; max-width: 320px; padding: 4px 10px; border-radius: 6px;
+  background: var(--bg-raised); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow);
+  font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; opacity: 0.92;
+}
+html.block-dragging, html.block-dragging * { cursor: grabbing !important; user-select: none; }
+
+.block-menu { outline: none; min-width: 210px; }
+.block-menu div { display: flex; align-items: center; gap: 9px; outline: none; }
+.block-menu div:focus { background: var(--bg-hover); }
+.block-menu .check { margin-left: auto; color: var(--accent); }
+.block-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  color: var(--muted); font: 600 11px/1 var(--font);
+}
+.block-menu .danger .block-icon { color: inherit; }
+
+/* ---------- Eğik çizgi menüsü ---------- */
+.cm-tooltip-autocomplete ul li:has(> .block-icon) { display: flex; align-items: center; gap: 9px; min-width: 250px; padding: 4px 10px 4px 7px !important; }
+.cm-tooltip-autocomplete li > .block-icon { width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); }
+.cm-tooltip-autocomplete li > .block-icon ~ .cm-completionDetail { margin-left: auto !important; padding-left: 14px; font: 11px var(--mono); }
+
+/* ---------- Yakınlaşma ---------- */
+.cm-zoom { display: flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+.cm-zoom button { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; border: 0; background: none; color: var(--muted); font: inherit; padding: 2px 5px; border-radius: 4px; cursor: pointer; }
+.cm-zoom button:hover, .cm-zoom button:focus-visible { background: var(--bg-hover); color: var(--text); }
+.cm-zoom .sep { color: var(--faint); }
+.cm-zoom .here { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; padding: 2px 5px; }
+.cm-zoom .close { flex: none; min-width: 0; margin-left: auto; }
+
+/* ---------- Seçim çubuğu ---------- */
+.cm-tooltip.cm-seltoolbar { display: flex; gap: 1px; padding: 3px; margin-bottom: 5px; }
+.cm-editor[data-selecting] .cm-seltoolbar, .cm-editor:not(.cm-focused) .cm-seltoolbar { visibility: hidden; }
+.cm-seltoolbar button { min-width: 27px; height: 26px; padding: 0 6px; border: 0; border-radius: 5px; background: none; color: var(--text); font: 13px var(--font); cursor: pointer; }
+.cm-seltoolbar button:hover { background: var(--bg-hover); }
+.cm-seltoolbar button.on { background: var(--accent-soft); color: var(--accent); }
+.cm-seltoolbar .f-bold { font-weight: 700; }
+.cm-seltoolbar .f-italic { font-style: italic; font-family: Georgia, serif; }
+.cm-seltoolbar .f-strike { text-decoration: line-through; }
+.cm-seltoolbar .f-highlight { text-decoration: underline 3px var(--accent); text-underline-offset: 2px; }
+.cm-seltoolbar .f-code, .cm-seltoolbar .f-wikilink { font-family: var(--mono); font-size: 11.5px; }
+
+/* ---------- Odak modu ve daktilo ---------- */
+.cm-editor.cm-dim .cm-content > * { opacity: 0.32; transition: opacity 0.18s; }
+.cm-editor.cm-dim .cm-content > .cm-focus-line, .cm-editor.cm-dim .cm-content > :focus-within, .cm-editor.cm-dim .cm-content > :hover:not(.cm-line) { opacity: 1; }
+.cm-editor.cm-typewriter .cm-content { padding-bottom: 50vh; }
+html.focus-mode:not(.mobile) #app { grid-template-columns: 0 minmax(0, 1fr) 0; }
+html.focus-mode:not(.mobile) #left, html.focus-mode:not(.mobile) #right { visibility: hidden; border: 0; }
+html.focus-mode:not(.mobile) #statusbar { display: none; }
+html.focus-mode .tabbar, html.focus-mode .pane-head { opacity: 0.25; transition: opacity 0.18s; }
+html.focus-mode .tabbar:hover, html.focus-mode .pane-head:hover, html.focus-mode .tabbar:focus-within, html.focus-mode .pane-head:focus-within { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .cm-editor.cm-dim .cm-content > *, html.focus-mode .tabbar, html.focus-mode .pane-head { transition: none; }
+}

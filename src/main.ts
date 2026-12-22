@@ -67,7 +67,7 @@ import { createWorkspaces, type SavedLayout, type SavedNode } from './workspaces
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
 import { initUpdate, updateCommands } from './update';
 import { initGitSync, syncNow, syncVaultOpened } from './gitsync';
-import { autosave, commandForKey, dailyName, initSettings, keyHint, keysOf, loadSnippets, openSettings, prefs } from './settings';
+import { autosave, commandForKey, dailyName, initSettings, keyHint, keysOf, loadSnippets, openSettings, prefs, setPrefs } from './settings';
 import { confirmDialog, contextMenu, debounce, h, isModalOpen, openModal, promptText, quickPick, toast } from './ui';
 
 type Mode = 'live' | 'edit' | 'split' | 'preview';
@@ -237,6 +237,9 @@ function hostFor(pane: Pane, onChange: () => void): Parameters<typeof createEdit
     codeBlock: (lang) => (lang === 'tablo' ? tableBlock(path()) : isTaskLang(lang) ? tasksBlock(path()) : plugins.codeBlock(lang, path())),
     onRenderedClick: (e) => onRenderedClick(e),
     linkFor: (p) => `[[${linkName(p)}]]`,
+    now: () => ({ date: today(), time: clock() }),
+    insertTemplate: () => void (setFocused(pane), insertTemplate()),
+    copyBlockLink: (line) => void copyBlockLink(pane, line),
     async attach(files, pasted) {
       const out: string[] = [];
       for (const file of files) {
@@ -300,8 +303,7 @@ function createPane(tabs: Tab[] = [newTab()], active = 0, mode: Mode = defaultMo
     }),
   );
   pane.fileView = createFileView(pane.stage, () => pdfNotes.viewHost);
-  const p = prefs();
-  pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
+  pane.editor.configure(editorOptions());
   applyMode(pane);
 
   // Bölmeye dokunmak (ya da içine odaklanmak) onu etkin bölme yapar.
@@ -411,12 +413,20 @@ function focusPane(pane: Pane) {
   else (document.activeElement as HTMLElement | null)?.blur?.();
 }
 
+/** Dokunmatikte blok tutamacı ve seçim çubuğu yoktur: üstüne gelme yoktur, seçimin üstünde sistemin menüsü açılır. */
+function editorOptions() {
+  const { lineNumbers, spellcheck, slashMenu, focusMode, typewriter, ...p } = prefs();
+  const touch = document.documentElement.classList.contains('mobile');
+  return { lineNumbers, spellcheck, slashMenu, focusMode, typewriter, blockHandle: p.blockHandle && !touch, selectionToolbar: p.selectionToolbar && !touch };
+}
 /** Ayarlardaki editör seçeneklerini ve klasör adlarını uygular (açılışta ve her değişiklikte). */
 function applyPrefs() {
   const p = prefs();
   TEMPLATE_DIR = p.templateDir;
   DAILY_DIR = p.dailyDir;
-  for (const pane of panes()) (pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck }), pane.locked?.configure());
+  document.documentElement.classList.toggle('focus-mode', p.focusMode);
+  void api.setSpellcheck?.(p.spellcheck);
+  for (const pane of panes()) (pane.editor.configure(editorOptions()), pane.locked?.configure());
 }
 applyPrefs();
 const plugins = createPlugins({
@@ -534,8 +544,15 @@ function applyLayout() {
   $('toggle-left').classList.toggle('on', !store.get('hideLeft', false));
   $('toggle-right').classList.toggle('on', !store.get('hideRight', false));
 }
-$('toggle-left').onclick = () => (store.set('hideLeft', !store.get('hideLeft', false)), applyLayout());
-$('toggle-right').onclick = () => (store.set('hideRight', !store.get('hideRight', false)), applyLayout());
+/** Odak modunda paneller zaten gizlidir: panel düğmesi (ya da panel açan bir komut) önce ondan çıkıp paneli gösterir. */
+function togglePanel(key: 'hideLeft' | 'hideRight') {
+  const hide = !prefs().focusMode && !store.get(key, false);
+  if (prefs().focusMode) setPrefs({ focusMode: false });
+  store.set(key, hide);
+  applyLayout();
+}
+$('toggle-left').onclick = () => togglePanel('hideLeft');
+$('toggle-right').onclick = () => togglePanel('hideRight');
 
 /** Sürükleme tutamacı: begin sürükleme başlarken çağrılır ve fare hareketlerini işleyecek işlevi döndürür. */
 function dragResize(handle: HTMLElement, begin: () => (ev: MouseEvent) => void) {
@@ -1226,12 +1243,13 @@ function locate(text: string, heading: string): number | null {
   return parseHeadings(text).find((hd) => fold(hd.text) === fold(heading))?.line ?? null;
 }
 
-async function copyBlockLink() {
-  const pane = activePane();
+/** line: blok tutamacından gelen satır (0 tabanlı); yoksa imlecin olduğu blok. Başlıkta `[[Not#Başlık]]` kopyalanır. */
+async function copyBlockLink(pane: Pane = activePane(), line?: number) {
   if (!pane.path) return toast('Önce bir not aç.');
-  const id = pane.editor.blockId();
-  if (!id) return toast('İmleci bir paragrafa ya da liste öğesine koy.');
-  const link = `[[${linkName(pane.path)}#^${id}]]`;
+  const heading = line == null ? null : parseHeadings(pane.editor.text()).find((hd) => hd.line === line)?.text;
+  const id = heading ? null : pane.editor.blockId(line);
+  if (!heading && !id) return toast('İmleci bir paragrafa ya da liste öğesine koy.');
+  const link = `[[${linkName(pane.path)}#${heading ?? '^' + id}]]`;
   await navigator.clipboard.writeText(link);
   toast(`Kopyalandı: ${link}`);
 }
@@ -2093,7 +2111,7 @@ type SideTab = 'files' | 'search' | 'tags' | 'bookmarks' | 'tasks';
 const SIDE_TABS: SideTab[] = ['files', 'search', 'tags', 'bookmarks', 'tasks'];
 
 function showSide(tab: SideTab) {
-  if (store.get('hideLeft', false)) (store.set('hideLeft', false), applyLayout());
+  if (store.get('hideLeft', false) || prefs().focusMode) togglePanel('hideLeft');
   for (const t of SIDE_TABS) $(t + '-pane').hidden = t !== tab;
   for (const b of document.querySelectorAll<HTMLElement>('.tabs button')) b.classList.toggle('active', b.dataset.tab === tab);
   $('tasks-btn').classList.toggle('on', tab === 'tasks');
@@ -2339,7 +2357,7 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'side-close', label: 'Bölmeyi kapat', run: () => closePane() },
   { id: 'side-close-all', label: 'Diğer bölmeleri kapat', run: () => closeOtherPanes() },
   { id: 'popout', label: 'Bu notu yeni pencerede aç', run: () => (tabOf(focused).path ? popOut(tabOf(focused).path!) : toast('Önce bir not aç.')) },
-  { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: copyBlockLink },
+  { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: () => copyBlockLink() },
   { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => notePath() && renameEntry(notePath()!, true) },
   { id: 'export-pdf', label: 'PDF olarak dışa aktar', run: () => exportActive('pdf') },
   { id: 'print', label: 'Yazdır', run: () => exportActive('print') },
@@ -2416,6 +2434,38 @@ const slides = createSlides({
   },
 });
 palette.push(...cards.commands, ...slides.commands);
+
+// Blok araçları (src/blocks.ts, zoom.ts, focus.ts, seltoolbar.ts) ve rastgele not.
+const withEditor = (run: (editor: Editor) => unknown) => () => {
+  const pane = activePane();
+  if (!pane.path || pane.mode === 'preview') return toast(pane.path ? 'Okuma görünümünde düzenlenemez.' : 'Önce bir not aç.');
+  return run(pane.editor);
+};
+function randomNote() {
+  const pool = snap.notes.filter((n) => n.path !== focused.path && !n.path.startsWith(TEMPLATE_DIR + '/'));
+  if (!pool.length) return toast('Açılacak başka not yok.');
+  return openNote(pool[Math.floor(Math.random() * pool.length)].path);
+}
+function toggleFocusMode() {
+  setPrefs({ focusMode: !prefs().focusMode });
+  const keys = keyHint('focus-mode');
+  if (prefs().focusMode) toast(`Odak modu açık. Çıkmak için komut paletinden “Odak modu”${keys ? ` ya da ${keys}` : ''}.`);
+}
+palette.push(
+  { id: 'random-note', label: 'Rastgele not aç', run: randomNote },
+  { id: 'focus-mode', label: 'Odak modu', run: toggleFocusMode },
+  { id: 'typewriter', label: 'Daktilo kaydırması', run: () => (setPrefs({ typewriter: !prefs().typewriter }), toast(`Daktilo kaydırması ${prefs().typewriter ? 'açık' : 'kapalı'}.`)) },
+  { id: 'zoom', label: 'Başlığa / liste öğesine yakınlaş (ya da çık)', keys: 'Ctrl+.', run: withEditor((e) => e.toggleZoom() || toast('İmleci bir başlık bölümüne ya da liste öğesine koy.')) },
+  { id: 'zoom-out', label: 'Yakınlaşmadan çık: notun tamamı', run: withEditor((e) => e.zoomOut()) },
+  { id: 'block-menu', label: 'Blok menüsü (imlecin olduğu blok)', run: withEditor((e) => e.blockMenu() || toast('İmleci bir bloğa koy.')) },
+  { id: 'format-bold', label: 'Biçim: Kalın', keys: 'Ctrl+B', run: withEditor((e) => e.format('bold')) },
+  { id: 'format-italic', label: 'Biçim: İtalik', run: withEditor((e) => e.format('italic')) },
+  { id: 'format-strike', label: 'Biçim: Üstü çizili', run: withEditor((e) => e.format('strike')) },
+  { id: 'format-highlight', label: 'Biçim: Vurgu', run: withEditor((e) => e.format('highlight')) },
+  { id: 'format-code', label: 'Biçim: Kod', run: withEditor((e) => e.format('code')) },
+  { id: 'format-link', label: 'Biçim: Bağlantı', run: withEditor((e) => e.format('link')) },
+  { id: 'format-wikilink', label: 'Biçim: Not bağlantısı', run: withEditor((e) => e.format('wikilink')) },
+);
 
 // ---------- Eklentiler ----------
 

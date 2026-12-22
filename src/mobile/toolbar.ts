@@ -1,9 +1,10 @@
 // Ekran klavyesinin üstündeki biçimlendirme çubuğu. Editöre CodeMirror'ın kendi API'siyle dokunur;
 // hangi editöre uygulanacağı en son odaklanılan `.cm-editor` öğesinden bulunur.
 import { startCompletion } from '@codemirror/autocomplete';
-import { indentLess, indentMore, redo, undo } from '@codemirror/commands';
+import { redo, undo } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { indent, outdent } from '../blocks';
 import { h } from '../ui';
 
 type Action = (view: EditorView) => void;
@@ -104,8 +105,8 @@ const BUTTONS: { id: string; label: string; title: string; run: Action; cls?: st
   { id: 'task', label: '☐', title: 'Görev', run: task },
   { id: 'link', label: '[[', title: 'Not bağlantısı', run: wikilink },
   { id: 'tag', label: '#', title: 'Etiket', run: insert('#', true) },
-  { id: 'outdent', label: '⇤', title: 'Girintiyi azalt', run: (v) => void indentLess(v) },
-  { id: 'indent', label: '⇥', title: 'Girintiyi artır', run: (v) => void indentMore(v) },
+  { id: 'outdent', label: '⇤', title: 'Girintiyi azalt', run: (v) => void outdent(v) },
+  { id: 'indent', label: '⇥', title: 'Girintiyi artır', run: (v) => void indent(v) },
   { id: 'hide', label: '⌄', title: 'Klavyeyi kapat', run: (v) => v.contentDOM.blur() },
 ];
 

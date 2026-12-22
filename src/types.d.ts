@@ -218,6 +218,8 @@ export interface Api {
   openPluginFolder(): Promise<string>;
   /** Obsidian uyumluluk katmanı: electron/obsidian.js'teki sabit yöntemlerden birini çağırır. */
   obsidian(method: string, ...args: unknown[]): Promise<any>;
+  /** Yazım denetimini açar/kapatır; etkin dilleri döndürür. Mobilde yoktur (sistem klavyesi denetler). */
+  setSpellcheck?(enabled: boolean): Promise<string[]>;
   openExternal(url: string): Promise<void>;
   openFile(path: string): Promise<string>;
   listSnippets(): Promise<SnippetInfo[]>;

@@ -38,6 +38,12 @@ export interface Prefs {
   spellcheck: boolean;
   pasteMarkdown: boolean;
   lineNumbers: boolean;
+  /** Blok araçları: `/` menüsü, blok tutamacı, seçim çubuğu; odak modu ve daktilo kaydırması. */
+  slashMenu: boolean;
+  blockHandle: boolean;
+  selectionToolbar: boolean;
+  focusMode: boolean;
+  typewriter: boolean;
   autosaveDelay: number;
   /** Şifreli notlar bu kadar dakika boşta kalınca kilitlenir. */
   lockMinutes: number;
@@ -66,6 +72,11 @@ export const DEFAULTS: Prefs = {
   spellcheck: false,
   pasteMarkdown: true,
   lineNumbers: false,
+  slashMenu: true,
+  blockHandle: true,
+  selectionToolbar: true,
+  focusMode: false,
+  typewriter: false,
   autosaveDelay: 400,
   lockMinutes: 5,
   attachmentDir: 'Ekler',
@@ -147,6 +158,11 @@ function sanitize(raw: Partial<Record<keyof Prefs, unknown>>): Prefs {
     pasteMarkdown: typeof raw.pasteMarkdown === 'boolean' ? raw.pasteMarkdown : d.pasteMarkdown,
     spellcheck: typeof raw.spellcheck === 'boolean' ? raw.spellcheck : d.spellcheck,
     lineNumbers: typeof raw.lineNumbers === 'boolean' ? raw.lineNumbers : d.lineNumbers,
+    slashMenu: typeof raw.slashMenu === 'boolean' ? raw.slashMenu : d.slashMenu,
+    blockHandle: typeof raw.blockHandle === 'boolean' ? raw.blockHandle : d.blockHandle,
+    selectionToolbar: typeof raw.selectionToolbar === 'boolean' ? raw.selectionToolbar : d.selectionToolbar,
+    focusMode: typeof raw.focusMode === 'boolean' ? raw.focusMode : d.focusMode,
+    typewriter: typeof raw.typewriter === 'boolean' ? raw.typewriter : d.typewriter,
     autosaveDelay: Math.round(clamp(raw.autosaveDelay, 100, 60000, d.autosaveDelay)),
     lockMinutes: Math.round(clamp(raw.lockMinutes, 1, 120, d.lockMinutes)),
     attachmentDir: cleanDir(raw.attachmentDir) ?? d.attachmentDir,
@@ -180,6 +196,9 @@ function update(patch: Partial<Prefs>) {
   applyAppearance();
   host?.changed();
 }
+
+/** Komutlardan aç/kapa (odak modu, daktilo kaydırması). */
+export const setPrefs = (patch: Partial<Prefs>) => update(patch);
 
 /** Bugünün (ya da verilen günün) günlük not adı. */
 export const dailyName = (d = new Date()) => formatDate(current.dailyFormat, d);
@@ -514,9 +533,18 @@ function editorSection(redraw: () => void): HTMLElement[] {
         'Başlangıç görünümü',
       ),
     ),
-    setting('Yazım denetimi', 'Yanlış yazılan kelimelerin altı editörde çizilir.', toggle('spellcheck', 'Yazım denetimi')),
+    setting('Yazım denetimi', 'Türkçe ve İngilizce: yanlış yazılan kelimelerin altı çizilir, sağ tık öneri gösterir. Sözlükler gerekirse internetten bir kez iner.', toggle('spellcheck', 'Yazım denetimi')),
     setting('Yapıştırılan web içeriğini Markdown yap', 'Tarayıcıdan kopyalanan biçimli metin Markdown olarak yapıştırılır. Ctrl+Shift+V her zaman düz metin yapıştırır.', toggle('pasteMarkdown', 'Yapıştırılan web içeriğini Markdown yap')),
     setting('Satır numaraları', 'Kaynak ve Bölünmüş görünümde satır numaralarını gösterir.', toggle('lineNumbers', 'Satır numaraları')),
+    setting('Eğik çizgi menüsü', 'Satır başında ya da boşluktan sonra / yazınca blok ekleme menüsü açılır.', toggle('slashMenu', 'Eğik çizgi menüsü')),
+    ...(document.documentElement.classList.contains('mobile')
+      ? []
+      : [
+          setting('Blok tutamacı', 'Bloğun soluna gelince beliren tutamak: sürükleyerek taşı, tıklayarak menüsünü aç.', toggle('blockHandle', 'Blok tutamacı')),
+          setting('Seçim çubuğu', 'Canlı önizlemede metin seçince biçim düğmeleri gösterilir.', toggle('selectionToolbar', 'Seçim çubuğu')),
+        ]),
+    setting('Odak modu', 'Yalnız imlecin olduğu paragraf parlak kalır, paneller gizlenir.', toggle('focusMode', 'Odak modu')),
+    setting('Daktilo kaydırması', 'Yazarken imlecin satırı ekranın ortasında tutulur.', toggle('typewriter', 'Daktilo kaydırması')),
     setting('Otomatik kaydetme gecikmesi', 'Yazmayı bıraktıktan kaç milisaniye sonra kaydedilsin (100–60000).', delay, h('span', { className: 'value' }, 'ms')),
     setting(
       'Şifreli notları kilitle',
@@ -537,8 +565,8 @@ function editorSection(redraw: () => void): HTMLElement[] {
     setting('Takvimde hafta numaraları', 'Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.', toggle('weekNumbers', 'Takvimde hafta numaraları')),
     setting('Görev hatırlatmaları', '⏰ tarihi gelen görevler, uygulama açıkken bildirilir.', toggle('reminders', 'Görev hatırlatmaları')),
     resetButton('Editör ayarlarını varsayılana döndür', () => {
-      const { defaultMode, spellcheck, pasteMarkdown, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
-      update({ defaultMode, spellcheck, pasteMarkdown, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
+      const { defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
+      update({ defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
       redraw();
     }),
   ];

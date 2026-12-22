@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, session, shell } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +13,7 @@ import { registerGitSyncIpc } from './gitsync.js';
 import { registerSiteIpc } from './site.js';
 import { initClipProtocol, registerClipIpc } from './clipper.js';
 import { registerImportIpc } from './importer.js';
+import { attachSpellMenu, setSpellcheck } from './spell.js';
 import { Vault } from './vault.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -231,6 +232,9 @@ function registerIpc() {
   const obsidian = createObsidianBackend({ fetch: (url, init) => net.fetch(url, init), openPath: (p) => shell.openPath(p), trashItem: (p) => shell.trashItem(p) });
   handle('obsidian:call', (method, ...args) => obsidian.call(requireVault(), method, args));
 
+  // Yazım denetimi (electron/spell.js): ayar arayüzdedir; açılışta ve değişince bildirilir.
+  handleFrom('spell:set', (from, enabled) => setSpellcheck(from.webContents.session, enabled));
+
   handle('shell:openExternal', (url) => {
     if (/^(https?|mailto):/i.test(url)) return shell.openExternal(url);
   });
@@ -332,6 +336,7 @@ function createWindow(popout = null) {
       plugins: true, // Chromium'un yerleşik PDF görüntüleyicisi (gömülü PDF'ler) için.
     },
   });
+  attachSpellMenu(w);
   // Arayüz hiçbir zaman başka bir sayfaya gitmesin; dış bağlantılar tarayıcıda açılır.
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e, url) => {
@@ -373,6 +378,7 @@ const primary = initClipProtocol({
 app.whenReady().then(async () => {
   if (!primary) return;
   registerIpc();
+  setSpellcheck(session.defaultSession, false); // Arayüz ayara göre açar; kapalıyken sözlük indirilmez.
   registerProtocol();
   Menu.setApplicationMenu(buildMenu());
   const initial = process.env.DEFTER_VAULT || (await readConfig()).vaultPath;

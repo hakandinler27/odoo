@@ -18,16 +18,22 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
+import { type BlockHost, blockHandle, blockMenuAtCursor } from './blockhandle';
+import { blockId, outlineKeymap } from './blocks';
+import { focusMode, typewriter } from './focus';
 import { foldAll, folding, noBlockFolding, unfoldAll } from './fold';
-import { BLOCK_ID_RE, filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
+import { filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
 import { isMediaPath } from '../shared/media.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
 import { addProperty } from './props';
 import { toggleTaskAt } from './task-edit';
 import { pastedMarkdown } from './paste';
+import { type FormatKind, formatSelection, selectionToolbar } from './seltoolbar';
+import { slashIcons, slashMenu, type SlashHost, slashSource } from './slash';
+import { toggleZoom, zoom, zoomOut } from './zoom';
 import './styles/markdown-extras.css';
 
-export interface EditorHost extends LiveHost {
+export interface EditorHost extends LiveHost, SlashHost, BlockHost {
   /** [[ yazınca önerilecek notlar */
   completions(): { label: string; detail: string; insert?: string }[];
   /** [[Not# / [[Not#^ yazınca önerilecek başlıklar ve kimlikli bloklar; target bağlantının not kısmı ('' = bu not). */
@@ -93,7 +99,7 @@ const highlight = HighlightStyle.define([
 ]);
 
 /** Kod bloğu satırları: iç içe dil ayrıştırması eşaralıklı yazıyı parçalamasın diye satır sınıfı verilir. */
-const codeBlockLine = Decoration.line({ class: 'cm-code-line' });
+const codeBlockLine = Decoration.line({ class: 'cm-code-line', attributes: { spellcheck: 'false' } });
 function codeLines(view: EditorView): DecorationSet {
   const doc = view.state.doc;
   const out: Range<Decoration>[] = [];
@@ -141,6 +147,27 @@ function linkAt(state: EditorState, pos: number): string | null {
     if (pos >= from && pos <= from + m[0].length) return m[1].split('|')[0].trim() || null;
   }
   return null;
+}
+
+/** İki metin arasında değişen tek aralık (ortak baş ve son dışarıda kalır). */
+function changedRange(old: string, text: string) {
+  let from = 0;
+  const max = Math.min(old.length, text.length);
+  while (from < max && old.charCodeAt(from) === text.charCodeAt(from)) from++;
+  let end = 0;
+  while (end < max - from && old.charCodeAt(old.length - 1 - end) === text.charCodeAt(text.length - 1 - end)) end++;
+  return { from, to: old.length - end, insert: text.slice(from, text.length - end) };
+}
+
+/** Ayarlardan gelen editör seçenekleri. */
+export interface EditorOptions {
+  lineNumbers: boolean;
+  spellcheck: boolean;
+  slashMenu: boolean;
+  blockHandle: boolean;
+  selectionToolbar: boolean;
+  focusMode: boolean;
+  typewriter: boolean;
 }
 
 /** private: şifreli not editörü. Eklentilerin editör uzantıları takılmaz, yazım denetimi ve otomatik düzeltme kapalıdır. */
@@ -223,10 +250,14 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
   let live = false;
   // Ayarlardan gelen seçenekler: satır numaraları yalnız ham (kaynak) görünümde gösterilir.
   const optionSlot = new Compartment();
-  let options = { lineNumbers: false, spellcheck: false };
+  let options: EditorOptions = { lineNumbers: false, spellcheck: false, slashMenu: false, blockHandle: false, selectionToolbar: false, focusMode: false, typewriter: false };
   const optionExtension = () => [
     options.lineNumbers && !live ? lineNumbers() : [],
     EditorView.contentAttributes.of({ spellcheck: options.spellcheck && !secret ? 'true' : 'false', ...(secret && { autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off' }) }),
+    options.blockHandle ? blockHandle(host) : [],
+    options.selectionToolbar && live ? selectionToolbar() : [],
+    options.focusMode ? focusMode() : [],
+    options.typewriter ? typewriter() : [],
   ];
   const slots = () => [liveSlot.reconfigure(live ? liveExtension : []), optionSlot.reconfigure(optionExtension()), extraSlot.reconfigure(extras())];
 
@@ -241,7 +272,9 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
     folding(),
     highlightSelectionMatches(),
     search({ top: true }),
-    autocompletion({ override: [complete], icons: false }),
+    zoom(),
+    slashMenu(),
+    autocompletion({ override: [complete, slashSource(host, () => options.slashMenu)], icons: false, addToOptions: [slashIcons] }),
     decorate(linkDecorator, true),
     decorate(tagDecorator, false),
     keymap.of([
@@ -254,6 +287,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
         },
       },
       ...completionKeymap,
+      ...outlineKeymap,
       ...defaultKeymap,
       ...historyKeymap,
       ...searchKeymap,
@@ -328,11 +362,10 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
       view.setState(makeState(text));
       view.scrollDOM.scrollTop = 0;
     },
-    /** Disk değişikliğini imleci koruyarak uygular. */
+    /** Disk değişikliğini imleci (ve yakınlaşmayı) koruyarak uygular: yalnız değişen aralık yazılır. */
     replace(text: string) {
-      const head = Math.min(view.state.selection.main.head, text.length);
       silent = true;
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: head } });
+      view.dispatch({ changes: changedRange(view.state.doc.toString(), text) });
       silent = false;
     },
     /**
@@ -342,14 +375,9 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
     sync(text: string) {
       const old = view.state.doc.toString();
       if (old === text) return;
-      let from = 0;
-      const max = Math.min(old.length, text.length);
-      while (from < max && old.charCodeAt(from) === text.charCodeAt(from)) from++;
-      let end = 0;
-      while (end < max - from && old.charCodeAt(old.length - 1 - end) === text.charCodeAt(text.length - 1 - end)) end++;
       silent = true;
       view.dispatch({
-        changes: { from, to: old.length - end, insert: text.slice(from, text.length - end) },
+        changes: changedRange(old, text),
         annotations: Transaction.addToHistory.of(false),
       });
       silent = false;
@@ -362,13 +390,8 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
     setText(text: string, focus = true) {
       const old = view.state.doc.toString();
       if (old === text) return;
-      let from = 0;
-      const max = Math.min(old.length, text.length);
-      while (from < max && old.charCodeAt(from) === text.charCodeAt(from)) from++;
-      let end = 0;
-      while (end < max - from && old.charCodeAt(old.length - 1 - end) === text.charCodeAt(text.length - 1 - end)) end++;
       view.dispatch({
-        changes: { from, to: old.length - end, insert: text.slice(from, text.length - end) },
+        changes: changedRange(old, text),
         userEvent: 'input',
       });
       if (focus) view.focus();
@@ -406,7 +429,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
       view.dispatch({ effects: slots() });
     },
     /** Ayarlardaki editör seçeneklerini uygular (açık not ve geri alma geçmişi korunur). */
-    configure(next: Partial<typeof options>) {
+    configure(next: Partial<EditorOptions>) {
       options = { ...options, ...next };
       view.dispatch({ effects: optionSlot.reconfigure(optionExtension()) });
     },
@@ -431,26 +454,14 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
         cb(max > 0 ? view.scrollDOM.scrollTop / max : 0);
       });
     },
-    /**
-     * İmlecin bulunduğu bloğun kimliğini döndürür; yoksa bloğun son satırına yeni bir kimlik ekler.
-     * Boş satır ve başlıklarda null döner (başlıklara `[[Not#Başlık]]` ile bağlanılır).
-     */
-    blockId(): string | null {
-      const doc = view.state.doc;
-      const isItem = (text: string) => /^\s*(?:[-*+]|\d+[.)])\s/.test(text);
-      let line = doc.lineAt(view.state.selection.main.head);
-      if (!line.text.trim() || /^#{1,6}\s/.test(line.text)) return null;
-      while (line.number < doc.lines && !isItem(line.text)) {
-        const next = doc.line(line.number + 1);
-        if (!next.text.trim() || isItem(next.text) || /^\s*\^/.test(next.text)) break;
-        line = next;
-      }
-      const has = BLOCK_ID_RE.exec(line.text);
-      if (has) return has[1];
-      const id = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
-      view.dispatch({ changes: { from: line.to, insert: ' ^' + id }, userEvent: 'input' });
-      return id;
-    },
+    /** İmlecin (ya da verilen satırın) bloğunun kimliği; yoksa yeni bir kimlik ekler. Başlık ve boş satırda null. */
+    blockId: (line?: number): string | null => blockId(view, line),
+    /** İmlecin olduğu başlık bölümüne / liste öğesine yakınlaşır ya da geri çıkar; yakınlaşacak blok yoksa false. */
+    toggleZoom: () => toggleZoom(view),
+    zoomOut: () => zoomOut(view),
+    /** İmlecin olduğu bloğun menüsü (tutamağın klavye karşılığı). */
+    blockMenu: () => blockMenuAtCursor(view, host),
+    format: (kind: FormatKind) => formatSelection(view, kind),
     gotoLine(line: number) {
       const l = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines));
       view.dispatch({ selection: { anchor: l.from }, effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });

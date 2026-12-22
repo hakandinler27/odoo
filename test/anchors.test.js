@@ -84,3 +84,9 @@ test('filterAnchors Türkçe duyarlı süzer, sırayı korur', () => {
   assert.deepEqual(filterAnchors(blocks, 'AB').map((b) => b.id), ['abc']);
   assert.deepEqual(filterAnchors(blocks, 'iş').map((b) => b.id), ['abc']);
 });
+
+test('findBlock: ayrı satırdaki kimlik, içinde boş satır olan kod bloğunun bütününü gösterir', () => {
+  assert.deepEqual(findBlock('üst\n\n```js\na\n\nb\n```\n\n^kod\n', 'kod'), { from: 2, to: 6 });
+  assert.deepEqual(findBlock('$$\na\n\nb\n$$\n\n^mat', 'mat'), { from: 0, to: 4 });
+  assert.deepEqual(findBlock('| a | b |\n|---|---|\n| 1 | 2 |\n\n^t', 't'), { from: 0, to: 2 });
+});

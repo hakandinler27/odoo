@@ -157,7 +157,7 @@ class TableUI {
   // ---------- Hücre düzenleme ----------
 
   /** Hücreyi ham Markdown metniyle düzenlenebilir yapar. focus: odağı ve imleci (sona) biz veririz. */
-  private startEdit(cell: Cell, focus: boolean) {
+  startEdit(cell: Cell, focus: boolean) {
     const el = this.cellEl(cell);
     if (!el) return;
     if (this.edit && (this.edit.row !== cell.row || this.edit.col !== cell.col)) this.stopEdit();
@@ -388,6 +388,15 @@ class TableUI {
     this.render();
     if (cell && this.cellEl(cell)) this.startEdit(cell, true);
   }
+}
+
+/** `pos` konumunda başlayan tablonun ilk hücresini düzenlemeye açar (`/tablo` ile eklenince); tablo işlenmemişse false. */
+export function focusFirstCell(view: EditorView, pos: number): boolean {
+  const from = view.state.doc.lineAt(pos).from;
+  const wrap = [...view.contentDOM.querySelectorAll<HTMLElement>('.cm-live-table')].find((el) => view.posAtDOM(el) === from);
+  const ui = wrap && controllers.get(wrap);
+  ui?.startEdit({ row: 0, col: 0 }, true);
+  return !!ui;
 }
 
 export class TableWidget extends WidgetType {
