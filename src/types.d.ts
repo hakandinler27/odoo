@@ -9,7 +9,7 @@ export interface TreeNode {
 }
 export interface Snapshot {
   tree: TreeNode[];
-  notes: { path: string; tags: string[]; aliases: string[] }[];
+  notes: { path: string; tags: string[]; aliases: string[]; encrypted?: boolean }[];
   files: string[];
 }
 export interface VaultInfo {
@@ -142,7 +142,10 @@ export interface Api {
   chooseVault(): Promise<VaultInfo | null>;
   snapshot(): Promise<Snapshot>;
   readNote(path: string): Promise<string>;
-  writeNote(path: string, content: string): Promise<void>;
+  /** Kasadaki bir dosyanın baytları (PDF görüntüleyici). */
+  readBytes(path: string): Promise<Uint8Array>;
+  /** decrypt: şifreli bir notun üzerine bilerek düz metin yazılır (şifre kaldırma); verilmezse reddedilir. */
+  writeNote(path: string, content: string, opts?: { decrypt?: boolean }): Promise<void>;
   createNote(path: string, content?: string): Promise<string>;
   createFolder(path: string): Promise<void>;
   saveAttachment(name: string, bytes: ArrayBuffer, dir?: string): Promise<string>;

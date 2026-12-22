@@ -13,6 +13,7 @@
  * @property {(p: string) => Promise<Uint8Array>} readBytes
  * @property {(p: string, text: string, opts?: { exclusive?: boolean }) => Promise<void>} writeText  üst klasör var olmalı
  * @property {(p: string, bytes: Uint8Array, opts?: { exclusive?: boolean }) => Promise<void>} writeBytes
+ * @property {(p: string, text: string) => Promise<void>} [replaceText]  bölünmez değiştirme (varsa); yoksa çekirdek geçici dosya + rename kullanır
  * @property {(p: string) => Promise<DirEntry[]>} readdir
  * @property {(p: string) => Promise<FileStat>} stat
  * @property {(p: string) => Promise<void>} mkdir  üst klasörlerle birlikte; varsa hata vermez

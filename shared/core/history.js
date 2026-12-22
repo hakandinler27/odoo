@@ -1,3 +1,4 @@
+import { isEncrypted } from '../crypt.js';
 import { isNotePath } from '../links.js';
 import { basename } from './path.js';
 import { sha1Hex } from './sha1.js';
@@ -153,7 +154,10 @@ export class History {
       });
       if (old === next) return; // Değişiklik yok: yazma dalgası başlamış sayılmaz.
       this.#state.set(rel, { lastWrite: now, lastSnap: now });
-      if (old) await this.#store(rel, old);
+      // Not şu an şifreleniyorsa düz metni geçmişe girmez (metin zaten şifreli olarak yazılacak);
+      // ilk şifreli hâli bir sonraki kayıtta saklansın diye dalga baştan başlar.
+      if (old && isEncrypted(next) && !isEncrypted(old)) this.#state.delete(rel);
+      else if (old) await this.#store(rel, old);
     } catch (err) {
       this.log(err);
     }

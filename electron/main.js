@@ -115,7 +115,9 @@ function registerIpc() {
   handle('vault:snapshot', () => requireVault().snapshot());
 
   handle('note:read', (rel) => requireVault().read(rel));
-  handle('note:write', (rel, content) => requireVault().write(rel, String(content)));
+  // PDF görüntüleyici (src/pdfview.ts) dosyayı bayt olarak okur; yol denetimi abs() içindedir.
+  handle('file:readBytes', (rel) => fs.readFile(requireVault().abs(String(rel))));
+  handle('note:write', (rel, content, opts) => requireVault().write(rel, String(content), { decrypt: opts?.decrypt === true }));
   handle('note:create', (rel, content) => requireVault().create(rel, content ?? ''));
   handle('folder:create', (rel) => requireVault().mkdir(rel));
   handle('attachment:save', (name, bytes, dir) => {

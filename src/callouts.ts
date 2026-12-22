@@ -28,6 +28,11 @@ const KINDS: Record<string, [color: string, title: string]> = {
   example: ['purple', 'Örnek'],
   quote: ['gray', 'Alıntı'],
   cite: ['gray', 'Alıntı'],
+  // PDF vurguları (shared/pdfnotes.js)
+  'vurgu-sarı': ['yellow', 'Vurgu'],
+  'vurgu-yeşil': ['green', 'Vurgu'],
+  'vurgu-mavi': ['blue', 'Vurgu'],
+  'vurgu-kırmızı': ['red', 'Vurgu'],
 };
 
 /** Kutunun ilk satırı: "[!tür]", isteğe bağlı katlama işareti (+/-) ve başlık. */

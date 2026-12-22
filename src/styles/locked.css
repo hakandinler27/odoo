@@ -1,0 +1,30 @@
+/* Parola korumalı notlar (src/locked.ts) */
+.locked-view { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--bg); }
+.locked-view[hidden] { display: none; }
+/* Altta kalan (boş) olağan editöre sekmeyle de girilmesin. */
+.stage:has(> .locked-view:not([hidden])) > .workspace { visibility: hidden; }
+.leaf:has(.locked-view:not([hidden])) .mode-btns { display: none; }
+.locked-bar { flex: none; display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.locked-bar[hidden] { display: none; }
+.locked-bar .grow { flex: 1; }
+.locked-badge { display: flex; align-items: center; gap: 6px; color: var(--accent); white-space: nowrap; }
+.locked-body { flex: 1; min-height: 0; overflow: auto; }
+.locked-body > .editor { height: 100%; }
+.locked-screen { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(320px, calc(100% - 32px)); margin: 0 auto; padding: 14vh 0 32px; text-align: center; }
+.locked-screen > .icon, .locked-screen > svg { color: var(--accent); }
+.locked-screen h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.locked-screen p { margin: 0; color: var(--muted); }
+.locked-screen input { width: 100%; }
+.locked-screen .primary { width: 100%; justify-content: center; }
+.locked-screen .hint { color: var(--faint); font-size: 12px; }
+.locked-screen .error, .encrypt-dialog .error { color: var(--danger); font-size: 12.5px; min-height: 1.4em; }
+.locked-screen .subtle { color: var(--muted); font-size: 12.5px; }
+
+.encrypt-dialog { display: flex; flex-direction: column; gap: 10px; }
+.encrypt-dialog h4 { overflow-wrap: anywhere; }
+.encrypt-dialog .check { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; }
+.encrypt-dialog .check input { width: auto; margin: 2px 0 0; }
+.encrypt-dialog .warning { padding: 8px 10px; border-left: 3px solid var(--danger); border-radius: 4px; background: var(--bg-hover); font-size: 12.5px; line-height: 1.45; }
+
+.tree-row.is-locked .label { flex: none; max-width: calc(100% - 20px); }
+.tree-row.is-locked .icon-lock { margin-left: 6px; color: var(--faint); flex: none; }

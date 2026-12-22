@@ -12,8 +12,9 @@ import {
   parseHeadings,
   splitLink,
 } from '../shared/links.js';
+import { isEncrypted } from '../shared/crypt.js';
 import { isCanvasPath } from '../shared/canvas.js';
-import { isMediaPath, pdfPage } from '../shared/media.js';
+import { isMediaPath, mediaKind } from '../shared/media.js';
 import {
   buildLayout,
   cornerLeaf,
@@ -34,6 +35,8 @@ import { compareNotes, type CompareHost } from './compare';
 import { createEditor, NOTE_DRAG_TYPE } from './editor';
 import { createFileView, fillMedia, mediaSpec } from './fileview';
 import { exportNote, type ExportKind } from './export';
+import { createLocked, type LockedView } from './locked';
+import { createPdfNotes } from './pdfnotes';
 import { showGraph } from './graph';
 import { setupHover } from './hover';
 import { initSite } from './site';
@@ -95,6 +98,8 @@ interface Pane extends PaneDom {
   fileView: ReturnType<typeof createFileView>;
   /** İlk canvas sekmesi açılınca kurulur. */
   canvas: CanvasView | null;
+  /** Parola korumalı not görünümü (src/locked.ts); ilk şifreli not açılınca kurulur. Açıkken `path` null'dur. */
+  locked: LockedView | null;
   /** Editörde açık olan not; etkin sekme canvas, ek dosya ya da boşsa null. */
   path: string | null;
   dirty: boolean;
@@ -180,6 +185,8 @@ const alive = (p: Pane) => panes().includes(p);
 const tabOf = (p: Pane) => p.tabs[p.active];
 /** Komutların uygulanacağı bölme. `path`: editöründeki not (yoksa null), `editor`: o bölmenin editörü. */
 const activePane = () => focused;
+/** Bölmede gösterilen notun yolu; şifreli notlar dahil (onların metni editörden okunamaz). */
+const notePath = (p: Pane = focused) => p.path ?? p.locked?.path() ?? null;
 /** Öğeyi içeren bölme; öğe bir bölmede değilse (ya da bölme kapandıysa) null. Önizleme kartları kaynak bölmeyi `data-pane` ile taşır. */
 function paneOf(el: Element | null): Pane | null {
   const id = el?.closest<HTMLElement>('[data-pane]')?.dataset.pane;
@@ -188,7 +195,7 @@ function paneOf(el: Element | null): Pane | null {
 
 /** Bir bölmenin editörü için uygulama bağlantıları. */
 function hostFor(pane: Pane, onChange: () => void): Parameters<typeof createEditor>[1] {
-  const path = () => pane.path ?? '';
+  const path = () => notePath(pane) ?? '';
   return {
     completions: () => completions,
     anchors: (target) => anchorsOf(target ? resolve(target, path()) : path()),
@@ -263,6 +270,7 @@ function createPane(tabs: Tab[] = [newTab()], active = 0, mode: Mode = defaultMo
     active,
     mode,
     canvas: null,
+    locked: null,
     path: null,
     dirty: false,
     error: null,
@@ -289,7 +297,7 @@ function createPane(tabs: Tab[] = [newTab()], active = 0, mode: Mode = defaultMo
       }
     }),
   );
-  pane.fileView = createFileView(pane.stage);
+  pane.fileView = createFileView(pane.stage, () => pdfNotes.viewHost);
   const p = prefs();
   pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
   applyMode(pane);
@@ -300,7 +308,7 @@ function createPane(tabs: Tab[] = [newTab()], active = 0, mode: Mode = defaultMo
   pane.tabNew.onclick = () => void addTab(pane);
   pane.navBack.onclick = () => void navigate(pane, 'back');
   pane.navFwd.onclick = () => void navigate(pane, 'fwd');
-  pane.titleEl.onclick = () => pane.path && void renameEntry(pane.path, true);
+  pane.titleEl.onclick = () => notePath(pane) && void renameEntry(notePath(pane)!, true);
   pane.modeBtns.addEventListener('click', (e) => {
     const m = (e.target as HTMLElement).dataset.mode as Mode | undefined;
     if (!m) return;
@@ -358,6 +366,7 @@ function disposePane(pane: Pane) {
   for (const el of pane.el.querySelectorAll('#toggle-left, #toggle-right')) $('pane-parking').append(el);
   if (pane.el.contains(bookmarks.star)) bookmarks.star.remove();
   pane.canvas?.destroy();
+  pane.locked?.destroy();
   pane.fileView.show(null);
   pane.el.remove();
   pane.editor.destroy();
@@ -395,6 +404,8 @@ function focusPane(pane: Pane) {
   setFocused(pane);
   if (pane.path && pane.mode !== 'preview') pane.editor.focus();
   else if (pane.canvas?.path()) pane.canvas.focus();
+  else if (pane.locked?.path()) pane.locked.focus();
+  else if (pane.fileView.path()) pane.fileView.focus();
   else (document.activeElement as HTMLElement | null)?.blur?.();
 }
 
@@ -403,7 +414,7 @@ function applyPrefs() {
   const p = prefs();
   TEMPLATE_DIR = p.templateDir;
   DAILY_DIR = p.dailyDir;
-  for (const pane of panes()) pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck });
+  for (const pane of panes()) (pane.editor.configure({ lineNumbers: p.lineNumbers, spellcheck: p.spellcheck }), pane.locked?.configure());
 }
 applyPrefs();
 const plugins = createPlugins({
@@ -560,7 +571,7 @@ const unsaved = (path: string | null) => !!path && panes().some((p) => p.path ==
 function markStates() {
   for (const p of panes()) {
     const error = p.error ?? panes().find((o) => o !== p && o.path && o.path === p.path && o.error)?.error ?? null;
-    const dot = unsaved(p.path) || !!p.canvas?.dirty();
+    const dot = unsaved(p.path) || !!p.canvas?.dirty() || !!p.locked?.dirty();
     p.stateEl.textContent = error ? 'Kaydedilemedi' : dot ? '•' : '';
     p.stateEl.title = error ?? (dot ? 'Kaydedilmemiş değişiklik var' : '');
     p.stateEl.classList.toggle('error', !!error);
@@ -569,7 +580,7 @@ function markStates() {
 }
 
 /** Bütün bölmeleri (notlar ve canvas'lar) kaydeder. */
-const save = (): Promise<void> => Promise.all(panes().flatMap((p) => [savePane(p), p.canvas?.save()])).then(() => {});
+const save = (): Promise<void> => Promise.all(panes().flatMap((p) => [savePane(p), p.canvas?.save()]).concat(locked.saveAll())).then(() => {});
 
 function savePane(pane: Pane): Promise<void> {
   if (!pane.dirty || !pane.path) return pane.saving;
@@ -727,6 +738,7 @@ function persist() {
   if (!vault || restoring) return;
   store.set('layout:' + vault.root, captureLayout());
   const first = panes()[0];
+  locked.retain(new Set(panes().flatMap((p) => p.tabs.flatMap((t) => (t.path ? [t.path] : [])))));
   store.set('tabs:' + vault.root, { paths: first.tabs.map((t) => t.path), active: first.active });
 }
 const captureLayout = () =>
@@ -875,7 +887,8 @@ async function showActive(pane: Pane, text?: string) {
     if (!alive(pane) || tabOf(pane) !== t) return;
     if (text == null) t.path = t.state = null;
   }
-  const isNote = !!t.path && !canvas && !media;
+  const sealed = !!t.path && text != null && !canvas && isEncrypted(text);
+  const isNote = !!t.path && !canvas && !media && !sealed;
   pane.path = isNote ? t.path : null;
   pane.dirty = false;
   pane.error = null;
@@ -898,6 +911,8 @@ async function showActive(pane: Pane, text?: string) {
     if (!view.el.id && panes()[0] === pane) view.el.id = 'canvas';
     await view.show(t.path, text, pane === focused);
   } else await pane.canvas?.show(null);
+  if (sealed) t.state = null;
+  await (sealed ? lockedOf(pane) : pane.locked)?.show(sealed ? t.path : null, text);
   pane.fileView.show(media ? t.path : null);
   pane.emptyEl.hidden = !!t.path;
   pane.dirEl.textContent = t.path && dirname(t.path) ? dirname(t.path) + ' / ' : '';
@@ -1125,7 +1140,7 @@ async function openNote(
     // Zaten ekranda: yeniden yükleme, geri alma geçmişi korunsun.
     hideGraph();
     setFocused(pane);
-    if (isCanvasPath(path) || isMediaPath(path)) return;
+    if (!pane.path) return pane.locked?.focus(); // Canvas, ek dosya, şifreli not
     if (opts.line != null) pane.editor.gotoLine(opts.line);
     if (pane.mode !== 'preview') pane.editor.focus();
     return;
@@ -1147,7 +1162,7 @@ async function openNote(
   }
   setFocused(pane);
   await showActive(pane, text);
-  if (isCanvasPath(path) || isMediaPath(path)) return;
+  if (!pane.path) return pane.locked?.focus();
   pane.previewEl.scrollTop = 0;
   if (opts.line != null) pane.editor.gotoLine(opts.line);
   if (opts.focus && pane.mode !== 'preview') pane.editor.focusEnd();
@@ -1175,15 +1190,19 @@ async function openLink(raw: string, from = focused.path ?? '', inNewTab = false
   const opts = { newTab: inNewTab, pane };
   if (resolved && isCanvasPath(resolved)) return openNote(resolved, opts);
   if (resolved && isMediaPath(resolved)) {
-    // Ek dosya görüntüleyici sekmesinde açılır; `[[belge.pdf#page=3]]` o sayfaya gider.
-    await openNote(resolved, opts);
-    return focused.fileView.gotoPage(pdfPage(heading));
+    // Ek dosya görüntüleyici sekmesinde açılır; `[[belge.pdf#page=3]]` o sayfaya, vurgu bağlantısı o yere gider.
+    // PDF başka bir bölmede zaten görünüyorsa (not yanında açıkken) orası kullanılır.
+    const showing = !inNewTab && mediaKind(resolved) === 'pdf' ? panes().find((p) => p.fileView.path() === resolved) : null;
+    await openNote(resolved, showing ? { pane: showing } : opts);
+    return focused.fileView.goto(heading);
   }
   if (resolved && !isNotePath(resolved)) return void api.openFile(resolved);
   if (resolved) {
     await openNote(resolved, opts);
   } else {
     if (!target) return;
+    const sealed = (pane ?? focused).locked?.path();
+    if (sealed && !(await confirmDialog(`“${target}” adlı bir not yok. Şifresiz bir dosya olarak oluşturulsun mu? (Adı şifreli notunun dışında görünür.)`, 'Oluştur'))) return;
     try {
       const path = await api.createNote(target.replace(/^\/+/, '') + '.md');
       await refresh();
@@ -1235,9 +1254,152 @@ async function openSideLink(raw: string, from: string, pane: Pane = focused) {
   if (!resolved) return openLink(raw, from, false, pane); // Olmayan not: bu bölmede oluşturulur.
   if (!isNotePath(resolved) && !isCanvasPath(resolved) && !isMediaPath(resolved)) return void api.openFile(resolved);
   await openSide(resolved, pane);
-  if (isMediaPath(resolved)) return focused.fileView.gotoPage(pdfPage(heading));
+  if (isMediaPath(resolved)) return focused.fileView.goto(heading);
   const line = heading && focused.path === resolved ? locate(focused.editor.text(), heading) : null;
   if (line != null) revealLine(line);
+}
+
+// ---------- PDF vurguları (src/pdfview.ts, src/pdfnotes.ts) ----------
+
+/** Notu editörünün dışından değiştirir: açıksa editör üzerinden (geri alınabilir, odak kaymaz), değilse dosyaya yazarak. */
+async function editNote(path: string, change: (text: string) => string) {
+  const pane = panes().find((p) => p.path === path);
+  if (!pane) {
+    const old = await api.readNote(path);
+    const next = change(old);
+    if (next !== old) await api.writeNote(path, next);
+    noteCache.delete(path);
+    return;
+  }
+  const { from, to, insert } = textChange(pane.editor.text(), change(pane.editor.text()));
+  if (from !== to || insert) pane.editor.cm.dispatch({ changes: { from, to, insert }, userEvent: 'input' });
+}
+/** İki metin arasındaki tek değişen aralık (imleç ve kaydırma yerinde kalsın). */
+function textChange(old: string, next: string) {
+  let from = 0;
+  const max = Math.min(old.length, next.length);
+  while (from < max && old.charCodeAt(from) === next.charCodeAt(from)) from++;
+  let end = 0;
+  while (end < max - from && old.charCodeAt(old.length - 1 - end) === next.charCodeAt(next.length - 1 - end)) end++;
+  return { from, to: old.length - end, insert: next.slice(from, next.length - end) };
+}
+const pdfNotes = createPdfNotes({
+  read: (path) => Promise.resolve(liveText(path) ?? api.readNote(path).catch(() => null)),
+  edit: editNote,
+  async create(path, text) {
+    await api.createNote(path, text);
+    await refresh();
+  },
+  rename: (from, to) => movePath(from, to),
+  exists: (path) => snap.notes.some((n) => n.path === path),
+  resolve: (target, from) => resolve(target, from),
+  // Not zaten bir bölmede açıksa orada, değilse PDF'in yanındaki bölmede gösterilir (telefonda aynı bölmede).
+  async open(note, id, pdf) {
+    const showing = panes().find((p) => p.path === note);
+    if (showing) await openNote(note, { pane: showing });
+    else if (document.documentElement.classList.contains('mobile')) await openNote(note);
+    else await openSide(note, panes().find((p) => p.fileView.path() === pdf) ?? focused);
+    const line = focused.path === note ? locate(focused.editor.text(), '^' + id) : null;
+    if (line != null) revealLine(line);
+  },
+});
+
+// ---------- Parola korumalı notlar (src/locked.ts) ----------
+
+let sealedNotes = new Set<string>();
+const lockedHost: Parameters<typeof createLocked>[0] = {
+  liveText,
+  save: () => save(),
+  async converted(path) {
+    for (const p of panes()) {
+      // Eski düz metin ne bölmede ne de sekmenin saklı geri alma geçmişinde kalsın.
+      if (p.path === path) p.dirty = false;
+      for (const t of p.tabs) if (t.path === path) t.state = null;
+    }
+    await refresh();
+    // Metin diskten verilir: bölmelerin editöründeki hâl dönüşümden öncekidir.
+    const text = await api.readNote(path).catch(() => undefined);
+    for (const p of panes()) if (tabOf(p).path === path) await showActive(p, text);
+  },
+  onState() {
+    for (const p of panes()) if (p.locked?.path()) p.error = p.locked.error();
+    markStates();
+  },
+  exists: (path) => snap.notes.some((n) => fold(n.path) === fold(path)),
+  refresh,
+  open: (path) => openNote(path),
+  async askName() {
+    const dir = notePath() ? dirname(notePath()!) : '';
+    const name = await promptText(dir ? `Yeni şifreli not — ${dir}/` : 'Yeni şifreli not', 'Adsız', invalidName);
+    return name ? join(dir, name) + '.md' : null;
+  },
+  history: (path) => void sealedHistory(path),
+};
+const locked = createLocked(lockedHost);
+
+/** Bölmenin şifreli not görünümü. Eklenti kod blokları çalışmaz, ek dosya kaydedilmez (ekler şifrelenemez). */
+function lockedOf(pane: Pane): LockedView {
+  const sealedPath = () => pane.locked?.path() ?? '';
+  const base = hostFor(pane, () => {});
+  return (pane.locked ??= locked.view(pane.stage, {
+    ...base,
+    openLink(target, inNewTab, inSide) {
+      const { target: name, heading } = splitLink(target);
+      if (!name) return pane.locked?.goto(heading);
+      base.openLink(target, inNewTab, inSide);
+    },
+    codeBlock: (lang) => (lang === 'tablo' ? tableBlock(sealedPath()) : null),
+    async attach() {
+      toast('Şifreli nota dosya eklenmez: ekler şifrelenmeden kaydedilirdi.', 'error');
+      return '';
+    },
+  }));
+}
+
+function lockedCommands() {
+  return [
+    {
+      id: 'encrypt-toggle',
+      label: 'Notu şifrele / şifresini kaldır',
+      run: () => (focused.locked?.path() ? locked.removePassword(focused.locked.path()!) : focused.path ? locked.encrypt(focused.path) : toast('Önce bir not aç.')),
+    },
+    { id: 'encrypt-new', label: 'Yeni şifreli not', run: () => locked.newNote() },
+    { id: 'encrypt-password', label: 'Şifreli notun parolasını değiştir', run: () => (focused.locked?.path() ? locked.changePassword(focused.locked.path()!) : toast('Önce şifreli bir not aç.')) },
+    { id: 'encrypt-lock', label: 'Şifreli notları kilitle', run: async () => (await locked.lockAll()) && toast('Şifreli notlar kilitlendi') },
+  ];
+}
+
+/** Şifreli dosyanın eski sürümleri: sürümler de şifrelidir ve kaydedildikleri andaki parolayla açılır. */
+async function sealedHistory(path: string) {
+  await save();
+  const text = await api.readNote(path).catch(() => '');
+  noteHistoryDialog({
+    currentPath: () => path,
+    currentText: () => text,
+    replaceText(old) {
+      if (!isEncrypted(old)) return toast('Bu sürüm şifresiz; şifreli notun üzerine yazılmadı. Metnini “Kopyala” ile alabilirsin.', 'error');
+      void api.writeNote(path, old).then(
+        () => locked.changed([path]),
+        (err) => toast(message(err), 'error'),
+      );
+    },
+    refresh,
+    open: (p) => openNote(p),
+  });
+}
+
+/** Kapanırken kaydedilmemiş şifreli not varsa pencere, şifreleme ve yazma bitene kadar bekletilir. */
+let leaving = false;
+let reloadKey = 0;
+window.addEventListener('keydown', (e) => (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) && (reloadKey = Date.now()), true);
+function holdForSealed(e: BeforeUnloadEvent) {
+  e.preventDefault();
+  const again = Date.now() - reloadKey < 2000 ? () => location.reload() : () => window.close();
+  void save().then(async () => {
+    if (locked.pending() && !(await confirmDialog('Şifreli nottaki son değişiklikler kaydedilemedi. Yine de kapatılsın mı?', 'Kaydetmeden kapat'))) return;
+    leaving = true;
+    again();
+  });
 }
 
 // ---------- Ek pencere ----------
@@ -1260,7 +1422,7 @@ function readCached(path: string) {
   const live = liveText(path);
   if (live != null) return Promise.resolve<string | null>(live);
   let hit = noteCache.get(path);
-  if (!hit) noteCache.set(path, (hit = api.readNote(path).catch(() => null)));
+  if (!hit) noteCache.set(path, (hit = api.readNote(path).then((text) => (isEncrypted(text) ? '*Bu not şifreli; içeriği burada gösterilmez.*' : text), () => null)));
   return hit;
 }
 
@@ -1497,6 +1659,7 @@ function renderTree() {
               'tree-row file' +
               (isCanvasPath(n.path) ? ' is-canvas' : '') +
               (isMediaPath(n.path) ? ' is-media' : '') +
+              (sealedNotes.has(n.path) ? ' is-locked' : '') +
               (n.path === tabOf(focused).path ? ' active' : ''),
             title: n.path,
             onclick: (e: MouseEvent) => void openNote(n.path, { newTab: e.ctrlKey || e.metaKey }),
@@ -1505,6 +1668,7 @@ function renderTree() {
           },
           h('span', { className: 'label' }, n.name),
         );
+        if (sealedNotes.has(n.path)) row.append(h('span', { className: 'icon-lock', title: 'Şifreli not' }, icon('lock', 12)));
         draggable(row, n.path);
         return row;
       }
@@ -1544,7 +1708,7 @@ function entryMenu(e: MouseEvent, n: TreeNode) {
     n.type === 'file' ? { label: 'Yeni sekmede aç', run: () => void openNote(n.path, { newTab: true }) } : null,
     n.type === 'file' ? { label: 'Yan bölmede aç', run: () => void openSide(n.path) } : null,
     n.type === 'file' ? { label: 'Yeni pencerede aç', run: () => void popOut(n.path) } : null,
-    n.type === 'file' && isNotePath(n.path) ? { label: 'Şununla karşılaştır…', run: () => void compareNotes(compareHost, n.path) } : null,
+    n.type === 'file' && isNotePath(n.path) && !sealedNotes.has(n.path) ? { label: 'Şununla karşılaştır…', run: () => void compareNotes(compareHost, n.path) } : null,
     { label: 'Burada yeni not', run: () => void newNote(dir) },
     { label: 'Burada yeni canvas', run: () => void newCanvas(dir) },
     { label: 'Burada yeni klasör', run: () => void newFolder(dir) },
@@ -1604,11 +1768,13 @@ async function newFolder(dir = '') {
 async function movePath(from: string, to: string) {
   if (from === to) return;
   await save();
+  const pdfMoved = await pdfNotes.moving(from, to); // PDF'in vurgu notu da birlikte taşınır.
   try {
     await api.rename(from, to);
   } catch (err) {
     return toast(message(err), 'error');
   }
+  locked.renamed((p) => (p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p));
   bookmarks.moved(from, to);
   workspaces.moved(from, to);
   const remap = (p: string) => (p === from ? to : p.startsWith(from + '/') ? to + p.slice(from.length) : p);
@@ -1634,6 +1800,7 @@ async function movePath(from: string, to: string) {
   // Açık notların içindeki bağlantılar güncellendiyse yeniden yüklenir.
   await reloadChanged();
   for (const p of panes()) await p.canvas?.reloadIfChanged();
+  await pdfMoved();
 }
 
 async function renameEntry(path: string, isFile: boolean) {
@@ -1654,6 +1821,7 @@ async function deleteEntry(n: TreeNode) {
   }
   try {
     await api.remove(n.path);
+    locked.discard(gone);
     toast(`${what} çöp kutusuna taşındı`);
   } catch (err) {
     toast(message(err), 'error');
@@ -1665,7 +1833,7 @@ async function deleteEntry(n: TreeNode) {
 /** Dosya kurtarma penceresinin (history.ts) komutun verildiği bölmeye erişimi. */
 /** Karşılaştırma penceresi: okumadan önce açık notlardaki kaydedilmemiş değişiklikler yazılır. */
 const compareHost: CompareHost = {
-  notes: () => snap.notes.map((n) => n.path),
+  notes: () => snap.notes.flatMap((n) => (n.encrypted ? [] : [n.path])),
   read: async (path) => (await save(), api.readNote(path)),
   open: (path, newTab) => void openNote(path, { newTab, focus: true }),
 };
@@ -2134,6 +2302,7 @@ const toggleRight = () => $('toggle-right').click();
 /** Etkin bölmedeki notu PDF'e aktarır ya da yazdırır. */
 function exportActive(kind: ExportKind) {
   const pane = activePane();
+  if (pane.locked?.path()) return toast('Şifreli notlar PDF\'e aktarılamaz ve yazdırılamaz; önce şifresini kaldır.');
   if (!pane.path) return toast('Önce bir not aç.');
   return exportNote(kind, pane.path, pane.editor.text(), { render, fill: (el, path) => fillEmbeds(el, path, [path]) });
 }
@@ -2169,12 +2338,13 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'side-close-all', label: 'Diğer bölmeleri kapat', run: () => closeOtherPanes() },
   { id: 'popout', label: 'Bu notu yeni pencerede aç', run: () => (tabOf(focused).path ? popOut(tabOf(focused).path!) : toast('Önce bir not aç.')) },
   { id: 'block-link', label: 'Blok bağlantısını kopyala (imlecin olduğu paragraf)', run: copyBlockLink },
-  { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => focused.path && renameEntry(focused.path, true) },
+  { id: 'rename', label: 'Bu notu yeniden adlandır / taşı', run: () => notePath() && renameEntry(notePath()!, true) },
   { id: 'export-pdf', label: 'PDF olarak dışa aktar', run: () => exportActive('pdf') },
   { id: 'print', label: 'Yazdır', run: () => exportActive('print') },
-  { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => focused.path && deleteEntry({ type: 'file', name: noteName(focused.path), path: focused.path }) },
+  { id: 'delete', label: 'Bu notu çöp kutusuna taşı', run: () => notePath() && deleteEntry({ type: 'file', name: noteName(notePath()!), path: notePath()! }) },
+  ...lockedCommands(),
   { id: 'compare', label: 'İki notu karşılaştır…', run: () => compareNotes(compareHost, activePane().path) },
-  { id: 'history', label: 'Dosya kurtarma: bu notun eski sürümleri', run: () => noteHistoryDialog(historyHost()) },
+  { id: 'history', label: 'Dosya kurtarma: bu notun eski sürümleri', run: () => (focused.locked?.path() ? sealedHistory(focused.locked.path()!) : noteHistoryDialog(historyHost())) },
   { id: 'history-deleted', label: 'Dosya kurtarma: silinen notlar', run: () => deletedNotesDialog(historyHost()) },
   { id: 'fold-all', label: 'Tümünü katla', run: () => activePane().editor.foldAll() },
   { id: 'unfold-all', label: 'Tümünü aç', run: () => activePane().editor.unfoldAll() },
@@ -2376,6 +2546,7 @@ async function refresh() {
   snap = await api.snapshot();
   snapVersion++;
   noteCache.clear();
+  sealedNotes = new Set(snap.notes.flatMap((n) => (n.encrypted ? [n.path] : [])));
   resolve = createResolver(
     [...snap.notes.map((n) => n.path), ...snap.files],
     snap.notes.map((n) => [n.path, n.aliases] as [string, string[]]),
@@ -2399,6 +2570,7 @@ async function refresh() {
   cards.vaultChanged(snap.notes);
   for (const p of panes()) {
     p.editor.refreshLinks();
+    p.locked?.refreshLinks();
     p.schedulePreview();
   }
   void renderSide();
@@ -2417,6 +2589,8 @@ async function reloadChanged(only?: string[]) {
       if (unsaved(path)) return;
       const text = await api.readNote(path).catch(() => null);
       if (text == null || unsaved(path)) return;
+      // Not başka bir yerde şifrelendi: eski düz metin ekranda ve bellekte kalmasın.
+      if (isEncrypted(text)) return void (await lockedHost.converted(path));
       for (const p of showing()) {
         if (p.editor.text() === text) continue;
         p.editor.replace(text);
@@ -2434,7 +2608,7 @@ async function dropMissingTabs() {
   const exists = (p: string) => snap.notes.some((n) => n.path === p) || isCanvasFile(p);
   for (const pane of panes()) {
     for (const t of pane.tabs) (t.back = t.back.filter(exists)), (t.fwd = t.fwd.filter(exists));
-    const keep = pane.tabs.filter((t, i) => !t.path || exists(t.path) || (i === pane.active && pane.dirty));
+    const keep = pane.tabs.filter((t, i) => !t.path || exists(t.path) || (i === pane.active && (pane.dirty || pane.locked?.dirty())));
     if (keep.length === pane.tabs.length) {
       updateNav(pane);
       continue;
@@ -2456,7 +2630,8 @@ async function vaultChanged(paths: string[]) {
   await refresh();
   await dropMissingTabs();
   await reloadChanged(paths);
-  for (const p of panes()) p.canvas?.vaultChanged(paths);
+  await locked.changed(paths);
+  for (const p of panes()) (p.canvas?.vaultChanged(paths), p.fileView.vaultChanged(paths));
 }
 api.onVaultChanged(vaultChanged);
 // Git ile eşitleme (src/gitsync.ts): yalnız ana pencere eşitler; ek pencereler kaydetme isteklerine uyar.
@@ -2470,6 +2645,7 @@ window.addEventListener('storage', (e) => e.key === 'theme' && (applyTheme(), re
 
 async function chooseVault() {
   if (POPOUT) return toast('Kasa ana pencereden değiştirilir.');
+  if (!(await locked.lockAll())) return; // Kaydedilemeyen şifreli metin başka kasaya yazılmasın.
   await save();
   await tasks.settled();
   const next = await api.chooseVault();
@@ -2555,7 +2731,10 @@ async function restoreLayout(saved: SavedLayout) {
 }
 
 window.addEventListener('blur', () => void save());
-window.addEventListener('beforeunload', () => void save());
+window.addEventListener('beforeunload', (e) => {
+  void save();
+  if (!leaving && locked.pending() && !document.documentElement.classList.contains('mobile')) holdForSealed(e);
+});
 
 renderLayout();
 void api.getVault().then(start);

@@ -142,7 +142,9 @@ function linkAt(state: EditorState, pos: number): string | null {
   return null;
 }
 
-export function createEditor(parent: HTMLElement, host: EditorHost) {
+/** private: şifreli not editörü. Eklentilerin editör uzantıları takılmaz, yazım denetimi ve otomatik düzeltme kapalıdır. */
+export function createEditor(parent: HTMLElement, host: EditorHost, { private: secret = false } = {}) {
+  const extras = () => (secret ? [] : extraExtensions);
   let silent = false;
   const linkDecorator = new MatchDecorator({
     regexp: WIKILINK,
@@ -223,9 +225,9 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
   let options = { lineNumbers: false, spellcheck: false };
   const optionExtension = () => [
     options.lineNumbers && !live ? lineNumbers() : [],
-    EditorView.contentAttributes.of({ spellcheck: options.spellcheck ? 'true' : 'false' }),
+    EditorView.contentAttributes.of({ spellcheck: options.spellcheck && !secret ? 'true' : 'false', ...(secret && { autocorrect: 'off', autocapitalize: 'off', autocomplete: 'off' }) }),
   ];
-  const slots = () => [liveSlot.reconfigure(live ? liveExtension : []), optionSlot.reconfigure(optionExtension()), extraSlot.reconfigure(extraExtensions)];
+  const slots = () => [liveSlot.reconfigure(live ? liveExtension : []), optionSlot.reconfigure(optionExtension()), extraSlot.reconfigure(extras())];
 
   const base = [
     history(),
@@ -306,9 +308,9 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
   ];
 
   const makeState = (doc: string) =>
-    EditorState.create({ doc, extensions: [...base, liveSlot.of(live ? liveExtension : []), optionSlot.of(optionExtension()), extraSlot.of(extraExtensions)] });
+    EditorState.create({ doc, extensions: [...base, liveSlot.of(live ? liveExtension : []), optionSlot.of(optionExtension()), extraSlot.of(extras())] });
   const view = new EditorView({ parent, state: makeState('') });
-  editorViews.add(view);
+  if (!secret) editorViews.add(view);
 
   return {
     /** CodeMirror görünümü (uyumluluk katmanındaki Editor sarmalayıcısı için). */

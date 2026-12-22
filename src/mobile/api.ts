@@ -237,7 +237,9 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     chooseVault: vaultDialog,
     snapshot: () => need().snapshot(),
     readNote: (rel) => need().read(rel),
-    writeNote: (rel, content) => need().write(rel, String(content)),
+    // Kopya döner: PDF.js baytları çalışana devreder, kasanın bellekteki kopyası bozulmasın.
+    readBytes: async (rel) => new Uint8Array(await need().fs.readBytes(need().check(String(rel)))),
+    writeNote: (rel, content, opts) => need().write(rel, String(content), { decrypt: opts?.decrypt === true }),
     createNote: (rel, content) => need().create(rel, content ?? ''),
     createFolder: (rel) => need().mkdir(rel),
     async saveAttachment(name, bytes, dir) {

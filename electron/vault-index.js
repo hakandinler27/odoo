@@ -1,3 +1,4 @@
+import { isEncrypted } from '../shared/crypt.js';
 import {
   basename,
   createResolver,
@@ -31,10 +32,19 @@ export class VaultIndex {
   }
 
   setNote(path, content) {
+    // Şifreli notun yalnız adı bilinir; ne şifreli yük ne de açıklama satırı aranır ya da değiştirilir.
+    const encrypted = isEncrypted(content);
+    if (encrypted) content = '';
     const parsed = parseNote(content);
     const old = this.notes.get(path);
     if (!old || old.aliases.join('\n') !== parsed.aliases.join('\n')) this.#resolver = null;
-    this.notes.set(path, { content, ...parsed });
+    this.notes.set(path, { content, ...parsed, ...(encrypted && { encrypted }) });
+  }
+
+  /** Dosyası değişmemiş bir notun önceki kaydını (şifreli işaretiyle) yeniden kullanır. */
+  keep(path, note) {
+    this.setNote(path, note.content);
+    if (note.encrypted) this.notes.get(path).encrypted = true;
   }
 
   addFile(path) {

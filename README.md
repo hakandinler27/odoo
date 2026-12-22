@@ -135,6 +135,12 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
 - **PDF, ses, video:** `![[belge.pdf]]`, `![[belge.pdf#page=3]]`, `![[klip.mp4|400]]`,
   `![[ses.mp3]]` yerinde gösterilir/oynatılır. Bu dosyalar ve görseller dosya ağacında görünür ve
   tıklanınca sekmede açılır; editöre yapıştırılır ya da bırakılırsa `Ekler/`e kaydedilir.
+- **PDF vurguları:** sekmede açılan PDF'te metin seçilir, aranır (Ctrl+F), dört renkte vurgulanır,
+  yorum eklenir ve seçilen yere bağlantı kopyalanır. Vurgular PDF'in yanındaki bir nota yazılır, PDF
+  dosyası değişmez. Ayrıntılar: [PDF vurgulama](#pdf-vurgulama).
+- **Şifreli notlar:** komut paleti → “Notu şifrele / şifresini kaldır”. Not parolayla (AES-256-GCM)
+  şifrelenmiş bir `.md` dosyası olarak durur, boşta kalınca kilitlenir. Ayrıntılar ve sınırlar:
+  [Şifreli notlar](#şifreli-notlar).
 - **Yer imleri:** not, başlık/blok, klasör, arama ya da canvas yer imlerine eklenir (not başlığındaki
   yıldız, sağ tık, sol paneldeki “Yer imleri” sekmesi). Kasada `.defter/bookmarks.json` içinde durur.
 - **Çalışma alanları:** bölme ağacı, açık sekmeler ve görünüm bir adla kaydedilip sonra geri yüklenir
@@ -309,6 +315,57 @@ Ayarlar → Editör → “Görev hatırlatmaları” ile kapatılır.
 Ctrl+tık yeni sekmede açar; klavyeyle oklar ve Page Up / Page Down gezer. Komut paletindeki “Önceki / Sonraki
 günlük not” var olan günlük notlar arasında gezer. Hafta numaraları Ayarlar → Editör'den açılır. Takvim, günü
 belirleyen bir günlük not biçimi ister (yıl, ay ve gün içermeli).
+
+## PDF vurgulama
+
+Dosya ağacından ya da `[[belge.pdf#page=3]]` bağlantısından açılan PDF, uygulamayla gelen PDF.js ile
+gösterilir (ağa bağlanmaz; ilk PDF açılınca yüklenir). Çubukta sayfa numarası, yakınlaştırma
+(Ctrl+tekerlek, dokunmatikte iki parmak), arama ve kenar paneli vardır: sayfa küçük resimleri,
+içindekiler, vurgu listesi. Nota gömülen `![[belge.pdf#page=3]]` eskisi gibi çalışır.
+
+- **Vurgulama:** metni seç, çıkan kutudan renge tıkla ya da “Yorumla” de. “Seçimin bağlantısını
+  kopyala” `[[belge.pdf#page=3&rect=…|belge, s. 3]]` verir; bu bağlantı tam o yere gider.
+- **Nerede durur:** PDF'in yanındaki `belge (vurgular).md` notunda. Her vurgu, alıntı metni, sayfa
+  bağlantısı, yorum ve blok kimliği (`^v-…`) olan bir bilgi kutusudur; not elle düzenlenebilir, araya
+  yazı eklenebilir. PDF'in kendisine hiçbir şey yazılmaz.
+- **Gidip gelme:** vurguya tıklayınca not yan bölmede o vurguda açılır; nottaki “Sayfa 3” bağlantısı
+  PDF'te aynı yere döner. Sağ tık: renk, yorum, bağlantı, sil.
+- **Yeniden adlandırma:** PDF uygulama içinden taşınınca vurgu notu da onunla taşınır ve bağlantıları
+  güncellenir. Notu kendin başka yere taşıdıysan notun içindeki `Kaynak:` bağlantısından bulunur.
+
+Sınırlar: taranmış (metin katmanı olmayan) sayfalarda seçim yapılamaz, OCR yoktur; PDF'in kendi içindeki
+açıklamalar ve form alanları gösterilmez; PDF uygulama dışında yeniden adlandırılırsa bağ kopar (vurgu
+notundaki bağlantıları elle düzeltmek yeter).
+
+## Şifreli notlar
+
+Komut paletinde: “Notu şifrele / şifresini kaldır”, “Yeni şifreli not” (düz metni diske hiç yazılmaz),
+“Şifreli notun parolasını değiştir”, “Şifreli notları kilitle”. **Unutulan parola kurtarılamaz**; sıfırlama
+ya da yedek anahtar yoktur.
+
+- **Dosya:** notun kendisi `.md` olarak kalır (eşitleme, taşıma ve silme olağan çalışır); içinde kısa bir
+  açıklama ve tek satırlık şifreli yük vardır. Anahtar paroladan PBKDF2-SHA256 (600.000 tur) ile türetilir,
+  metin AES-256-GCM ile şifrelenir; tuz ve nonce her kayıtta yenilenir, sürüm ve ayarları taşıyan başlık da
+  doğrulanır. Biçim `shared/crypt.js` başında anlatılır; Android sürümü aynı kodu kullanır.
+- **Kilit:** parola yalnız bellekte (okunamayan bir anahtar nesnesi olarak) tutulur. Not boşta kalınca
+  (Ayarlar > Editör, varsayılan 5 dakika), hiçbir sekmede açık olmayınca ve uygulama kapanınca kilitlenir.
+  Kaydedilemeyen not kilitlenmez ki yazdıkların kaybolmasın.
+- **Kayıt güvenliği:** her kayıt yazılmadan önce geri çözülerek denetlenir ve geçici dosya üzerinden
+  değiştirilir; yarıda kalan kayıt eski dosyayı bozmaz. Dosya kurtarmada yalnız şifreli sürümler saklanır.
+- **Dışarıda kalanlar:** içeriği aramada, etiketlerde, geri bağlantılarda, grafta, gömmelerde ve önizleme
+  kartlarında görünmez; web sitesine girmez, PDF'e aktarılmaz, yazdırılmaz; eklentilere olay ve metin verilmez.
+
+Şifrelemenin **korumadıkları:**
+
+- Şifrelemeden önceki düz metin: git geçmişi, bulut/zip yedekleri, çöp kutusu ve diskin silinmiş alanları.
+  `.defter/history` içindekileri silmek şifreleme penceresinde önerilir. Parola değişince eski kopyalar
+  eski parolayla açılmayı sürdürür.
+- Dosya adı, klasörü, tarihleri ve yaklaşık boyutu; nota gömülen görsel ve ekler (bu yüzden şifreli nota
+  dosya yapıştırılamaz).
+- Not açıkken: panoya kopyalananlar, ekran görüntüleri, işletim sisteminin takas/uyku dosyası ve çökme
+  dökümleri, klavyenin öğrenme özelliği. Etkin eklentiler uygulamayla aynı yetkide çalışır ve ekrandaki metni
+  okuyabilir; yalnız güvendiklerini etkinleştir.
+- Şifreli notun içindeki bağlantılar, hedef yeniden adlandırılınca güncellenmez.
 
 ## Eklentiler
 
@@ -686,7 +743,12 @@ shared/daily.js        Günlük not adı <-> tarih, takvim ızgarası
 src/tasks.ts           Görevler paneli, ```görevler bloğu, hatırlatmalar
 src/task-edit.ts       Görev satırını tamamlama ve düzenleme penceresi, rozetler
 src/calendar.ts        Sağ paneldeki takvim
+shared/crypt.js        Şifreli not dosyasının biçimi, şifreleme ve çözme (WebCrypto)
+src/locked.ts          Şifreli notlar: kilit ekranı, editör, otomatik kilit, parola pencereleri
 src/fileview.ts        PDF/ses/video/görsel gömme ve görüntüleyici sekmesi
+shared/pdfnotes.js     PDF vurgu notunun biçimi, `#page=…&rect=…` hedefleri, seçim kutularını birleştirme
+src/pdfview.ts         PDF görüntüleyici (PDF.js; gerekince yüklenir): seçim, arama, küçük resimler, vurgular
+src/pdfnotes.ts        PDF'in vurgu notunu bulma, oluşturma, düzenleme, birlikte taşıma
 src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları, ağaç araçları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
 shared/gitsync.js      Git eşitleme: adres doğrulama, durum ayrıştırma, iletiler

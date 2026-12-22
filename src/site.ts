@@ -62,7 +62,8 @@ export function initSite(host: SiteHost) {
     if (!choices.title) choices.title = vault.name;
     // publish / yayınla değerleri indeksten tek çağrıyla gelir.
     const rows = await api.tableRows('', false);
-    const flags = rows.map((r) => ({ path: r.path, publish: publishFlag(r.props) as boolean | null }));
+    const sealed = new Set(host.snapshot().notes.flatMap((n) => (n.encrypted ? [n.path] : []))); // Şifreli notlar siteye girmez.
+    const flags = rows.filter((r) => !sealed.has(r.path)).map((r) => ({ path: r.path, publish: publishFlag(r.props) as boolean | null }));
     let matches: string[] = [];
     let notes: string[] = [];
     const dirs = folders();

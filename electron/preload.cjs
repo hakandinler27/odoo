@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   chooseVault: call('vault:choose'),
   snapshot: call('vault:snapshot'),
   readNote: call('note:read'),
+  readBytes: call('file:readBytes'),
   writeNote: call('note:write'),
   createNote: call('note:create'),
   createFolder: call('folder:create'),

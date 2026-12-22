@@ -38,6 +38,8 @@ export interface Prefs {
   spellcheck: boolean;
   lineNumbers: boolean;
   autosaveDelay: number;
+  /** Şifreli notlar bu kadar dakika boşta kalınca kilitlenir. */
+  lockMinutes: number;
   attachmentDir: string;
   templateDir: string;
   dailyDir: string;
@@ -63,6 +65,7 @@ export const DEFAULTS: Prefs = {
   spellcheck: false,
   lineNumbers: false,
   autosaveDelay: 400,
+  lockMinutes: 5,
   attachmentDir: 'Ekler',
   templateDir: 'Şablonlar',
   dailyDir: 'Günlük',
@@ -142,6 +145,7 @@ function sanitize(raw: Partial<Record<keyof Prefs, unknown>>): Prefs {
     spellcheck: typeof raw.spellcheck === 'boolean' ? raw.spellcheck : d.spellcheck,
     lineNumbers: typeof raw.lineNumbers === 'boolean' ? raw.lineNumbers : d.lineNumbers,
     autosaveDelay: Math.round(clamp(raw.autosaveDelay, 100, 60000, d.autosaveDelay)),
+    lockMinutes: Math.round(clamp(raw.lockMinutes, 1, 120, d.lockMinutes)),
     attachmentDir: cleanDir(raw.attachmentDir) ?? d.attachmentDir,
     templateDir: cleanDir(raw.templateDir) ?? d.templateDir,
     dailyDir: cleanDir(raw.dailyDir) ?? d.dailyDir,
@@ -510,6 +514,11 @@ function editorSection(redraw: () => void): HTMLElement[] {
     setting('Yazım denetimi', 'Yanlış yazılan kelimelerin altı editörde çizilir.', toggle('spellcheck', 'Yazım denetimi')),
     setting('Satır numaraları', 'Kaynak ve Bölünmüş görünümde satır numaralarını gösterir.', toggle('lineNumbers', 'Satır numaraları')),
     setting('Otomatik kaydetme gecikmesi', 'Yazmayı bıraktıktan kaç milisaniye sonra kaydedilsin (100–60000).', delay, h('span', { className: 'value' }, 'ms')),
+    setting(
+      'Şifreli notları kilitle',
+      'Bu süre boyunca hiçbir şey yapılmazsa açık şifreli notlar kaydedilip kilitlenir.',
+      select(String(current.lockMinutes), [['1', '1 dakika'], ['5', '5 dakika'], ['15', '15 dakika'], ['60', '1 saat']], (v) => update({ lockMinutes: Number(v) }), 'Şifreli notları kilitleme süresi'),
+    ),
     textSetting('Ekler klasörü', `Yapıştırılan ve bırakılan görseller ile PDF'ler buraya kaydedilir. ${moved}`, 'attachmentDir', cleanDir, invalid),
     textSetting('Şablonlar klasörü', '“Şablon ekle” ve “Şablondan yeni not” bu klasördeki notları listeler.', 'templateDir', cleanDir, invalid),
     textSetting('Günlük notlar klasörü', `Bugünün notu burada oluşturulur. ${moved}`, 'dailyDir', cleanDir, invalid),
@@ -524,8 +533,8 @@ function editorSection(redraw: () => void): HTMLElement[] {
     setting('Takvimde hafta numaraları', 'Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.', toggle('weekNumbers', 'Takvimde hafta numaraları')),
     setting('Görev hatırlatmaları', '⏰ tarihi gelen görevler, uygulama açıkken bildirilir.', toggle('reminders', 'Görev hatırlatmaları')),
     resetButton('Editör ayarlarını varsayılana döndür', () => {
-      const { defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
-      update({ defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
+      const { defaultMode, spellcheck, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
+      update({ defaultMode, spellcheck, lineNumbers, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
       redraw();
     }),
   ];

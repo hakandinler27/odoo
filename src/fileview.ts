@@ -1,11 +1,13 @@
 // Ek dosyalar (görsel, ses, video, PDF): gömme öğeleri ve sekmede açılan görüntüleyici.
 import { basename } from '../shared/links.js';
 import { mediaKind, parseEmbedSize, pdfPage } from '../shared/media.js';
+import type { PdfView, PdfViewHost } from './pdfview';
 import { vaultUrl } from './preview';
 import './styles/media.css';
 
 /**
- * PDF'ler Chromium'un yerleşik görüntüleyicisiyle (<iframe>) yerinde gösterilir. Görüntüleyici
+ * Nota gömülen PDF'ler Chromium'un yerleşik görüntüleyicisiyle (<iframe>) gösterilir; sekmede açılanlar için
+ * vurgulama yapılabilen src/pdfview.ts kullanılır (PDF.js; ilk PDF açılınca yüklenir). Yerleşik görüntüleyici
  * çalışmıyorsa `false` yap: PDF'ler "Aç" düğmeli bir kart olur ve sistemdeki uygulamayla açılır.
  */
 const PDF_INLINE = true;
@@ -130,8 +132,9 @@ export function fillMedia(root: ParentNode) {
  * Ek dosya sekmeleri (görsel, ses, video, PDF) editörün üstünde bu görünümle açılır;
  * canvas görünümüyle aynı düzen: o sırada bölmenin editöründe not yoktur.
  */
-export function createFileView(stage: HTMLElement) {
+export function createFileView(stage: HTMLElement, pdfHost: () => PdfViewHost) {
   const name = el('span', 'file-view-name');
+  const tools = el('div', 'file-view-tools');
   const bar = el('div', 'file-view-bar');
   const body = el('div', 'file-view-body');
   // Her bölmenin kendi görüntüleyicisi vardır; `#file-view` kimliğini ilk bölmedekine main.ts verir.
@@ -141,16 +144,39 @@ export function createFileView(stage: HTMLElement) {
   stage.append(root);
 
   let path: string | null = null;
-  let page: number | null = null;
+  let pdf: PdfView | null = null;
+  /** PDF modülü yüklenirken istenen yer (`page=3&rect=…`) ve odak. */
+  let wanted = '';
+  let wantFocus = false;
+
+  function close() {
+    pdf?.destroy();
+    pdf = null;
+    wanted = '';
+    wantFocus = false;
+    body.replaceChildren();
+  }
 
   function draw() {
     if (!path) return;
-    const kind = mediaKind(path) ?? 'file';
-    root.dataset.kind = kind;
+    const shown = path;
+    root.dataset.kind = mediaKind(path) ?? 'file';
     root.dataset.path = path;
-    name.textContent = basename(path) + (kind === 'pdf' && page ? ` — sayfa ${page}` : '');
-    bar.replaceChildren(name, openButton(path, 'Sistemde aç'));
-    const node = mediaElement(path, { page, bare: true }) ?? mediaCard(path);
+    name.textContent = basename(path);
+    tools.replaceChildren();
+    bar.replaceChildren(tools, name, openButton(path, 'Sistemde aç'));
+    if (mediaKind(path) === 'pdf') {
+      void import('./pdfview').then(
+        (m) => {
+          if (path !== shown || pdf) return;
+          pdf = m.openPdf(body, tools, shown, wanted, pdfHost());
+          if (wantFocus) pdf.focus();
+        },
+        () => path === shown && body.replaceChildren(mediaCard(shown, 'PDF görüntüleyici yüklenemedi')),
+      );
+      return;
+    }
+    const node = mediaElement(path, { bare: true }) ?? mediaCard(path);
     if (node instanceof HTMLImageElement) node.onclick = () => node.classList.toggle('zoomed');
     body.replaceChildren(node);
   }
@@ -160,26 +186,37 @@ export function createFileView(stage: HTMLElement) {
     /** Açık dosyanın yolu; görünüm kapalıysa null. */
     path: () => path,
     /** Dosyayı gösterir; null ise görünümü kapatır (oynatma durur). Aynı dosya yeniden kurulmaz. */
-    show(next: string | null, nextPage: number | null = null) {
+    show(next: string | null) {
       if (!next || !mediaKind(next)) {
-        path = page = null;
+        path = null;
         root.hidden = true;
         delete root.dataset.path;
-        body.replaceChildren();
+        close();
         return;
       }
-      const same = next === path && !root.hidden;
-      if (same && (nextPage == null || nextPage === page)) return;
+      if (next === path && !root.hidden) return;
+      close();
       path = next;
-      page = nextPage;
       root.hidden = false;
       draw();
     },
-    /** Açık PDF'i verilen sayfaya götürür. */
-    gotoPage(next: number | null) {
-      if (!path || next == null || next === page || mediaKind(path) !== 'pdf') return;
-      page = next;
-      draw();
+    /** Açık PDF'i bağlantının gösterdiği yere götürür: `page=3` ya da `page=3&rect=…` (shared/pdfnotes.js). */
+    goto(fragment: string) {
+      if (!path || !pdfPage(fragment) || mediaKind(path) !== 'pdf') return;
+      if (pdf) pdf.goto(fragment);
+      else wanted = fragment;
+    },
+    focus() {
+      if (pdf) pdf.focus();
+      else wantFocus = true;
+    },
+    /** Kasada değişen dosyalar: PDF'in kendisi değiştiyse yeniden açılır, not değiştiyse vurgular tazelenir. */
+    vaultChanged(paths: string[]) {
+      if (!path || !pdf) return;
+      if (paths.includes(path)) {
+        close();
+        draw();
+      } else if (paths.some((p) => p.endsWith('.md'))) void pdf.reloadMarks();
     },
   };
 }

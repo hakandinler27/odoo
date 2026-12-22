@@ -1,4 +1,5 @@
 import { isCanvasPath, remapCanvasFiles } from '../canvas.js';
+import { isEncrypted } from '../crypt.js';
 import { isNotePath, linkMention } from '../links.js';
 import { isMediaPath } from '../media.js';
 import { planReplace, replaceTarget } from '../replace.js';
@@ -8,6 +9,8 @@ import { History } from './history.js';
 import { dirname, extname, normalize } from './path.js';
 
 export const isIgnoredName = (name) => name.startsWith('.') || name === 'node_modules';
+/** Şifreli notlar önce bu ekle biten geçici dosyaya yazılır (`.Not.md.defter-yeni`), sonra asıl adını alır. */
+const TEMP = '.defter-yeni';
 const collator = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' });
 
 /** Çöp kutusu klasörü (kasa içinde, gizli). Sistem çöp kutusu olmayan ortamlarda `trash()` buraya taşır. */
@@ -110,6 +113,14 @@ export class VaultCore {
 
   async #scan(dir, reuse = null) {
     const entries = await this.fs.readdir(dir);
+    // Yarıda kalmış şifreli kayıt: asıl dosya yoksa geçici dosya tamdır (silme, yazma doğrulandıktan sonra olur).
+    for (const e of [...entries]) {
+      if (!e.isFile || !e.name.startsWith('.') || !e.name.endsWith(TEMP)) continue;
+      const name = e.name.slice(1, -TEMP.length);
+      const at = (n) => (dir ? `${dir}/${n}` : n);
+      if (entries.some((x) => x.name === name)) await this.fs.remove(at(e.name)).catch(() => {});
+      else if (await this.fs.rename(at(e.name), at(name)).then(() => true, () => false)) entries.push({ name, isDir: false, isFile: true });
+    }
     await Promise.all(
       entries.map(async (e) => {
         if (isIgnoredName(e.name)) return;
@@ -119,7 +130,7 @@ export class VaultCore {
         const stamp = e.mtime != null && e.size != null ? `${e.mtime}:${e.size}` : null;
         if (stamp) this.#stamps.set(rel, stamp);
         const old = stamp && reuse?.stamps.get(rel) === stamp ? reuse.notes.get(rel) : null;
-        if (old) this.index.setNote(rel, old.content);
+        if (old) this.index.keep(rel, old);
         else await this.indexFile(rel);
       }),
     );
@@ -163,7 +174,7 @@ export class VaultCore {
   async snapshot() {
     return {
       tree: await this.tree(),
-      notes: [...this.index.notes].map(([p, n]) => ({ path: p, tags: n.tags, aliases: n.aliases })),
+      notes: [...this.index.notes].map(([p, n]) => ({ path: p, tags: n.tags, aliases: n.aliases, ...(n.encrypted && { encrypted: true }) })),
       files: [...this.index.files],
     };
   }
@@ -172,16 +183,47 @@ export class VaultCore {
     return this.fs.readText(this.check(rel));
   }
 
-  async write(rel, content) {
+  /**
+   * Şifreli bir notun üzerine düz metin yazılmaz (eski metni tutan başka bir pencere, eklenti…): yalnız
+   * kullanıcı şifreyi kaldırırken `decrypt: true` verilir.
+   * @param {{ decrypt?: boolean }} [opts]
+   */
+  async write(rel, content, { decrypt = false } = {}) {
     if (!isNotePath(rel) && !isCanvasPath(rel)) throw new Error('Yalnızca .md ve .canvas dosyaları yazılabilir');
     const file = this.check(rel);
+    const sealed = isEncrypted(content);
+    const wasSealed = !!this.index.notes.get(rel)?.encrypted;
+    if (wasSealed && !sealed && !decrypt) throw new Error('Bu not şifreli; üzerine şifresiz metin yazılmadı.');
     await this.fs.mkdir(dirname(file));
     await this.history.beforeWrite(rel, content); // Hata fırlatmaz; kayıt geçmiş yüzünden bozulmaz.
-    await this.fs.writeText(file, content);
+    if (sealed || wasSealed) await this.#replace(file, content);
+    else await this.fs.writeText(file, content);
     // Canvas not değildir: indekste "dosya" olarak kalır (bağlantıları ve araması yoktur).
     if (isCanvasPath(rel)) this.index.addFile(rel);
     else this.index.setNote(rel, content);
     this.#touched(rel);
+  }
+
+  /** Dosyayı, yazma yarıda kalsa da eskisi ya da yenisi bütün duracak biçimde değiştirir (şifreli notlar). */
+  async #replace(file, content) {
+    if (this.fs.replaceText) return this.fs.replaceText(file, content);
+    const name = file.split('/').pop();
+    const temp = file.slice(0, file.length - name.length) + `.${name}${TEMP}`;
+    try {
+      await this.fs.writeText(temp, content);
+      if ((await this.fs.readText(temp)) !== content) throw new Error('Kayıt doğrulanamadı; eski dosya korunuyor.');
+      // Var olan dosyanın üstüne adlandırmayan sistemlerde (bazı Android sürümleri) önce eski dosya kaldırılır;
+      // tam ortada kesilirse doğrulanmış geçici dosyayı bir sonraki açılış (#scan) yerine koyar.
+      await this.fs.rename(temp, file).catch(async (err) => {
+        if (!(await this.fs.exists(temp)) || !(await this.fs.exists(file))) throw err;
+        await this.fs.remove(file);
+        await this.fs.rename(temp, file).catch(() => this.fs.writeText(file, content));
+      });
+      await this.fs.remove(temp).catch(() => {});
+    } catch (err) {
+      if (await this.fs.exists(file).catch(() => false)) await this.fs.remove(temp).catch(() => {});
+      throw err;
+    }
   }
 
   /**
@@ -220,6 +262,7 @@ export class VaultCore {
     const scalar = (v) => v == null || ['string', 'number', 'boolean'].includes(typeof v);
     if (!(scalar(value) || (Array.isArray(value) && value.every(scalar)))) throw new Error('Geçersiz özellik değeri');
     const old = await this.read(rel);
+    if (isEncrypted(old)) throw new Error('Bu not şifreli; özellikleri tablodan değiştirilemez.');
     const next = setProperty(old, String(key), value);
     if (next !== old) await this.write(rel, next);
   }

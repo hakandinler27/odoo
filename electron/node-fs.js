@@ -12,6 +12,34 @@ export function nodeFs(root) {
     readText: (p) => fs.readFile(abs(p), 'utf8'),
     readBytes: (p) => fs.readFile(abs(p)),
     writeText: (p, text, opts) => fs.writeFile(abs(p), text, { encoding: 'utf8', flag: flag(opts) }),
+    // Aynı klasördeki geçici dosyaya yazıp diske indirir, sonra asıl adı verir: yarıda kalan kayıt eski dosyayı bozmaz.
+    replaceText: async (p, text) => {
+      const target = await fs.realpath(abs(p)).catch(() => abs(p)); // Sembolik bağlantının kendisi değişmesin.
+      const temp = path.join(path.dirname(target), `.${path.basename(target)}.defter-yeni`);
+      const mode = await fs.stat(target).then((st) => st.mode & 0o777, () => undefined);
+      try {
+        const file = await fs.open(temp, 'w', mode);
+        try {
+          await file.writeFile(text, 'utf8');
+          await file.sync();
+        } finally {
+          await file.close();
+        }
+        for (let i = 0; ; i++) {
+          try {
+            await fs.rename(temp, target);
+            break;
+          } catch (err) {
+            // Windows'ta virüs tarayıcı ya da eşitleme istemcisi dosyayı kısa süre tutabilir.
+            if (i >= 10 || !['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+            await new Promise((r) => setTimeout(r, 50 * (i + 1)));
+          }
+        }
+      } catch (err) {
+        await fs.rm(temp, { force: true }).catch(() => {});
+        throw err;
+      }
+    },
     writeBytes: (p, bytes, opts) => fs.writeFile(abs(p), bytes, { flag: flag(opts) }),
     readdir: async (p) =>
       (await fs.readdir(abs(p), { withFileTypes: true })).map((e) => ({ name: e.name, isDir: e.isDirectory(), isFile: e.isFile() })),
