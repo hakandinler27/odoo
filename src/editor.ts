@@ -23,6 +23,7 @@ import { BLOCK_ID_RE, filterAnchors, linkContext, listBlocks, parseHeadings, spl
 import { isMediaPath } from '../shared/media.js';
 import { type LiveHost, livePreview, refreshLinks } from './live';
 import { addProperty } from './props';
+import { toggleTaskAt } from './task-edit';
 import './styles/markdown-extras.css';
 
 export interface EditorHost extends LiveHost {
@@ -411,15 +412,8 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     refreshLinks: () => view.dispatch({ effects: refreshLinks.of(null) }),
     /** Özellikler panelinde yeni bir satır açar; frontmatter yoksa oluşturur. */
     addProperty: () => addProperty(view),
-    /** Önizlemedeki görev kutusuna tıklanınca kaynak satırdaki [ ] / [x] işaretini değiştirir. */
-    toggleTask(line: number) {
-      if (line < 0 || line >= view.state.doc.lines) return;
-      const l = view.state.doc.line(line + 1);
-      const m = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]/.exec(l.text);
-      if (!m) return;
-      const at = l.from + m[1].length;
-      view.dispatch({ changes: { from: at, to: at + 1, insert: m[2] === ' ' ? 'x' : ' ' }, userEvent: 'input' });
-    },
+    /** Önizlemedeki görev kutusuna tıklanınca kaynak satırı tamamlar / geri açar (tarih ve tekrar için: task-edit.ts). */
+    toggleTask: (line: number) => void toggleTaskAt(view, line + 1),
     /** Kaydırma oranını (0-1) bildirir. */
     onScroll(cb: (ratio: number) => void) {
       view.scrollDOM.addEventListener('scroll', () => {

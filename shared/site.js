@@ -459,7 +459,7 @@ function splitSelectors(prelude) {
 }
 
 /** Okuma görünümüne ait sınıf önekleri: sitenin stil dosyasına yalnız bunları kullanan kurallar alınır. */
-const KEEP_CLASSES = /^(markdown|callout|embed|math-|katex-error|diagram|props$|prop$|prop-|media-|tableview|tv-)/;
+const KEEP_CLASSES = /^(markdown|callout|embed|math-|katex-error|diagram|props$|prop$|prop-|media-|tableview|tv-|task-chip|tc-|tasklist|tk-)/;
 const DROP_CLASSES = /^(cm-|embed-edit$|modal$|tree-row$)/;
 const LIGHT = ":root[data-theme='light']";
 

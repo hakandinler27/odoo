@@ -196,6 +196,12 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
 - **Günlük not** (Ctrl+Shift+D): `Günlük/YYYY-AA-GG.md`
 - **Görseller:** `![[resim.png]]` ve `![](göreli/yol.png)`
 - **Görev listeleri:** `- [ ]` / `- [x]`; önizlemede kutuya tıklayınca dosyada işaretlenir
+- **Görevler:** kasadaki bütün görevler tek panelde (sol üstteki liste düğmesi): gecikmiş, bugün, yaklaşan,
+  tarihsiz, tamamlanan; metin, etiket ve klasör süzgeci. Son tarih, öncelik, tekrar ve hatırlatma satıra
+  Obsidian Tasks'ın emoji söz dizimiyle yazılır; ` ```görevler ` bloğu süzülmüş listeyi nota gömer.
+  Ayrıntılar aşağıda, “Görevler ve takvim” bölümünde.
+- **Takvim:** sağ panelde ay görünümü; günlük notu olan günlerde nokta, görevi olan günlerde halka vardır.
+  Güne tıklayınca o günün notu açılır, yoksa oluşturulur.
 - Dosyalar dışarıdan değişirse (başka editör, eşitleme) uygulama kendini günceller
 - Silinen dosyalar işletim sisteminin çöp kutusuna gider
 
@@ -247,6 +253,62 @@ kapak: kapak                              kart ve panoda görsel: [[resim.png]],
 - `grupla:` / `tarih:` yazılmamışsa notlardan tahmin edilir. Özet yalnız tabloda görünen satırları kapsar.
 - Dokunmatik ekranda sürüklemek için uzun bas. PDF ve web sitesinde bu görünümler durağan çizilir: takvimde kayıt
   içeren aylar (en çok 12), zaman çizelgesinde bütün aralık.
+
+## Görevler ve takvim
+
+Bir görevin bilgileri satırın içinde durur; dosya düz Markdown kalır ve Obsidian Tasks eklentisiyle uyumludur:
+
+```
+- [ ] Faturayı öde #ev ⏰ 2026-12-30 09:00 ⏫ 🔁 her ay 📅 2026-12-31
+```
+
+| İşaret | Anlamı |
+| --- | --- |
+| 📅 `YYYY-AA-GG` | Son tarih |
+| ⏳ / 🛫 `YYYY-AA-GG` | Planlanan gün / başlangıç |
+| 🔺 ⏫ 🔼 🔽 ⏬ | Öncelik: en yüksek … en düşük |
+| 🔁 kural | Tekrar (aşağıda) |
+| ⏰ `YYYY-AA-GG SS:DD` | Hatırlatma (Defter'e özgü; saat yazılmazsa 09:00) |
+| ✅ `YYYY-AA-GG` | Tamamlanma tarihi; kendiliğinden yazılır |
+
+İşaretleri elle yazmak gerekmez: komut paleti → “Görevi düzenle” imleçteki satır için tarih, öncelik, tekrar
+ve hatırlatma penceresini açar (görev olmayan satırı göreve çevirir). İmleç satırda değilken işaretler rozet
+olarak görünür. Üzerinde hiç işaret olmayan sade görevlere ✅ tarihi eklenmez.
+
+**Tekrar kuralları** Türkçe ya da İngilizce yazılır: `her gün`, `hafta içi`, `3 günde bir`, `her hafta`,
+`2 haftada bir salı`, `her pazartesi ve perşembe`, `her ay`, `her ayın 15'i`, `her ayın son günü`,
+`her ayın ilk pazartesisi`, `her yıl`, `every week on Monday`… Görev tamamlanınca sonraki tekrar bir üst satıra
+eklenir. Yeni tarih görevin eski tarihinden sayılır; sona `bitince` (`when done`) eklenirse tamamlandığı günden
+sayılır. Ayın 31'indeki `her ay` kısa aylarda ayın son gününe düşer. Obsidian Tasks yalnız İngilizce kuralları
+tanır; iki programı birlikte kullanıyorsan İngilizce yaz. Anlaşılmayan kural kırmızı gösterilir ve yinelenmez.
+
+**Görevler paneli:** satıra tıklamak nota gider, kutu tamamlar, sağ tık tarihi değiştirir. Klavyeyle: oklar,
+Enter (git), Boşluk (tamamla), E (düzenle). Kod blokları, `%%yorumlar%%`, şablon klasörü, `.trash` ve `.defter`
+sayılmaz; etiket süzgeci görevin kendi satırındaki etiketlere bakar.
+
+**Nota gömme** (komut paleti → “Görev listesi ekle”):
+
+````
+```görevler
+başlık: Bu hafta
+etiket: #iş
+tarih: gecikmiş, 7 gün
+```
+````
+
+Bütün satırlar isteğe bağlıdır: `başlık:`, `ara:` (arama söz dizimi), `klasör:` (`bu not`: yalnız bu not),
+`etiket:`, `durum:` (`açık`, `bitti`, `hepsi`), `tarih:` (`gecikmiş`, `bugün`, `yaklaşan`, `tarihsiz`,
+`bu hafta`, `7 gün`), `öncelik:` (en az), `grupla:` (`tarih`, `not`, `yok`), `sırala:` (`tarih`, `öncelik`, `not`),
+`limit:`.
+
+**Hatırlatmalar** yalnız uygulama açıkken bildirilir: masaüstü bildirimi ve pencerenin köşesinde kapatılana
+kadar duran bir kart. Kapalıyken kaçanlar (en çok bir haftalık) sonraki açılışta bir kez gösterilir.
+Ayarlar → Editör → “Görev hatırlatmaları” ile kapatılır.
+
+**Takvim** (sağ panel): dolu nokta günlük notu, halka o güne düşen açık görevi gösterir (gecikmişse kırmızı).
+Ctrl+tık yeni sekmede açar; klavyeyle oklar ve Page Up / Page Down gezer. Komut paletindeki “Önceki / Sonraki
+günlük not” var olan günlük notlar arasında gezer. Hafta numaraları Ayarlar → Editör'den açılır. Takvim, günü
+belirleyen bir günlük not biçimi ister (yıl, ay ve gün içermeli).
 
 ## Eklentiler
 
@@ -463,7 +525,8 @@ da servis yoktur; site ağdan hiçbir şey yüklemez (CDN yok, yazı tipleri ve 
   renklendirme, etiketler (her etiketin not listesi sayfası olur: `etiketler/`).
 - Matematik KaTeX ile, Mermaid diyagramları SVG olarak dışa aktarma sırasında çizilir (açık ve koyu
   tema için ayrı ayrı); sitede bunun için betik çalışmaz. ` ```tablo ` blokları o andaki satırlarla
-  durağan olarak (pano, takvim ve zaman çizelgesi dahil) yazılır (yalnız dışa aktarılan notlar). Eklenti kod blokları
+  durağan olarak (pano, takvim ve zaman çizelgesi dahil), ` ```görevler ` blokları durağan görev listesi olarak
+  yazılır (yalnız dışa aktarılan notlar; tarih süzgeçleri dışa aktarma gününe göredir). Eklenti kod blokları
   düz kod olarak kalır.
 - `%%yorumlar%%`, `.defter/` altındaki hiçbir şey ve dışa aktarılmayan notların metni çıktıya girmez.
 - Her sayfada: site başlığı, katlanabilir klasör ağacı, klasör yolu, birkaç başlığı olan notlarda
@@ -533,7 +596,7 @@ Not oluşturma/düzenleme (canlı önizleme, kaynak, okuma), wikilink'ler ve tam
 bağlantılar, etiketler, arama, hızlı geçiş, komut paleti, yer imleri, günlük not, şablonlar,
 yeniden adlandırınca bağlantıların güncellenmesi, dosya kurtarma (eski sürümler), graf (tek
 parmakla sürükleme, iki parmakla yakınlaştırma), canvas (iki parmakla kaydırma/yakınlaştırma),
-veritabanı görünümü, kart tekrarı, sunum, ayarlar ve temalar, CSS parçacıkları, gömülü görseller/PDF/ses/video.
+veritabanı görünümü, kart tekrarı, sunum, görevler ve takvim (hatırlatmalar yalnız uygulama açıkken, uygulama içi kart olarak), ayarlar ve temalar, CSS parçacıkları, gömülü görseller/PDF/ses/video.
 
 Dokunmatik düzen: tek sütun; dosya ağacı ve sağ panel kenardan kaydırılarak ya da üst çubuktaki
 düğmelerle açılan çekmecelerdir; sekmeler üstteki sayaç düğmesinden açılan listeden değiştirilir;
@@ -618,6 +681,11 @@ src/fold.ts            Başlık/liste katlama
 src/props.ts           Özellik paneli
 src/tableview.ts       Veritabanı görünümü
 src/table-board.ts, table-calendar.ts, table-timeline.ts, table-drag.ts  Pano, takvim, zaman ve sürükleme
+shared/tasks.js        Görevler: satır ayrıştırma, tekrar kuralları, süzme, gruplama, hatırlatma zamanı
+shared/daily.js        Günlük not adı <-> tarih, takvim ızgarası
+src/tasks.ts           Görevler paneli, ```görevler bloğu, hatırlatmalar
+src/task-edit.ts       Görev satırını tamamlama ve düzenleme penceresi, rozetler
+src/calendar.ts        Sağ paneldeki takvim
 src/fileview.ts        PDF/ses/video/görsel gömme ve görüntüleyici sekmesi
 src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları, ağaç araçları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları

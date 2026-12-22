@@ -42,6 +42,10 @@ export interface Prefs {
   templateDir: string;
   dailyDir: string;
   dailyFormat: string;
+  /** Görev hatırlatmaları (⏰) bildirilsin mi. */
+  reminders: boolean;
+  /** Takvimde hafta numaraları. */
+  weekNumbers: boolean;
   /** Komut kimliği -> kısayol; boş metin "kısayol kaldırıldı" demektir. */
   hotkeys: Record<string, string>;
 }
@@ -63,6 +67,8 @@ export const DEFAULTS: Prefs = {
   templateDir: 'Şablonlar',
   dailyDir: 'Günlük',
   dailyFormat: 'YYYY-MM-DD',
+  reminders: true,
+  weekNumbers: false,
   hotkeys: {},
 };
 
@@ -140,6 +146,8 @@ function sanitize(raw: Partial<Record<keyof Prefs, unknown>>): Prefs {
     templateDir: cleanDir(raw.templateDir) ?? d.templateDir,
     dailyDir: cleanDir(raw.dailyDir) ?? d.dailyDir,
     dailyFormat: cleanDateFormat(raw.dailyFormat) ?? d.dailyFormat,
+    reminders: typeof raw.reminders === 'boolean' ? raw.reminders : d.reminders,
+    weekNumbers: typeof raw.weekNumbers === 'boolean' ? raw.weekNumbers : d.weekNumbers,
     hotkeys,
   };
 }
@@ -513,9 +521,11 @@ function editorSection(redraw: () => void): HTMLElement[] {
       'Biçim en az bir tarih parçası içermeli ve geçerli bir dosya adı üretmeli.',
       () => `Bugün: ${current.dailyDir}/${dailyName()}.md`,
     ),
+    setting('Takvimde hafta numaraları', 'Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.', toggle('weekNumbers', 'Takvimde hafta numaraları')),
+    setting('Görev hatırlatmaları', '⏰ tarihi gelen görevler, uygulama açıkken bildirilir.', toggle('reminders', 'Görev hatırlatmaları')),
     resetButton('Editör ayarlarını varsayılana döndür', () => {
-      const { defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat } = DEFAULTS;
-      update({ defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat });
+      const { defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
+      update({ defaultMode, spellcheck, lineNumbers, autosaveDelay, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
       redraw();
     }),
   ];

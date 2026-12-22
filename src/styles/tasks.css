@@ -1,0 +1,95 @@
+/* Görev rozetleri (📅 ⏫ 🔁…): canlı önizleme, okuma görünümü, listeler ve dışa aktarılan site. */
+.task-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 0 7px; border-radius: 9px; background: var(--bg-hover); color: var(--muted); font-size: 0.8em; line-height: 1.6; white-space: nowrap; max-width: 100%; font-variant-numeric: tabular-nums; }
+.task-chip .tc-sign { font-size: 0.85em; }
+.tc-today { background: var(--accent-soft); color: var(--accent); }
+.tc-overdue, .tc-bad { background: rgba(233, 76, 86, 0.14); color: var(--danger); }
+.tc-bad { text-decoration: underline wavy; text-underline-offset: 3px; }
+.tc-p5, .tc-p4 { background: rgba(236, 130, 40, 0.15); color: #e8873a; }
+:root[data-theme='light'] .tc-p5, :root[data-theme='light'] .tc-p4 { color: #b0560b; }
+.cm-editor .task-chip { cursor: text; }
+
+/* Liste satırları: sol panel ve ```görevler blokları. */
+.tk-row { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; border-radius: var(--radius); cursor: pointer; line-height: 1.45; }
+.tk-row:hover { background: var(--bg-hover); }
+.tk-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tk-row input[type='checkbox'] { flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--accent-strong); cursor: pointer; }
+.tk-row input[type='checkbox']:disabled { cursor: default; }
+.tk-main { flex: 1; min-width: 0; }
+.tk-text { overflow-wrap: anywhere; }
+.tk-row.done .tk-text { color: var(--muted); text-decoration: line-through; }
+.tk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin-top: 2px; font-size: 12.5px; }
+.tk-meta:empty { display: none; }
+.tk-note { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+a.tk-note { text-decoration: none; }
+a.tk-note:hover { text-decoration: underline; }
+.tk-tag { color: var(--accent); }
+.tk-edit { position: absolute; top: 3px; right: 4px; padding: 0 6px; color: var(--muted); background: var(--bg-raised); border: 1px solid var(--border); opacity: 0; }
+.tk-row:hover .tk-edit, .tk-row:focus .tk-edit, .tk-edit:focus-visible { opacity: 1; }
+.tk-edit:hover { color: var(--text); background: var(--bg-raised); }
+.tk-head { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.tk-group[data-group='overdue'] > .tk-head { color: var(--danger); }
+.tk-group[data-group='today'] > .tk-head { color: var(--accent); }
+.tk-count { padding: 0 6px; border-radius: 8px; background: var(--bg-hover); color: var(--muted); font-size: 10.5px; line-height: 16px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.tk-more { display: block; margin: 2px auto 6px; font-size: 12px; color: var(--accent); }
+
+/* ```görevler bloğu */
+.tasklist { position: relative; margin-top: 1em; margin-bottom: 1em; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; line-height: 1.5; cursor: default; }
+.tasklist .tk-group + .tk-group { margin-top: 8px; }
+.tasklist .tk-head { padding: 2px 8px; }
+.tasklist .tk-title { display: flex; align-items: baseline; gap: 8px; padding: 0 8px 4px; font-weight: 600; }
+.tasklist .tk-total { color: var(--muted); font-size: 12px; font-weight: 400; }
+.tasklist .tk-empty { color: var(--muted); padding: 8px; }
+.tasklist .tk-error { color: var(--danger); font-size: 13px; padding: 2px 8px; }
+.tasklist .tk-error ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); }
+.tasklist .tk-help { color: var(--muted); margin-top: 6px; }
+.tasklist .tk-error code { font-family: var(--mono); font-size: 12px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; }
+/* "Kaynağı düzenle" yalnız canlı önizlemede anlamlıdır. */
+.tk-source { display: none; position: absolute; top: 6px; right: 6px; z-index: 1; padding: 1px 7px; color: var(--faint); font-size: 13px; }
+.cm-live-block .tk-source { display: inline-block; }
+.tk-source:hover { color: var(--text); }
+#print-root .tk-edit, #print-root .tk-more { display: none; }
+#print-root .tasklist .tk-row { break-inside: avoid; }
+
+/* Sol panel */
+.tk-tools { position: sticky; top: -2px; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px; background: var(--bg-side); }
+.tk-selects { display: flex; gap: 6px; }
+.tk-selects select, .task-dialog select { font: inherit; font-size: 12px; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 6px; outline: none; cursor: pointer; }
+.tk-selects select { flex: 1 1 0; min-width: 0; color: var(--muted); }
+.tk-selects select.on { color: var(--accent); border-color: var(--accent); }
+.tk-selects select:focus-visible, .task-dialog select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#task-list .tk-group { margin-bottom: 4px; }
+#task-list .tk-head { width: 100%; padding: 4px 6px; text-align: left; }
+#task-list .tk-head .icon { color: var(--faint); transition: transform 0.12s; }
+#task-list .tk-group.open > .tk-head .icon { transform: rotate(90deg); }
+
+/* Düzenleme penceresi */
+.task-dialog { width: min(560px, 92vw); }
+.task-dialog > input { margin-bottom: 10px; font-size: 14px; }
+.task-field { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 10px; padding: 4px; }
+.task-field > label { color: var(--muted); font-size: 12.5px; }
+.task-field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.task-field input[type='date'] { width: 150px; padding: 5px 8px; }
+.task-field input[type='datetime-local'] { width: 210px; padding: 5px 8px; }
+.task-dialog select { font-size: 13px; padding: 5px 8px; }
+.task-quick { display: flex; gap: 2px; }
+.task-quick button, .task-clear { padding: 3px 7px; font-size: 12px; color: var(--muted); }
+.task-hint { min-height: 1.5em; padding: 0 4px 0 126px; color: var(--muted); font-size: 12px; }
+.task-hint.bad { color: var(--danger); }
+.task-dialog .actions .primary { background: var(--accent-strong); color: #fff; border-color: transparent; }
+@media (max-width: 520px) {
+  .task-field { grid-template-columns: 1fr; gap: 3px; }
+  .task-hint { padding-left: 4px; }
+}
+
+/* Hatırlatma kartı */
+.toast.reminder { width: 300px; }
+.reminder-title { font-weight: 600; overflow-wrap: anywhere; }
+.reminder-body { color: var(--muted); font-size: 12.5px; }
+.reminder-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.reminder-actions button { font-size: 12.5px; padding: 3px 9px; }
+.reminder-actions button:first-child { color: var(--accent); font-weight: 600; }
+
+html.mobile .tk-row { padding: 9px 8px; }
+html.mobile .tk-row input[type='checkbox'] { width: 20px; height: 20px; margin-top: 0; }
+html.mobile .tk-edit { opacity: 1; padding: 3px 9px; }
+html.mobile .tk-main { padding-right: 30px; }

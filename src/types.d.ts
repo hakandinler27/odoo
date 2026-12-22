@@ -102,6 +102,24 @@ export interface TableRow {
   links?: number;
   backlinks?: number;
 }
+/** Görev (`- [ ]` satırı): shared/tasks.js, parseTasks. */
+export interface Task {
+  path: string;
+  /** Sıfırdan başlayan satır numarası. */
+  line: number;
+  /** Satırın tamamı; düzenlemeden önce yerinde mi diye karşılaştırılır. */
+  raw: string;
+  done: boolean;
+  text: string;
+  tags: string[];
+  due?: string;
+  scheduled?: string;
+  start?: string;
+  doneDate?: string;
+  reminder?: string;
+  priority?: number;
+  recurrence?: string;
+}
 /** Güncelleme durumu (shared/update.js). */
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'none' | 'error';
@@ -135,6 +153,12 @@ export interface Api {
   search(query: string): Promise<{ path: string; hits: LineHit[] }[]>;
   /** Tablo görünümü: sorguya (arama sözdizimi; boş = tüm notlar) uyan notların özellikleri. */
   tableRows(query: string, counts?: boolean): Promise<TableRow[]>;
+  /** Kasadaki görevler, not not (yalnız görevi olanlar). paths: yalnız bu notlar / klasörler; null: hepsi. */
+  tasks(paths: string[] | null): Promise<{ path: string; tasks: Omit<Task, 'path'>[] }[]>;
+  /** Hatırlatmayı masaüstü bildirimi olarak gösterir; gösterilemiyorsa false (mobilde yoktur). */
+  notifyTask(task: { title: string; body: string; path: string; line: number; raw: string }): Promise<boolean>;
+  /** Görev bildirimine tıklandı. */
+  onOpenTask(cb: (task: { path: string; line: number; raw: string }) => void): () => void;
   /** Notun frontmatter'ında tek bir özelliği yazar; null siler. */
   setProperty(path: string, key: string, value: PropValue): Promise<void>;
   /** Bul ve değiştir önizlemesi. reason doluysa bu sorguyla değiştirme yapılamaz. */

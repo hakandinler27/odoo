@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, shell } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +31,8 @@ let win = null;
 const popouts = new Set();
 /** @type {Vault | null} */
 let vault = null;
+/** Gösterilen görev bildirimleri. @type {Set<Notification>} */
+const taskNotes = new Set();
 /** En son dışa aktarılan PDF'in yolu ("Aç" düğmesi için). */
 let lastExport = null;
 
@@ -136,6 +138,26 @@ function registerIpc() {
   handle('index:search', (q) => requireVault().index.search(String(q)));
   // Tablo görünümü (```tablo): satırlar indeksten gelir; hücre düzenleme tek bir frontmatter anahtarını yazar.
   handle('index:table', (q, counts) => requireVault().tableRows(String(q ?? ''), { counts: !!counts }));
+  // Görevler (src/tasks.ts): kasadaki `- [ ]` satırları ve zamanı gelen hatırlatmaların masaüstü bildirimi.
+  handle('index:tasks', (paths) => requireVault().index.tasks(Array.isArray(paths) ? paths.map(String) : null));
+  handleFrom('task:notify', (from, task) => {
+    if (!Notification.isSupported()) return false;
+    const n = new Notification({ title: String(task?.title ?? '').slice(0, 200), body: String(task?.body ?? '').slice(0, 300) });
+    taskNotes.add(n); // Gösterilirken çöp toplayıcı almasın; yoksa tıklama olayı gelmez.
+    const drop = () => taskNotes.delete(n);
+    n.on('close', drop);
+    n.on('failed', drop);
+    n.on('click', () => {
+      drop();
+      if (!from || from.isDestroyed()) return;
+      if (from.isMinimized()) from.restore();
+      from.show();
+      from.focus();
+      if (task?.path) from.webContents.send('task:open', { path: String(task.path), line: Number(task.line) || 0, raw: String(task.raw ?? '') });
+    });
+    n.show();
+    return true;
+  });
   handle('note:setProperty', (rel, key, value) => requireVault().setProperty(String(rel), String(key), value));
   // Bul ve değiştir: önizleme yalnız okur; uygulama eşleşmeleri güncel içerikten yeniden hesaplar.
   handle('replace:preview', (q, replacement, caseSensitive) => {
@@ -325,6 +347,9 @@ function createWindow(popout = null) {
   else w.loadFile(path.join(here, '..', 'dist', 'index.html'), { query });
   return w;
 }
+
+// Windows bildirimleri yalnız kurulum kısayoluyla aynı kimliği taşıyan uygulamadan gösterir (package.json: appId).
+if (process.platform === 'win32') app.setAppUserModelId('local.defter.app');
 
 app.whenReady().then(async () => {
   registerIpc();

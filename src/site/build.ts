@@ -30,10 +30,12 @@ import mediaStyle from '../styles/media.css?raw';
 import propsStyle from '../styles/props.css?raw';
 import tableStyle from '../styles/tableview.css?raw';
 import tableViewStyle from '../styles/table-views.css?raw';
+import tasksStyle from '../styles/tasks.css?raw';
 import type { TableRow } from '../types';
 import clientScript from './client.js?raw';
 import siteStyle from './site.css?raw';
 import { tableHtml } from './table';
+import { tasksHtml } from './tasks';
 
 export interface SiteOptions {
   title: string;
@@ -168,7 +170,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
   const tagOut = planTags([...tagNames.keys()]) as Map<string, string>;
 
   // ----- 2. Notları işle -----
-  const render = createRenderer((target, from) => deps.resolve(target, from));
+  const render = createRenderer((target, from) => deps.resolve(target, from), undefined, true);
   const inert = new DOMParser().parseFromString('<!doctype html><title></title>', 'text/html'); // Kaynak yüklemeyen belge.
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
     const el = inert.createElement(tag);
@@ -267,6 +269,14 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
       el.removeAttribute('data-tablo');
       el.innerHTML = await tableHtml(source, tableSite(ctx));
       for (const a of el.querySelectorAll('a, img')) handled.add(a);
+    }
+
+    // ```görevler: yalnız dışa aktarılan notlardaki görevlerin durağan listesi.
+    for (const el of [...root.querySelectorAll<HTMLElement>('.tasklist[data-gorevler]')]) {
+      const source = el.dataset.gorevler ?? '';
+      el.removeAttribute('data-gorevler');
+      el.innerHTML = tasksHtml(source, texts, ctx.path, (path, text) => tableSite(ctx).noteLink(path, text, 'tk-note'));
+      for (const a of el.querySelectorAll('a')) handled.add(a);
     }
 
     for (const slot of [...root.querySelectorAll<HTMLElement>('.media-slot[data-media]')]) {
@@ -563,7 +573,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
   // ----- 4. Stil, betik, yazı tipleri ve ekler -----
   const css =
     `/* Defter ile oluşturuldu. */\n` +
-    pickCss([appStyle, extrasStyle, propsStyle, mediaStyle, tableStyle, tableViewStyle].join('\n')) +
+    pickCss([appStyle, extrasStyle, propsStyle, mediaStyle, tableStyle, tableViewStyle, tasksStyle].join('\n')) +
     siteStyle +
     (usesMath ? '\n' + katexCss(katexStyle) + '\n' : '');
   await write('assets/site.css', css);

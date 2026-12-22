@@ -4,11 +4,13 @@ import footnote from 'markdown-it-footnote';
 import { HIGHLIGHT_RE, stripComments } from '../shared/extras.js';
 import { BLOCK_ID_RE, isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
 import { isStreamedPath } from '../shared/media.js';
+import { isTaskLang, taskChip, taskFields } from '../shared/tasks.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { propsHtml } from './props';
 import { mathHtml } from './rich';
 import { vaultUrl } from './vault-url';
 import './styles/markdown-extras.css';
+import './styles/tasks.css';
 
 export const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 const TAG = /^#(?!\d+(?:\s|$))([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/u;
@@ -58,8 +60,11 @@ if (typeof document !== 'undefined') {
   );
 }
 
-/** Markdown'ı HTML'e çevirir. Ham HTML kapalıdır; notlardaki içerik betik çalıştıramaz. */
-export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) => boolean = () => false) {
+/**
+ * Markdown'ı HTML'e çevirir. Ham HTML kapalıdır; notlardaki içerik betik çalıştıramaz.
+ * fixed: durağan çıktı (web sitesi); görev rozetlerinde bugüne göre değişen vurgular olmaz.
+ */
+export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) => boolean = () => false, fixed = false) {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true, highlight: highlightCode });
   const esc = md.utils.escapeHtml;
 
@@ -207,6 +212,8 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
     if (lang === 'mermaid') return `<div class="diagram" data-diagram="${source}"></div>\n`;
     // ```tablo: notların tablo görünümü (src/tableview.ts doldurur).
     if (lang === 'tablo') return `<div class="tableview" data-tablo="${source}"></div>\n`;
+    // ```görevler: süzülmüş görev listesi (src/tasks.ts doldurur).
+    if (isTaskLang(lang)) return `<div class="tasklist" data-gorevler="${source}"></div>\n`;
     if (lang && hasCodeBlock(lang)) return `<div class="plugin-block" data-lang="${esc(lang)}" data-source="${source}"></div>\n`;
     return defaultFence(tokens, idx, opts, env, self);
   };
@@ -287,6 +294,22 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
       box.content = `<input type="checkbox" data-line="${tokens[i].map ? tokens[i].map![0] + offset : -1}"${done ? ' checked' : ''}>`;
       tokens[i].children!.unshift(box);
       tokens[i - 2].attrJoin('class', done ? 'task done' : 'task');
+      // Görev alanları (📅, ⏫, 🔁…) ilk satırda rozet olarak gösterilir.
+      const kids = tokens[i].children!;
+      for (let k = 1; k < kids.length && kids[k].type !== 'softbreak' && kids[k].type !== 'hardbreak'; k++) {
+        const fields = kids[k].type === 'text' ? taskFields(kids[k].content) : [];
+        if (!fields.length) continue;
+        const text = kids[k].content;
+        const parts: string[] = [];
+        let last = 0;
+        for (const f of fields) {
+          const chip = taskChip(f, { done, fixed });
+          parts.push(esc(text.slice(last, f.from)), `<span class="${chip.cls}" title="${esc(chip.title)}"><span class="tc-sign">${chip.sign}</span>${esc(chip.text)}</span>`);
+          last = f.to;
+        }
+        parts.push(esc(text.slice(last)));
+        kids[k] = Object.assign(new state.Token('html_inline', '', 0), { content: parts.join('') });
+      }
     }
   });
 

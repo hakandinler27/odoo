@@ -1,0 +1,26 @@
+/* Sağ paneldeki takvim (src/calendar.ts) */
+#calendar-head { cursor: pointer; user-select: none; border-radius: 4px; }
+#calendar-head:hover { color: var(--text); }
+#calendar-head:focus-visible { outline: 2px solid var(--accent); }
+#calendar-head .caret { display: inline-flex; margin: 0 -3px 0 -4px; color: var(--faint); transform: rotate(90deg); transition: transform 0.12s; }
+#calendar-section.collapsed #calendar-head .caret { transform: none; }
+#calendar-section.collapsed .cal-body { display: none; }
+.cal-nav { display: flex; align-items: center; }
+.cal-title { margin-right: auto; padding: 3px 6px; font-weight: 600; }
+.cal-grid { width: 100%; max-width: 340px; border-collapse: collapse; table-layout: fixed; }
+.cal-grid th { padding: 2px 0; font-size: 11px; font-weight: 500; color: var(--faint); text-align: center; }
+.cal-grid td { padding: 1px; }
+.cal-grid tbody .cal-week { padding-top: 6px; vertical-align: top; }
+.cal-grid .cal-week { font-variant-numeric: tabular-nums; border-right: 1px solid var(--border); }
+.cal-day { position: relative; display: flex; align-items: flex-start; justify-content: center; width: 100%; height: 30px; padding: 3px 0 0; font-size: 12.5px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.cal-day.other { color: var(--faint); }
+.cal-day.today { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.cal-day.open { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.cal-day:hover { background: var(--bg-active); }
+.cal-marks { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 3px; pointer-events: none; }
+.cal-dot, .cal-ring { width: 5px; height: 5px; border-radius: 50%; }
+.cal-dot { background: var(--accent); }
+.cal-ring { border: 1.5px solid #e0912f; }
+.cal-day.late .cal-ring { border-color: var(--danger); }
+html.mobile .cal-day { height: 38px; padding-top: 6px; }
+html.mobile .cal-grid { max-width: none; }

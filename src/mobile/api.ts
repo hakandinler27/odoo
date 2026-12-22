@@ -255,6 +255,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     outgoing: async (rel) => need().index.outgoing(rel),
     search: async (q) => need().index.search(String(q)),
     tableRows: (q, counts) => need().tableRows(String(q ?? ''), { counts: !!counts }) as Promise<TableRow[]>,
+    tasks: async (paths) => need().index.tasks((Array.isArray(paths) ? paths.map(String) : null) as never),
     setProperty: (rel, key, value) => need().setProperty(String(rel), String(key), value),
     async replacePreview(q, replacement, caseSensitive) {
       const plan = need().index.replacePlan(q, replacement, { caseSensitive: !!caseSensitive });

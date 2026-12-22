@@ -26,6 +26,10 @@ contextBridge.exposeInMainWorld('api', {
   outgoing: call('index:outgoing'),
   search: call('index:search'),
   tableRows: call('index:table'),
+  // Görevler (src/tasks.ts): kasadaki görevler ve hatırlatma bildirimi.
+  tasks: call('index:tasks'),
+  notifyTask: call('task:notify'),
+  onOpenTask: on('task:open'),
   setProperty: call('note:setProperty'),
   replacePreview: call('replace:preview'),
   replaceApply: call('replace:apply'),

@@ -23,6 +23,7 @@
           <button id="new-note" class="icon-btn" data-icon="file-plus" title="Yeni not (Ctrl+N)"></button>
           <button id="new-folder" class="icon-btn" data-icon="folder-plus" title="Yeni klasör"></button>
           <button id="daily" class="icon-btn" data-icon="calendar" title="Bugünün notu (Ctrl+Shift+D)"></button>
+          <button id="tasks-btn" class="icon-btn" data-icon="tasks" title="Görevler"></button>
           <button id="graph-btn" class="icon-btn" data-icon="graph" title="Graf görünümü (Ctrl+Shift+G)"></button>
           <span class="spacer"></span>
           <button id="switch-btn" class="icon-btn" data-icon="search" title="Hızlı geçiş (Ctrl+O)"></button>
@@ -53,6 +54,7 @@
         </div>
         <div id="tags-pane" class="pane" hidden></div>
         <div id="bookmarks-pane" class="pane" hidden></div>
+        <div id="tasks-pane" class="pane" hidden></div>
         <footer>
           <button id="vault-btn" title="Kasayı değiştir"><span data-icon="vault"></span><span id="vault-name"></span></button>
           <button id="plugins-btn" class="icon-btn" data-icon="puzzle" title="Eklentiler"></button>
@@ -83,6 +85,7 @@
       <aside id="right">
         <div class="resizer" data-side="right"></div>
         <div class="right-scroll">
+          <section id="calendar-section"></section>
           <section>
             <h3>Ana hat</h3>
             <div id="outline"></div>

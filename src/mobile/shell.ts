@@ -37,6 +37,7 @@ function setDrawer(side: Side | null) {
 }
 
 function setupDrawers() {
+  document.addEventListener('defter:panel', (e) => setDrawer((e as CustomEvent<Side>).detail));
   const backdrop = h('div', { id: 'm-backdrop', onclick: () => setDrawer(null) });
   document.body.append(backdrop);
 
@@ -135,6 +136,10 @@ function moreSheet(backend: MobileBackend) {
       }),
       item('Yeni not', () => click('#new-note')),
       item('Bugünün notu', () => click('#daily')),
+      item('Görevler', () => {
+        setDrawer('left');
+        if ($('tasks-pane')?.hidden) click('#tasks-btn');
+      }),
       item('Graf görünümü', () => click('#graph-btn')),
       item('İleri', () => click('#nav-fwd')),
       h('hr'),

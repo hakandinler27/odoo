@@ -14,6 +14,7 @@ import {
 import { planVaultReplace } from '../shared/replace.js';
 import { matchNote, parseQuery } from '../shared/search.js';
 import { readProps } from '../shared/table-view.js';
+import { parseTasks } from '../shared/tasks.js';
 
 /** Kasanın bellekteki indeksi. Her zaman dosyalardan yeniden üretilebilir. */
 export class VaultIndex {
@@ -177,6 +178,29 @@ export class VaultIndex {
       if (counts) Object.assign(row, { links: this.outgoing(path).length, backlinks: back.get(path) ?? 0 });
       out.push(row);
     }
+    return out;
+  }
+
+  /**
+   * Kasadaki görevler (`- [ ]`), not not. Ayrıştırma not değişene kadar saklanır; kasa değişince arayüz yalnız
+   * değişen yolları yeniden ister.
+   * @param {string[] | null} [paths] yalnız bu notlar (klasör verilirse altındakiler); verilmezse hepsi
+   * @returns {{path: string, tasks: import('../shared/tasks.js').Task[]}[]} görevi olan notlar
+   */
+  tasks(paths = null) {
+    const out = [];
+    const add = (path, note) => {
+      note.tasks ??= parseTasks(note.content); // setNote her değişiklikte yeni kayıt oluşturur; önbellek eskimez.
+      if (note.tasks.length) out.push({ path, tasks: note.tasks });
+    };
+    if (!paths) {
+      for (const [path, note] of this.notes) add(path, note);
+      return out;
+    }
+    const wanted = new Set(paths);
+    const dirs = paths.filter((p) => !isNotePath(p)).map((p) => p + '/');
+    for (const path of wanted) if (this.notes.has(path)) add(path, this.notes.get(path));
+    if (dirs.length) for (const [path, note] of this.notes) if (!wanted.has(path) && dirs.some((d) => path.startsWith(d))) add(path, note);
     return out;
   }
 

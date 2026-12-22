@@ -5,11 +5,13 @@ import { type EditorState, type Extension, type Range, StateEffect, StateField, 
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
 import { commentRanges, FOOTNOTE_DEF_RE, FOOTNOTE_REF_RE, HIGHLIGHT_RE } from '../shared/extras.js';
 import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
+import { isTaskLang, parseTaskLine, taskChip } from '../shared/tasks.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { propsPanel } from './props';
 import { INLINE_MATH_RE, mathHtml, renderDiagram } from './rich';
 import './styles/table-fold.css';
 import { TableWidget } from './table';
+import { chipDom, toggleTaskAt } from './task-edit';
 
 export interface LiveHost {
   /** Gösterilebilir bir görselse adresini, değilse null döndürür. */
@@ -83,14 +85,25 @@ class Checkbox extends WidgetType {
     box.addEventListener('click', (e) => {
       e.preventDefault();
       const pos = view.posAtDOM(box);
-      const marker = view.state.sliceDoc(pos, pos + 3);
-      if (!/^\[[ xX]\]$/.test(marker)) return;
-      view.dispatch({
-        changes: { from: pos + 1, to: pos + 2, insert: marker[1] === ' ' ? 'x' : ' ' },
-        userEvent: 'input',
-      });
+      toggleTaskAt(view, view.state.doc.lineAt(pos).number);
     });
     return box;
+  }
+}
+
+/** Görev alanı (tarih, öncelik, tekrar…) rozeti. */
+class TaskChip extends WidgetType {
+  constructor(readonly chip: ReturnType<typeof taskChip>) {
+    super();
+  }
+  eq(other: TaskChip) {
+    return other.chip.title === this.chip.title && other.chip.cls === this.chip.cls;
+  }
+  toDOM() {
+    return chipDom(this.chip);
+  }
+  ignoreEvent() {
+    return false; // Tıklamak imleci satıra koyar; satır ham hâliyle açılır.
   }
 }
 
@@ -361,6 +374,14 @@ function build(view: EditorView, host: LiveHost): DecorationSet {
         hideRange(start, start + 2);
         hideRange(end - 1, end);
         out.push(footnoteRef.range(start + 2, end - 1));
+      }
+      // Görev alanları (📅 ⏫ 🔁…) imleç satırda değilken rozet olarak gösterilir.
+      const task = reveal.has(line.number) || inCode(line.from + /^[\s>]*/.exec(line.text)![0].length) || inComment(line.from) ? null : parseTaskLine(line.text);
+      if (task) {
+        const start = line.from + task.prefix.length + 2;
+        for (const f of task.fields) {
+          out.push(Decoration.replace({ widget: new TaskChip(taskChip(f, { done: task.done })) }).range(start + f.from, start + f.to));
+        }
       }
       // Blok kimliği (`metin ^kimlik`) imleç satırda değilken gizlenir.
       const blockId = reveal.has(line.number) ? null : BLOCK_ID_RE.exec(line.text);
@@ -664,7 +685,7 @@ function buildTables(state: EditorState, host: LiveHost): DecorationSet {
         const draw = lang && lang !== 'mermaid' ? host.codeBlock(lang) : null;
         if (closed && (lang === 'mermaid' || draw) && !editing(from, last.to)) {
           const source = doc.sliceString(Math.min(doc.lineAt(from).to + 1, last.from), Math.max(last.from - 1, doc.lineAt(from).to + 1));
-          if (source.trim()) {
+          if (source.trim() || isTaskLang(lang)) {
             out.push(Decoration.replace({ widget: new Diagram(source, host.embedVersion(), draw), block: true }).range(from, last.to));
           }
         }

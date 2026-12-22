@@ -49,6 +49,10 @@ import { fillDiagrams } from './rich';
 import { fillTables, initTableView, TABLE_STARTERS, tableBlock } from './tableview';
 import { replaceTableBlock } from '../shared/table-layouts.js';
 import { setProperty } from '../shared/table-view.js';
+import { createCalendar } from './calendar';
+import { taskDialog, toggleTaskAt } from './task-edit';
+import { fillTasks, initTasks, tasksBlock, tasksOn } from './tasks';
+import { isTaskable, isTaskLang, TASK_STARTER, toTaskLine } from '../shared/tasks.js';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import { createBookmarks } from './bookmarks';
 import { createCards } from './cards';
@@ -221,7 +225,7 @@ function hostFor(pane: Pane, onChange: () => void): Parameters<typeof createEdit
     fillEmbed: (el, raw) => fillEmbed(el, raw, path(), path() ? [path()] : []),
     embedVersion: () => snapVersion,
     renderInline: (source) => render.inline(source, path()),
-    codeBlock: (lang) => (lang === 'tablo' ? tableBlock(path()) : plugins.codeBlock(lang, path())),
+    codeBlock: (lang) => (lang === 'tablo' ? tableBlock(path()) : isTaskLang(lang) ? tasksBlock(path()) : plugins.codeBlock(lang, path())),
     onRenderedClick: (e) => onRenderedClick(e),
     linkFor: (p) => `[[${linkName(p)}]]`,
     async attach(files, pasted) {
@@ -1290,7 +1294,7 @@ async function fillEmbed(el: HTMLElement, raw: string, from: string, seen: strin
 }
 
 async function fillEmbeds(root: HTMLElement, from: string, seen: string[]) {
-  const diagrams = Promise.all([fillDiagrams(root), fillTables(root, from)]); // Dışa aktarma, çizimlerin bitmesini de bekler.
+  const diagrams = Promise.all([fillDiagrams(root), fillTables(root, from), fillTasks(root, from)]); // Dışa aktarma, çizimlerin bitmesini de bekler.
   plugins.process(root, from);
   fillMedia(root);
   await Promise.all(
@@ -1681,6 +1685,7 @@ function historyHost(): HistoryHost {
 
 async function renderSide() {
   void renderUnlinked();
+  calendar.follow();
   const path = focused.path;
   const none = (text: string) => h('div', { className: 'none' }, text);
   if (!path) {
@@ -1841,16 +1846,89 @@ const bookmarks = createBookmarks($('bookmarks-pane'), {
   },
 });
 
+// ---------- Görevler ve takvim (ayrıntılar: tasks.ts, task-edit.ts, calendar.ts) ----------
+
+const calendar = createCalendar($('calendar-section'), {
+  notes: () => snap.notes,
+  currentPath: () => focused.path,
+  tasksOn,
+  openDay: (date, inNewTab) => dailyNote(date, inNewTab),
+});
+const tasks = initTasks($('tasks-pane'), {
+  popout: !!POPOUT,
+  vaultRoot: () => vault?.root ?? null,
+  async open(path, line, inNewTab) {
+    await openNote(path, { newTab: inNewTab });
+    if (focused.path === path) revealLine(line);
+  },
+  editor: (path) => (focused.path === path ? focused : panes().find((p) => p.path === path))?.editor ?? null,
+  async write(path, text) {
+    await api.writeNote(path, text);
+    noteCache.delete(path);
+  },
+  changed: () => calendar.render(),
+  dayChanged: () => rerender(),
+  show: () => showTasks(),
+});
+/** Mobilde yan paneller çekmecedir; kabuk (mobile/shell.ts) bu olayla ilgili çekmeceyi açar. */
+const revealPanel = (side: 'left' | 'right') => document.dispatchEvent(new CustomEvent('defter:panel', { detail: side }));
+const showTasks = () => (showSide('tasks'), revealPanel('left'));
+$('tasks-btn').onclick = () => showSide($('tasks-pane').hidden || store.get('hideLeft', false) ? 'tasks' : 'files');
+
+/** İmlecin olduğu satırı görev olarak düzenler; görev değilse önce göreve çevirir. */
+async function editTaskAtCursor() {
+  const pane = activePane();
+  if (!pane.path) return toast('Önce bir not aç.');
+  if (pane.mode === 'preview') return toast('Görevi düzenlemek için editör görünümüne geç (Ctrl+E).');
+  const { cm } = pane.editor;
+  const at = cm.state.doc.lineAt(cm.state.selection.main.head);
+  const line = isTaskable(pane.editor.text(), at.number - 1) ? toTaskLine(at.text) : null;
+  if (line == null) return toast('Başlık, kod bloğu ya da özellik satırı görev olamaz.');
+  const path = pane.path;
+  const next = await taskDialog(line, line === at.text ? 'Görevi düzenle' : 'Yeni görev');
+  if (next == null || next === at.text) return;
+  // Pencere açıkken not değişmiş olabilir (öteki pencere, eşitleme): satır yerinde değilse yazılmaz.
+  const now = at.number <= cm.state.doc.lines ? cm.state.doc.line(at.number) : null;
+  if (pane.path !== path || now?.text !== at.text) return toast('Not bu arada değişmiş; görev yazılmadı.', 'error');
+  cm.dispatch({ changes: { from: now.from, to: now.to, insert: next }, selection: { anchor: now.from + next.length }, userEvent: 'input' });
+  cm.focus();
+}
+
+function toggleTaskAtCursor() {
+  const pane = activePane();
+  if (!pane.path) return toast('Önce bir not aç.');
+  const { cm } = pane.editor;
+  if (!toggleTaskAt(cm, cm.state.doc.lineAt(cm.state.selection.main.head).number)) toast('İmleç bir görev satırında değil.');
+}
+
+/** Etkin günlük nottan (yoksa bugünden) önceki / sonraki var olan günlük nota gider. */
+function stepDaily(step: -1 | 1) {
+  const path = calendar.neighbor(step);
+  return path ? openNote(path) : toast(step < 0 ? 'Daha eski günlük not yok.' : 'Daha yeni günlük not yok.');
+}
+
+const taskCommands = [
+  { id: 'tasks', label: 'Görevler panelini aç', run: () => showTasks() },
+  { id: 'task-edit', label: 'Görevi düzenle: tarih, öncelik, tekrar… (imleçteki satır)', run: editTaskAtCursor },
+  { id: 'task-toggle', label: 'Görevi tamamla / yeniden aç (imleçteki satır)', run: toggleTaskAtCursor },
+  { id: 'insert-tasks', label: 'Görev listesi ekle', run: () => (activePane().path ? activePane().editor.insert(TASK_STARTER + '\n') : toast('Önce bir not aç.')) },
+  { id: 'daily-prev', label: 'Önceki günlük not', run: () => stepDaily(-1) },
+  { id: 'daily-next', label: 'Sonraki günlük not', run: () => stepDaily(1) },
+  { id: 'calendar', label: 'Takvime git', run: () => (store.get('hideRight', false) && toggleRight(), revealPanel('right'), calendar.focus()) },
+];
+
 // ---------- Arama ----------
 
-type SideTab = 'files' | 'search' | 'tags' | 'bookmarks';
-const SIDE_TABS: SideTab[] = ['files', 'search', 'tags', 'bookmarks'];
+type SideTab = 'files' | 'search' | 'tags' | 'bookmarks' | 'tasks';
+const SIDE_TABS: SideTab[] = ['files', 'search', 'tags', 'bookmarks', 'tasks'];
 
 function showSide(tab: SideTab) {
   if (store.get('hideLeft', false)) (store.set('hideLeft', false), applyLayout());
   for (const t of SIDE_TABS) $(t + '-pane').hidden = t !== tab;
   for (const b of document.querySelectorAll<HTMLElement>('.tabs button')) b.classList.toggle('active', b.dataset.tab === tab);
+  $('tasks-btn').classList.toggle('on', tab === 'tasks');
   if (tab === 'tags') tagPane.focus();
+  if (tab === 'tasks') tasks.shown();
   if (tab === 'search') {
     $<HTMLInputElement>('search-input').focus();
     $<HTMLInputElement>('search-input').select();
@@ -1998,9 +2076,9 @@ async function quickSwitch() {
 
 // ---------- Şablonlar ----------
 
-/** Şablondaki {{title}}, {{date}}, {{time}} (ya da {{başlık}}, {{tarih}}, {{saat}}) yer tutucularını doldurur. */
-function expandTemplate(text: string, title: string) {
-  const values: Record<string, string> = { title, başlık: title, date: today(), tarih: today(), time: clock(), saat: clock() };
+/** Şablondaki {{title}}, {{date}}, {{time}} (ya da {{başlık}}, {{tarih}}, {{saat}}) yer tutucularını doldurur. day: {{date}} günü. */
+function expandTemplate(text: string, title: string, day = new Date()) {
+  const values: Record<string, string> = { title, başlık: title, date: today(day), tarih: today(day), time: clock(), saat: clock() };
   return text.replace(/\{\{\s*([\p{L}]+)\s*\}\}/gu, (m, key: string) => values[key.toLowerCase()] ?? m);
 }
 
@@ -2038,12 +2116,13 @@ async function newFromTemplate() {
   await openNote(path, { focus: true });
 }
 
-async function dailyNote() {
-  const name = dailyName();
+/** Günün (varsayılan: bugün) günlük notunu açar; yoksa şablondan oluşturur. */
+async function dailyNote(day = new Date(), inNewTab = false) {
+  const name = dailyName(day);
   const template = await api.readNote(`${TEMPLATE_DIR}/${basename(DAILY_DIR)}.md`).catch(() => null);
-  const path = await api.createNote(`${DAILY_DIR}/${name}.md`, template != null ? expandTemplate(template, basename(name)) : `# ${basename(name)}\n\n`);
+  const path = await api.createNote(`${DAILY_DIR}/${name}.md`, template != null ? expandTemplate(template, basename(name), day) : `# ${basename(name)}\n\n`);
   await refresh();
-  await openNote(path, { focus: true });
+  await openNote(path, { focus: true, newTab: inNewTab });
 }
 
 // ---------- Komut paleti ----------
@@ -2070,7 +2149,7 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'insert-table-view', label: 'Tablo görünümü ekle', run: insertTableView },
   { id: 'new-canvas', label: 'Yeni canvas', run: () => newCanvas(tabOf(focused).path ? dirname(tabOf(focused).path!) : '') },
   { id: 'new-folder', label: 'Yeni klasör', run: () => newFolder('') },
-  { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: dailyNote },
+  { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: () => dailyNote() },
   { id: 'switch', label: 'Nota git (hızlı geçiş)', keys: 'Ctrl+O', run: quickSwitch },
   { id: 'search', label: 'Notlarda ara', keys: 'Ctrl+Shift+F', run: () => showSide('search') },
   { id: 'graph', label: 'Graf görünümünü aç / kapat', keys: 'Ctrl+Shift+G', run: toggleGraph },
@@ -2138,7 +2217,7 @@ async function commandPalette() {
 // Web sitesi olarak dışa aktarma (src/site.ts): palet komutu ve sol alttaki düğme.
 const site = initSite({ vault: () => vault, snapshot: () => snap, resolve: (target, from) => resolve(target, from), save: () => save() });
 // Yer imi, çalışma alanı ve dosya ağacı komutları palete ve kısayol ayarlarına eklenir.
-palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands, ...site.commands);
+palette.push(...bookmarks.commands, ...workspaces.commands, ...treeTools.commands, ...site.commands, ...taskCommands);
 palette.push(...updateCommands);
 
 // Kart tekrarı (src/cards.ts) ve sunum kipi (src/slides.ts).
@@ -2255,7 +2334,7 @@ initSettings({
   commands: allCommands,
   vaultRoot: () => vault?.root ?? null,
   themeChanged: () => (applyTheme(), rerender()), // Diyagramlar temaya göre çizilir.
-  changed: applyPrefs,
+  changed: () => (applyPrefs(), tasks.prefsChanged()), // Takvim de yenilenir (günlük not klasörü, hafta numaraları).
 });
 $('settings-btn').onclick = () => openSettings();
 // Güncelleme durumu; "hazır" bildirimi yalnız ana pencerede gösterilir.
@@ -2264,7 +2343,7 @@ initUpdate({ notify: !POPOUT, beforeInstall: () => save() });
 const commands: Record<string, () => unknown> = {
   new: () => newNote(focused.path ? dirname(focused.path) : ''),
   switch: quickSwitch,
-  daily: dailyNote,
+  daily: () => dailyNote(),
   graph: toggleGraph,
   tab: () => addTab(),
   palette: commandPalette,
@@ -2392,6 +2471,7 @@ window.addEventListener('storage', (e) => e.key === 'theme' && (applyTheme(), re
 async function chooseVault() {
   if (POPOUT) return toast('Kasa ana pencereden değiştirilir.');
   await save();
+  await tasks.settled();
   const next = await api.chooseVault();
   if (next) await start(next);
 }
@@ -2436,6 +2516,7 @@ async function start(info: VaultInfo | null) {
   // Önceki kasanın bölmeleri kaydedilmeden kapanır (chooseVault zaten kaydetti).
   resetPanes(createPane());
   await refresh();
+  void tasks.vaultOpened();
   await loadPlugins();
   void bookmarks.load(); // .defter/bookmarks.json ve workspaces.json
   void workspaces.load();
