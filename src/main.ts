@@ -46,7 +46,9 @@ import { createPlugins } from './plugins';
 import { createRenderer, IMAGE_EXT, vaultUrl } from './preview';
 import { initReplace } from './replace';
 import { fillDiagrams } from './rich';
-import { fillTables, initTableView, TABLE_STARTER, tableBlock } from './tableview';
+import { fillTables, initTableView, TABLE_STARTERS, tableBlock } from './tableview';
+import { replaceTableBlock } from '../shared/table-layouts.js';
+import { setProperty } from '../shared/table-view.js';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import { createBookmarks } from './bookmarks';
 import { createCards } from './cards';
@@ -1356,13 +1358,60 @@ function onRenderedClick(e: MouseEvent) {
   }
   openHref(link.getAttribute('href') ?? '', inNewTab, from, e.altKey, pane);
 }
-// Tablo görünümü (```tablo blokları, src/tableview.ts): not açma ve hücre yazmadan önce kaydetme.
+// Tablo görünümü (```tablo blokları, src/tableview.ts): not açma, özellik ve blok kaynağı yazma, yeni not.
 initTableView({
   open: (path, inNewTab) => void openNote(path, { newTab: inNewTab }),
   openLink: (target, from, inNewTab) => void openLink(target, from, inNewTab),
-  save: () => save(),
+  async setProps(path, changes) {
+    const pane = panes().find((p) => p.path === path);
+    // Açık not editöründen geçer (kaydedilmemiş metin korunur, geri alınabilir). Editör satır sonlarını LF yaptığı için
+    // kaydedilmiş CRLF'li bir not bu yüzden baştan yazılmasın diye dosyasında değiştirilir; editör sonra yenilenir.
+    if (pane && (unsaved(path) || !(await api.readNote(path)).includes('\r\n')) && alive(pane) && pane.path === path) {
+      pane.editor.setText(changes.reduce((text, c) => setProperty(text, c.key, c.value), pane.editor.text()), false);
+      await savePane(pane);
+    } else {
+      for (const c of changes) await api.setProperty(path, c.key, c.value);
+      const apply = (text: string) => changes.reduce((t, c) => setProperty(t, c.key, c.value), text);
+      for (const p of panes()) if (p.path === path) p.editor.sync(apply(p.editor.text()));
+    }
+    noteCache.delete(path);
+  },
+  canSetSource: (el, from) => paneOf(el)?.path === from && !el.closest('.embed, .hover-card, .canvas-node'),
+  setSource(el, from, source, next) {
+    const pane = paneOf(el);
+    if (!pane || pane.path !== from || el.closest('.embed, .hover-card, .canvas-node')) return false;
+    const live = el.closest<HTMLElement>('.cm-live-block');
+    // Okuma görünümünde blok, aynı kaynaklı bloklar arasındaki sırasıyla bulunur.
+    const twins = [...pane.previewEl.querySelectorAll<HTMLElement>('.tableview[data-tablo]')].filter((b) => b.dataset.tablo === source && !b.closest('.embed'));
+    const text = replaceTableBlock(pane.editor.text(), live ? { pos: pane.editor.cm.posAtDOM(live) } : { source, nth: twins.indexOf(el) }, next);
+    if (text == null) return false;
+    pane.editor.setText(text, false);
+    return true;
+  },
+  async createNote(dir, content, title) {
+    const name = await promptText(`Yeni not — ${title}${dir ? ` (${dir}/)` : ''}`, 'Adsız', (v) =>
+      invalidName(v) ?? (snap.notes.some((n) => n.path.toLowerCase() === `${join(dir, v)}.md`.toLowerCase()) ? 'Bu adda bir not var' : null),
+    );
+    if (!name) return null;
+    const path = await api.createNote(join(dir, name) + '.md', content);
+    void refresh();
+    return path;
+  },
+  imageUrl(target, from) {
+    if (/^https?:/i.test(target)) return target;
+    const path = resolve(target, from);
+    return path && IMAGE_EXT.test(path) ? vaultUrl(path) : null;
+  },
   notice: (text, kind) => toast(text, kind),
 });
+/** Komut paleti: eklenecek görünümü sorar, başlangıç bloğunu imlece ekler. */
+async function insertTableView() {
+  const pane = activePane();
+  if (!pane.path) return toast('Önce bir not aç.');
+  const res = await quickPick('Hangi görünüm eklensin?', TABLE_STARTERS.map((s) => ({ label: s.label, detail: s.detail, value: s.view })), { create: false });
+  const starter = res && 'value' in res && TABLE_STARTERS.find((s) => s.view === res.value);
+  if (starter) pane.editor.insert(starter.text + '\n');
+}
 
 // Bağlantı üzerinde beklenince hedef notun önizleme kartı (src/hover.ts).
 setupHover({
@@ -2018,7 +2067,7 @@ const palette: { id: string; label: string; keys?: string | string[]; hidden?: b
   { id: 'new-template', label: 'Şablondan yeni not', run: newFromTemplate },
   { id: 'insert-template', label: 'Şablon ekle', run: insertTemplate },
   { id: 'add-property', label: 'Özellik ekle', run: () => (activePane().path ? activePane().editor.addProperty() : toast('Önce bir not aç.')) },
-  { id: 'insert-table-view', label: 'Tablo görünümü ekle', run: () => (activePane().path ? activePane().editor.insert(TABLE_STARTER + '\n') : toast('Önce bir not aç.')) },
+  { id: 'insert-table-view', label: 'Tablo görünümü ekle', run: insertTableView },
   { id: 'new-canvas', label: 'Yeni canvas', run: () => newCanvas(tabOf(focused).path ? dirname(tabOf(focused).path!) : '') },
   { id: 'new-folder', label: 'Yeni klasör', run: () => newFolder('') },
   { id: 'daily', label: 'Bugünün notunu aç', keys: 'Ctrl+Shift+D', run: dailyNote },

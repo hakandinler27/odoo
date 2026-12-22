@@ -130,6 +130,8 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   (ya da liste / kart) olarak listeler. Satırlar: `kaynak:` (arama sözdizimi), `sütunlar:`,
   `sırala:`, `grupla:`, `filtre:` (`durum != "bitti" ve öncelik >= 2`), `görünüm:`, `limit:`.
   Hücreye çift tıklayınca değer o notun özelliğine yazılır. Komut paleti → “Tablo görünümü ekle”.
+  Aynı blok **pano** (kanban), **takvim** ve **zaman çizelgesi** (Gantt) olarak da gösterilir; kartlar,
+  kayıtlar ve çubuklar sürüklenince ilgili notun özelliği güncellenir (bkz. “Veritabanı görünümleri”).
 - **PDF, ses, video:** `![[belge.pdf]]`, `![[belge.pdf#page=3]]`, `![[klip.mp4|400]]`,
   `![[ses.mp3]]` yerinde gösterilir/oynatılır. Bu dosyalar ve görseller dosya ağacında görünür ve
   tıklanınca sekmede açılır; editöre yapıştırılır ya da bırakılırsa `Ekler/`e kaydedilir.
@@ -216,6 +218,35 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
 | Ctrl+Tıklama / Ctrl+Enter | Editörde imlecin altındaki bağlantıyı aç |
 
 Hepsi Ayarlar → Kısayollar'dan değiştirilebilir. macOS'ta Ctrl yerine Cmd.
+
+## Veritabanı görünümleri
+
+Bloğun üstündeki düğmelerle görünüm değişir ve seçim blok kaynağına (`görünüm:`) yazılır; gömülü notta,
+önizleme kartında ve canvas'ta yalnız geçici olarak değişir.
+
+```
+görünüm: pano                             tablo, liste, kart, pano, takvim, zaman
+grupla: durum
+gruplar: yapılacak, sürüyor, "a, b"       sütun sırası; panoda boş olanlar da görünür
+tarih: başlangıç                          takvim ve zaman
+bitiş: bitiş                              isteğe bağlı
+ölçek: hafta                              zaman: gün, hafta, ay
+kapak: kapak                              kart ve panoda görsel: [[resim.png]], yol ya da https adresi
+özet: süre toplam, öncelik ortalama       tablonun alt satırı: sayı, toplam, ortalama, en az, en çok
+```
+
+- **Pano:** kartı sütuna sürükle, ya da kart odaktayken Shift+← / → (veya karttaki ⇄ düğmesi). “+ Yeni not”
+  o değerle not açar, “⋯” sütunun yerini değiştirir, “+ Sütun” yeni sütun ekler. Liste değerli özellikte
+  (`kişiler: [Ali, Veli]`) not her değerin sütununda görünür; taşımak yalnız o değeri değiştirir. Klasör ve etiket
+  gibi özellik olmayan sütunlara göre gruplanmış pano salt okunurdur.
+- **Takvim:** kaydı başka güne sürükle (ay düğmesinin üstünde bekleyince ay değişir) ya da Shift+oklar; boş güne
+  tıklamak o tarihle not açar. Sığmayanlar “+N daha” ile açılır, tarihi olmayanlar alttaki “Tarihsiz” kutusundadır.
+- **Zaman:** çubuğu sürükle ya da uçlarından çek; klavyeyle Shift+← / → kaydırır, Alt+Shift+← / → bitişi değiştirir.
+- Tarihler nottaki biçimiyle yazılır: `2026-01-31`, `2026-01-31T14:30`, `31.01.2026`, `[[2026-01-31]]`.
+  Yeni not, satırların çoğunun bulunduğu klasöre açılır; kaynaktaki `tag:` ve filtredeki `=` koşulları da eklenir.
+- `grupla:` / `tarih:` yazılmamışsa notlardan tahmin edilir. Özet yalnız tabloda görünen satırları kapsar.
+- Dokunmatik ekranda sürüklemek için uzun bas. PDF ve web sitesinde bu görünümler durağan çizilir: takvimde kayıt
+  içeren aylar (en çok 12), zaman çizelgesinde bütün aralık.
 
 ## Eklentiler
 
@@ -432,7 +463,7 @@ da servis yoktur; site ağdan hiçbir şey yüklemez (CDN yok, yazı tipleri ve 
   renklendirme, etiketler (her etiketin not listesi sayfası olur: `etiketler/`).
 - Matematik KaTeX ile, Mermaid diyagramları SVG olarak dışa aktarma sırasında çizilir (açık ve koyu
   tema için ayrı ayrı); sitede bunun için betik çalışmaz. ` ```tablo ` blokları o andaki satırlarla
-  durağan tablo / liste / kart olarak yazılır (yalnız dışa aktarılan notlar). Eklenti kod blokları
+  durağan olarak (pano, takvim ve zaman çizelgesi dahil) yazılır (yalnız dışa aktarılan notlar). Eklenti kod blokları
   düz kod olarak kalır.
 - `%%yorumlar%%`, `.defter/` altındaki hiçbir şey ve dışa aktarılmayan notların metni çıktıya girmez.
 - Her sayfada: site başlığı, katlanabilir klasör ağacı, klasör yolu, birkaç başlığı olan notlarda
@@ -574,6 +605,7 @@ src/main.ts            Arayüz durumu ve bağlama
 shared/table.js        Markdown tablosu ayrıştırma/yazma
 shared/props.js        Frontmatter için YAML alt kümesi okuyucu/yazıcı
 shared/table-view.js   Veritabanı görünümü: tanım, filtre, sıralama, özellik yazma
+shared/table-layouts.js  Pano, takvim ve zaman: yerleşim, tarih kaydırma, blok kaynağını düzenleme
 shared/media.js        Dosya türleri, MIME, Range ayrıştırma
 shared/bookmarks.js, workspaces.js, tree-sort.js  Yer imleri, çalışma alanları, ağaç sıralama
 electron/serve.js      Medya dosyaları için Range destekli sunum
@@ -585,6 +617,7 @@ src/table.ts           Canlı önizlemede tablo düzenleme
 src/fold.ts            Başlık/liste katlama
 src/props.ts           Özellik paneli
 src/tableview.ts       Veritabanı görünümü
+src/table-board.ts, table-calendar.ts, table-timeline.ts, table-drag.ts  Pano, takvim, zaman ve sürükleme
 src/fileview.ts        PDF/ses/video/görsel gömme ve görüntüleyici sekmesi
 src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları, ağaç araçları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları

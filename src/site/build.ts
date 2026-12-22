@@ -29,6 +29,7 @@ import extrasStyle from '../styles/markdown-extras.css?raw';
 import mediaStyle from '../styles/media.css?raw';
 import propsStyle from '../styles/props.css?raw';
 import tableStyle from '../styles/tableview.css?raw';
+import tableViewStyle from '../styles/table-views.css?raw';
 import type { TableRow } from '../types';
 import clientScript from './client.js?raw';
 import siteStyle from './site.css?raw';
@@ -201,6 +202,12 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
 
   const tableSite = (ctx: Ctx) => ({
     rows: async (query: string, counts: boolean) => (await deps.tableRows(query, counts)).filter((row) => pages.has(row.path)),
+    // İnternetteki görseller sitede yüklenmez; kapak yalnız kasadaki dosyalardan gelir.
+    image: (target: string, from: string) => {
+      const path = /^https?:/i.test(target) ? null : deps.resolve(target, from);
+      const out = path && mediaKind(path) === 'image' ? useAsset(path) : null;
+      return out ? relativeHref(ctx.out, out) : null;
+    },
     noteLink: (path: string, text: string, cls: string) => `<a class="${cls}" href="${esc(relativeHref(ctx.out, pages.get(path)!))}">${esc(text)}</a>`,
     wikiLink: (inner: string, from: string) => {
       const { target, heading, alias } = splitLink(inner);
@@ -259,7 +266,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
       const source = el.dataset.tablo ?? '';
       el.removeAttribute('data-tablo');
       el.innerHTML = await tableHtml(source, tableSite(ctx));
-      for (const a of el.querySelectorAll('a')) handled.add(a);
+      for (const a of el.querySelectorAll('a, img')) handled.add(a);
     }
 
     for (const slot of [...root.querySelectorAll<HTMLElement>('.media-slot[data-media]')]) {
@@ -556,7 +563,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
   // ----- 4. Stil, betik, yazı tipleri ve ekler -----
   const css =
     `/* Defter ile oluşturuldu. */\n` +
-    pickCss([appStyle, extrasStyle, propsStyle, mediaStyle, tableStyle].join('\n')) +
+    pickCss([appStyle, extrasStyle, propsStyle, mediaStyle, tableStyle, tableViewStyle].join('\n')) +
     siteStyle +
     (usesMath ? '\n' + katexCss(katexStyle) + '\n' : '');
   await write('assets/site.css', css);

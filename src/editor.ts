@@ -346,9 +346,9 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
     /**
      * Bütün metni geri alınabilir tek bir düzenleme olarak değiştirir (dosya kurtarma). `replace`in
      * tersine değişiklik bildirilir; yani normal otomatik kayıt yolundan geçer. Yalnız değişen aralık
-     * yazılır ki imleç ve kaydırma olabildiğince yerinde kalsın.
+     * yazılır ki imleç ve kaydırma olabildiğince yerinde kalsın. focus: false odağa dokunmaz (tablo görünümü).
      */
-    setText(text: string) {
+    setText(text: string, focus = true) {
       const old = view.state.doc.toString();
       if (old === text) return;
       let from = 0;
@@ -360,7 +360,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost) {
         changes: { from, to: old.length - end, insert: text.slice(from, text.length - end) },
         userEvent: 'input',
       });
-      view.focus();
+      if (focus) view.focus();
     },
     /** Editörü söker (bölme kapanırken). */
     destroy: () => view.destroy(),

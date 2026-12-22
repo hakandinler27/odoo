@@ -1,6 +1,8 @@
 // Tablo görünümü: ```tablo kod bloğunu notların canlı bir tablosu / listesi / kartları olarak çizer.
 // Tanım ayrıştırma, filtre, sıralama ve frontmatter güncelleme mantığı shared/table-view.js içindedir;
 // burada yalnız çizim, görünüm durumu (sıralama, hızlı filtre) ve hücre düzenleme bulunur.
+// Pano, takvim ve zaman görünümleri: src/table-board.ts, table-calendar.ts, table-timeline.ts (ViewContext ile).
+import { coverTarget, newNoteContent, newNoteDir, propNames, readDay, setSpecKeys, VIEW_STARTERS, viewColumns } from '../shared/table-layouts.js';
 import {
   cellValue,
   columnType,
@@ -13,9 +15,16 @@ import {
   runTable,
   SPEC_KEYS,
   STARTER,
+  SUMMARY_LABELS,
+  summarize,
   valueType,
 } from '../shared/table-view.js';
+import { tableHtml } from './site/table';
 import './styles/tableview.css';
+import './styles/table-views.css';
+import { boardView } from './table-board';
+import { calendarView } from './table-calendar';
+import { timelineView } from './table-timeline';
 import type { PropValue, TableRow } from './types';
 import { h } from './ui';
 
@@ -24,18 +33,27 @@ export interface TableHost {
   open(path: string, newTab: boolean): void;
   /** Özellik değerindeki `[[bağlantı]]`yı açar. */
   openLink(target: string, from: string, newTab: boolean): void;
-  /** Hücre yazılmadan önce editördeki kaydedilmemiş değişiklikleri diske yazar. */
-  save(): Promise<unknown>;
+  /** Notun özelliklerini yazar; not açıksa (kaydedilmemiş olsa da) editöründen geçer, yoksa dosyaya yazılır. */
+  setProps(path: string, changes: { key: string; value: PropValue }[]): Promise<void>;
+  /** Bloğun kaynağını, bulunduğu notun editöründe değiştirir. false: blok salt okunur bir yerde (gömme, önizleme kartı, canvas). */
+  setSource(el: HTMLElement, from: string, source: string, next: string): boolean;
+  /** `el` kaynağı değiştirilebilen bir blok mu? */
+  canSetSource(el: HTMLElement, from: string): boolean;
+  /** Not adı sorup `dir` içinde oluşturur; vazgeçilirse null. */
+  createNote(dir: string, content: string, title: string): Promise<string | null>;
+  /** Kapak görselinin adresi; bulunamazsa null. */
+  imageUrl(target: string, from: string): string | null;
   notice(text: string, kind?: 'error'): void;
 }
 
-type Column = ReturnType<typeof resolveColumn>;
-type View = 'tablo' | 'liste' | 'kart';
+export type Column = ReturnType<typeof resolveColumn>;
+export type Change = { col: Column; value: PropValue };
+type View = 'tablo' | 'liste' | 'kart' | 'pano' | 'takvim' | 'zaman';
 type ColType = ReturnType<typeof columnType>;
 type Scalar = string | number | boolean;
 
 /** Görünüm durumu yalnız bellekte tutulur; blok yeniden çizilince (kasa değişikliği) kaybolmasın diye blok başına saklanır. */
-interface ViewState {
+export interface ViewState {
   sort: { key: string; desc: boolean } | null;
   quick: string;
   view: View | null;
@@ -43,14 +61,67 @@ interface ViewState {
   typing: boolean;
   /** Açık hücre düzenleyicisi ve yazılmakta olan metin. */
   editing: { path: string; col: string; draft: string } | null;
+  /** Yeniden çizimden sonra odağın verileceği öğe (data-focus). */
+  focus: string | null;
+  // Takvim: gösterilen ay, klavyeyle seçilen gün, açılmış haftalar.
+  month: { y: number; m: number } | null;
+  day: number | null;
+  weeks: Set<number>;
+  /** Tarihsiz notlar kutusu açık mı. */
+  tray: boolean;
+  // Zaman: geçici ölçek, çizilen aralığın ortası, soldaki gün, (ölçek değişince) ortada kalacak gün.
+  zoom: string | null;
+  center: number | null;
+  left: number | null;
+  mid: number | null;
+  /** Kaydırma konumları (data-keep). */
+  scroll: Map<string, [number, number]>;
 }
 
-export const TABLE_STARTER: string = STARTER;
-const VIEW_LABELS: [View, string][] = [['tablo', 'Tablo'], ['liste', 'Liste'], ['kart', 'Kart']];
+/** Pano, takvim ve zaman görünümlerinin blokla konuştuğu arayüz. */
+export interface ViewContext {
+  spec: any;
+  columns: Column[];
+  /** Tanımdaki kaynağın bütün satırları (filtresiz). */
+  rows: TableRow[];
+  state: ViewState;
+  /** Blok kaynağı değiştirilebiliyor mu. */
+  persistent: boolean;
+  editable(row: TableRow, col: Column): boolean;
+  fileLink(row: TableRow): HTMLElement;
+  cell(tag: 'td' | 'span' | 'div', row: TableRow, col: Column): HTMLElement;
+  cover(row: TableRow): HTMLElement | null;
+  open(row: TableRow, newTab: boolean): void;
+  write(row: TableRow, changes: Change[]): Promise<void>;
+  /** Verilen değerlerle yeni not oluşturur (adını sorar). */
+  create(values: Change[], title: string): Promise<void>;
+  /** Blok kaynağındaki anahtarları değiştirir; olmuyorsa false. */
+  save(keys: Record<string, string>): boolean;
+  redraw(): void;
+  focus(id: string): void;
+  /** Öğe bu bloğun (belki o sırada yeniden çizilmiş) görünümünde mi? */
+  owns(el: Element): boolean;
+}
+
+/** Komut paletindeki “Tablo görünümü ekle” seçenekleri. */
+export const TABLE_STARTERS: { view: string; label: string; detail: string; text: string }[] = [{ view: 'tablo', label: 'Tablo', detail: 'satır ve sütunlar', text: STARTER }, ...VIEW_STARTERS];
+const VIEW_LABELS: [View, string][] = [['tablo', 'Tablo'], ['liste', 'Liste'], ['kart', 'Kart'], ['pano', 'Pano'], ['takvim', 'Takvim'], ['zaman', 'Zaman']];
 const WIKI_RE = /^\[\[([^\[\]]+)\]\]$/;
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
 
-let host: TableHost = { open() {}, openLink() {}, save: () => Promise.resolve(), notice() {} };
+let host: TableHost = {
+  open() {},
+  openLink() {},
+  setProps: () => Promise.resolve(),
+  setSource: () => false,
+  canSetSource: () => false,
+  createNote: () => Promise.resolve(null),
+  imageUrl: () => null,
+  notice() {},
+};
+/** Yazmalar sırayla yapılır: art arda taşımalar aynı dosyada birbirini ezmesin. */
+let writing: Promise<unknown> = Promise.resolve();
+const roots = new WeakMap<Element, string>();
 /** Kasa her değiştiğinde artar; eski sürümle alınmış satırlar yeniden istenir. */
 let dataVersion = 0;
 const states = new Map<string, ViewState>();
@@ -141,14 +212,22 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   const stateKey = from + '\n' + source;
   if (!states.has(stateKey)) {
     if (states.size > 200) states.clear();
-    states.set(stateKey, { sort: null, quick: '', view: null, typing: false, editing: null });
+    states.set(stateKey, {
+      sort: null, quick: '', view: null, typing: false, editing: null, focus: null, month: null, day: null,
+      weeks: new Set(), tray: false, zoom: null, center: null, left: null, mid: null, scroll: new Map(),
+    });
   }
+  roots.set(el, stateKey);
   const state = states.get(stateKey)!;
   const columns: Column[] = spec.columns;
   const counts = [...columns, ...spec.sort.map((s: { col: Column }) => s.col), spec.group].some((c) => c?.id === 'links' || c?.id === 'backlinks') ||
     /ba[gğ]lant[ıi]lar|links/i.test(spec.filterText);
   let rows: TableRow[] = [];
   let types = new Map<Column, ColType>();
+
+  // Kâğıtta etkileşim yoktur: yeni görünümler sitedekiyle aynı durağan biçimde çizilir.
+  const print = !!el.closest('#print-root');
+  if (print && ['pano', 'takvim', 'zaman'].includes(spec.view)) return printView(el, source, counts);
 
   // ----- Araç çubuğu (bir kez kurulur; yalnız gövde yeniden çizilir, böylece filtre kutusu odağını korur) -----
   const filter = h('input', { className: 'tv-filter', type: 'search', placeholder: 'Filtrele…', spellcheck: false, value: state.quick });
@@ -170,11 +249,47 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     'div',
     { className: 'tv-views' },
     ...VIEW_LABELS.map(([id, label]) =>
-      h('button', { className: 'tv-view-btn', type: 'button', dataset: { view: id }, onclick: () => ((state.view = id), draw()) }, label),
+      h('button', { className: 'tv-view-btn', type: 'button', dataset: { view: id, focus: 'görünüm:' + id }, onclick: () => setView(id) }, label),
     ),
   );
   const body = h('div', { className: 'tv-body' });
   el.replaceChildren(h('div', { className: 'tv-toolbar' }, filter, count, views, sourceButton()), body);
+
+  // Odak: yeniden çizimde (kasa değişikliği, yazma) aynı öğeye geri verilir.
+  el.addEventListener('focusin', (e) => (state.focus = (e.target as HTMLElement).closest<HTMLElement>('[data-focus]')?.dataset.focus ?? null));
+  el.addEventListener('focusout', (e) => {
+    const id = (e.target as HTMLElement).dataset?.focus;
+    setTimeout(() => el.isConnected && (e.target as HTMLElement).isConnected && !el.contains(document.activeElement) && state.focus === id && (state.focus = null), 0);
+  });
+  // Yatay kaydırma konumu da korunur.
+  body.addEventListener('scroll', (e) => {
+    const box = e.target as HTMLElement;
+    if (box.isConnected && box.dataset?.keep) state.scroll.set(box.dataset.keep, [box.scrollLeft, box.scrollTop]);
+  }, true);
+
+  /** Tanımdaki satırları değiştirir; görünüm durumu yeni kaynağa taşınır. */
+  function save(keys: Record<string, string>): boolean {
+    const next = setSpecKeys(source, keys);
+    if (next === source) return true;
+    // Editör bloğu hemen yeniden çizebilir: durum önce taşınır.
+    states.set(from + '\n' + next, { ...state, view: null, editing: null, zoom: null });
+    return host.setSource(el, from, source, next);
+  }
+  /** Görünüm seçimi blok kaynağına yazılır; salt okunur yerlerde yalnız o anki çizimi değiştirir. */
+  function setView(id: View) {
+    if (id === (state.view ?? spec.view)) return;
+    const keys: Record<string, string> = { görünüm: id };
+    // Kendiliğinden seçilen özellikler de yazılır ki notlar değişince görünüm başka özelliğe kaymasın.
+    const cols = viewColumns(spec, id, rows);
+    if (id === 'pano' && !spec.group && cols.group) keys.grupla = cols.group.key;
+    if ((id === 'takvim' || id === 'zaman') && !spec.date && cols.date) {
+      keys.tarih = cols.date.key;
+      if (!spec.end && cols.end) keys.bitiş = cols.end.key;
+    }
+    if (save(keys)) return;
+    state.view = id;
+    draw();
+  }
 
   function sourceButton() {
     return h('button', { className: 'tv-source', type: 'button', title: 'Kaynağı düzenle' }, '✎');
@@ -232,24 +347,43 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   }
 
   // ----- Hücre düzenleme -----
-  async function commit(row: TableRow, col: Column, value: PropValue) {
-    const key = propKey(row, col.key) ?? col.key;
-    const old = row.props[key];
-    if (JSON.stringify(old ?? null) === JSON.stringify(value)) return;
-    // İyimser güncelleme: yazma sürerken tablo yeni değeri gösterir.
-    if (value == null) delete row.props[key];
-    else row.props[key] = value;
+  const commit = (row: TableRow, col: Column, value: PropValue) => write(row, [{ col, value }]);
+
+  async function write(row: TableRow, changes: Change[]) {
+    const old = { ...row.props };
+    const list = changes
+      .map(({ col, value }) => ({ col, key: propKey(row, col.key) ?? col.key, value }))
+      .filter((c) => JSON.stringify(old[c.key] ?? null) !== JSON.stringify(c.value));
+    if (!list.length) return draw();
+    // İyimser güncelleme: yazma sürerken görünüm yeni değeri gösterir.
+    for (const { key, value } of list) {
+      if (value == null) delete row.props[key];
+      else row.props[key] = value;
+    }
     draw();
     try {
-      await host.save();
-      await window.api.setProperty(row.path, key, value);
+      await (writing = writing.catch(() => {}).then(() => host.setProps(row.path, list.map(({ key, value }) => ({ key, value })))));
     } catch (err) {
-      if (old === undefined) delete row.props[key];
-      else row.props[key] = old;
+      row.props = old;
       draw();
-      host.notice(`“${col.label}” yazılamadı: ${message(err)}`, 'error');
+      host.notice(`“${list.map((c) => c.col.label).join(', ')}” yazılamadı: ${message(err)}`, 'error');
     }
     dataVersion++;
+  }
+
+  async function create(values: Change[], title: string) {
+    try {
+      const path = await host.createNote(newNoteDir(rows, from), newNoteContent(spec, values), title);
+      if (!path) return;
+      dataVersion++;
+      const next = await fetchRows(spec.source, counts).pending;
+      const visible = runTable({ ...spec, limit: 0 }, next).groups.some((g: { rows: TableRow[] }) => g.rows.some((r) => r.path === path));
+      rows = next;
+      draw();
+      host.notice(visible ? `Oluşturuldu: ${path.replace(/\.md$/i, '')}` : `“${path.replace(/\.md$/i, '')}” oluşturuldu ama bu bloğun kaynak ya da filtresine uymadığı için görünmüyor.`);
+    } catch (err) {
+      host.notice(message(err), 'error');
+    }
   }
 
   /** Düzenleyicideki metni sütun türüne göre değere çevirir (boş metin: özelliği siler). */
@@ -314,6 +448,76 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     else setTimeout(go, 0);
   }
 
+  /** Kapak görseli (`kapak:`); yüklenemezse yer kaplamaz. */
+  function cover(row: TableRow): HTMLElement | null {
+    const target = spec.cover && coverTarget(cellValue(row, spec.cover));
+    const url = target && host.imageUrl(target, row.path);
+    if (!url) return null;
+    const img = h('img', { className: 'tv-cover', alt: '', draggable: false, loading: print ? 'eager' : 'lazy' });
+    img.addEventListener('error', () => img.remove());
+    img.src = url;
+    return img;
+  }
+
+  const ctx: ViewContext = {
+    spec,
+    columns,
+    get rows() {
+      return rows;
+    },
+    state,
+    get persistent() {
+      return host.canSetSource(el, from);
+    },
+    editable,
+    fileLink,
+    cell,
+    cover,
+    open: (row, newTab) => host.open(row.path, newTab),
+    write,
+    create,
+    save,
+    redraw: () => draw(),
+    focus(id) {
+      state.focus = id;
+      restoreFocus();
+    },
+    owns: (node) => roots.get(node.closest('.tableview')!) === stateKey,
+  };
+  function restoreFocus() {
+    const go = () => {
+      const id = state.focus;
+      const at = document.activeElement;
+      // Odak kullanıcı tarafından başka yere taşınmışsa geri çalınmaz.
+      if (!id || !el.isConnected || (at && at !== document.body && !el.contains(at))) return;
+      const node = [...el.querySelectorAll<HTMLElement>('[data-focus]')].find((n) => n.dataset.focus === id);
+      if (node && node !== at) node.focus({ preventScroll: false });
+    };
+    if (el.isConnected) go();
+    else setTimeout(go, 0);
+  }
+
+  /** Görünümün gerektirdiği özellik yazılmamış ve tahmin edilemiyor: seçtirilir. */
+  function setup(key: 'grupla' | 'tarih') {
+    const names = propNames(rows).filter((n: string) => key === 'grupla' || rows.some((r) => [cellValue(r, resolveColumn(n))].flat().some((v) => readDay(v))));
+    const pick = (name: string) => {
+      if (name && !save({ [key]: name })) host.notice(`Bu blok burada değiştirilemez; kaynağına “${key}: ${name}” satırını ekleyin.`);
+    };
+    const input = h('input', { className: 'tv-setup-name', placeholder: key === 'grupla' ? 'örn. durum' : 'örn. tarih', spellcheck: false });
+    input.setAttribute('aria-label', 'Özellik adı');
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') (e.preventDefault(), pick(input.value.trim()));
+    });
+    return h(
+      'div',
+      { className: 'tv-empty tv-setup' },
+      h('div', {}, key === 'grupla' ? 'Pano hangi özelliğe göre sütunlara ayrılsın?' : 'Hangi özellik tarihi gösteriyor?'),
+      h('div', { className: 'tv-setup-names' }, ...names.slice(0, 12).map((n: string) => h('button', { className: 'tv-chip', type: 'button', onclick: () => pick(n) }, n))),
+      h('div', { className: 'tv-setup-row' }, input, h('button', { type: 'button', onclick: () => pick(input.value.trim()) }, 'Kullan')),
+    );
+  }
+
   // ----- Görünümler -----
   const groupHead = (g: { key: unknown; label: string; rows: TableRow[] }) => [
     h('span', { className: 'tv-group-label' }, g.key == null ? 'Değer yok' : g.label),
@@ -352,6 +556,19 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       for (const row of g.rows) tbody.append(h('tr', { className: 'tv-row', dataset: { note: row.path } }, ...columns.map((col) => cell('td', row, col))));
       table.append(tbody);
     }
+    if (spec.summary.length) {
+      // Çok değerli gruplamada aynı not birkaç grupta görünür; özete bir kez girer.
+      const unique = [...new Set(groups.flatMap((g) => g.rows))];
+      table.append(
+        h('tfoot', {}, h('tr', { className: 'tv-summary' }, ...columns.map((col) =>
+          h('td', { className: types.get(col) === 'number' ? 'tv-num' : '' }, ...spec.summary.filter((s: { col: Column }) => s.col === col).map((s: { fn: keyof typeof SUMMARY_LABELS }) => {
+            const value = summarize(unique, col, s.fn);
+            const text = value == null ? '—' : s.fn === 'count' || (typeof value === 'number' && types.get(col) !== 'datetime') ? number.format(value as number) : formatDate(value, false);
+            return h('div', {}, h('span', { className: 'tv-label' }, SUMMARY_LABELS[s.fn]), ' ', h('b', {}, text));
+          })),
+        ))),
+      );
+    }
     return h('div', { className: 'tv-scroll' }, table);
   }
 
@@ -389,6 +606,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
         h(
           'div',
           { className: 'tv-card tv-row', dataset: { note: row.path } },
+          cover(row),
           h('div', { className: 'tv-card-title' }, fileLink(row)),
           ...rest().map((col) => h('div', { className: 'tv-field' }, h('span', { className: 'tv-label' }, col.label), cell('div', row, col))),
         ),
@@ -398,15 +616,30 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   function draw() {
     const view = state.view ?? (spec.view as View);
     const sort = state.sort ? [{ col: resolveColumn(state.sort.key), desc: state.sort.desc }] : null;
-    const res = runTable(spec, rows, { sort, quick: state.quick });
+    const cols = viewColumns(spec, view, rows) as { group: Column | null; date: Column | null; end: Column | null };
+    // Panoda sütunlara boardView ayırır; limit ve sıralama bütün kartlara uygulanır.
+    const res = runTable(view === 'pano' ? { ...spec, group: null } : spec, rows, { sort, quick: state.quick });
     const groups = res.groups as { key: unknown; label: string; rows: TableRow[] }[];
     types = new Map(columns.map((c) => [c, columnType(rows, c)]));
     el.dataset.view = view;
-    for (const b of views.children) b.classList.toggle('active', (b as HTMLElement).dataset.view === view);
+    for (const b of views.children) {
+      const on = (b as HTMLElement).dataset.view === view;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
     count.textContent = res.shown === res.total ? `${res.shown} not` : `${res.shown} / ${res.total} not`;
     count.title = spec.limit && res.matched > res.shown ? `limit: ${spec.limit}` : '';
-    if (!res.shown) body.replaceChildren(h('div', { className: 'tv-empty' }, state.quick && res.total ? 'Filtreye uyan satır yok.' : 'Eşleşen not yok.'));
+    if (view === 'pano') body.replaceChildren(cols.group ? boardView(ctx, cols.group, groups[0].rows) : setup('grupla'));
+    else if (view === 'takvim' || view === 'zaman') {
+      if (!cols.date) body.replaceChildren(setup('tarih'));
+      else if (view === 'zaman') body.replaceChildren(timelineView(ctx, cols.date, cols.end, groups, !!(sort || spec.sort.length)));
+      else body.replaceChildren(calendarView(ctx, cols.date, cols.end, [...new Set(groups.flatMap((g) => g.rows))]));
+    } else if (!res.shown) body.replaceChildren(h('div', { className: 'tv-empty' }, state.quick && res.total ? 'Filtreye uyan satır yok.' : 'Eşleşen not yok.'));
     else body.replaceChildren(view === 'tablo' ? tableView(groups) : grouped(groups, view === 'liste' ? listView : cardView));
+    for (const box of body.querySelectorAll<HTMLElement>('[data-keep]')) {
+      const at = state.scroll.get(box.dataset.keep!);
+      if (at) keepScroll(box, at);
+    }
     // Yeniden çizimden önce açık olan düzenleyiciyi taslağıyla geri aç.
     const ed = state.editing;
     if (ed) {
@@ -417,7 +650,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       const col = columns.find((c) => c.key === ed.col);
       if (node && row && col) edit(node, row, col, ed.draft);
       else state.editing = null;
-    }
+    } else if (state.focus) restoreFocus();
   }
 
   const hit = fetchRows(spec.source, counts);
@@ -436,6 +669,32 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     },
     (err) => void body.replaceChildren(errorBox('Tablo verisi alınamadı', [message(err)], false)),
   );
+}
+
+/** Kaydırma konumu, öğe belgeye eklenip yerleşince uygulanır. */
+function keepScroll(box: HTMLElement, [left, top]: [number, number]) {
+  const seen = new ResizeObserver(() => {
+    if (!box.clientWidth) return;
+    seen.disconnect();
+    box.scrollLeft = left;
+    box.scrollTop = top;
+  });
+  seen.observe(box);
+}
+
+/** PDF / yazdırma: pano, takvim ve zaman görünümünün durağan çizimi (web sitesiyle ortak). */
+async function printView(el: HTMLElement, source: string, counts: boolean) {
+  const esc = (s: string) => h('i', {}, s).innerHTML.replace(/"/g, '&quot;');
+  try {
+    el.innerHTML = await tableHtml(source, {
+      rows: (query) => fetchRows(query, counts).pending,
+      noteLink: (_path, text, cls) => `<a class="wikilink ${cls}">${esc(text)}</a>`,
+      wikiLink: (inner) => `<a class="wikilink">${esc((inner.split('|')[1] ?? inner).trim())}</a>`,
+      image: (target, path) => host.imageUrl(target, path),
+    });
+  } catch (err) {
+    el.replaceChildren(errorBox('Tablo verisi alınamadı', [message(err)], false));
+  }
 }
 
 /** Canlı önizleme: `tablo` dili için kod bloğu çizicisi (LiveHost.codeBlock). */

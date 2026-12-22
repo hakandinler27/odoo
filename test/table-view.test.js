@@ -226,11 +226,11 @@ test('parseSpec varsayılanlar, takma adlar ve yorumlar', () => {
 });
 
 test('parseSpec hataları Türkçe iletilerle toplar, fırlatmaz', () => {
-  const { spec, errors } = parseSpec('kaynk: x\nbu satır bozuk\ngörünüm: pano\nlimit: -3\nfiltre: durum = \nfiltre: (a = 1\nsütunlar: dosya, durum');
+  const { spec, errors } = parseSpec('kaynk: x\nbu satır bozuk\ngörünüm: galeri\nlimit: -3\nfiltre: durum = \nfiltre: (a = 1\nsütunlar: dosya, durum');
   assert.equal(errors.length, 6);
   assert.match(errors[0], /1\. satır: bilinmeyen anahtar “kaynk”/);
   assert.match(errors[1], /2\. satır.*anlaşılamadı/);
-  assert.match(errors[2], /görünüm “pano”/);
+  assert.match(errors[2], /görünüm “galeri”/);
   assert.match(errors[3], /limit pozitif/);
   assert.match(errors[4], /5\. satır \(filtre\): ifade yarım kalmış/);
   assert.match(errors[5], /“\)” eksik/);

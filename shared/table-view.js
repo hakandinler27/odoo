@@ -338,7 +338,13 @@ export const SPEC_KEYS = [
   { key: 'sırala', hint: 'bitiş artan, öncelik azalan' },
   { key: 'grupla', hint: 'tek bir sütun' },
   { key: 'filtre', hint: 'durum != "bitti" ve öncelik >= 2' },
-  { key: 'görünüm', hint: 'tablo, liste ya da kart' },
+  { key: 'görünüm', hint: 'tablo, liste, kart, pano, takvim ya da zaman' },
+  { key: 'gruplar', hint: 'grupların sırası; pano boş olanları da gösterir (yapılacak, sürüyor, bitti)' },
+  { key: 'tarih', hint: 'takvim ve zaman görünümünde başlangıç tarihi olan özellik' },
+  { key: 'bitiş', hint: 'bitiş tarihi olan özellik (isteğe bağlı)' },
+  { key: 'ölçek', hint: 'zaman görünümünde gün, hafta ya da ay' },
+  { key: 'kapak', hint: 'kartlarda kapak görseli olarak gösterilecek özellik' },
+  { key: 'özet', hint: 'tablonun alt satırı: süre toplam, öncelik ortalama, dosya sayı (en az, en çok)' },
   { key: 'limit', hint: 'en çok satır sayısı' },
 ];
 
@@ -350,8 +356,30 @@ const KEY_ALIASES = {
   filtre: 'filter', filter: 'filter', where: 'filter', kosul: 'filter',
   gorunum: 'view', view: 'view',
   limit: 'limit', sinir: 'limit',
+  gruplar: 'groups', groups: 'groups', 'grup sirasi': 'groups',
+  tarih: 'date', baslangic: 'date', date: 'date', start: 'date',
+  bitis: 'end', end: 'end',
+  olcek: 'zoom', zoom: 'zoom',
+  kapak: 'cover', cover: 'cover',
+  ozet: 'summary', summary: 'summary',
 };
-const VIEWS = { tablo: 'tablo', table: 'tablo', liste: 'liste', list: 'liste', kart: 'kart', kartlar: 'kart', card: 'kart', cards: 'kart' };
+/** Tanım anahtarının (takma adları ve yazım farklarını toplayan) iç adı; bilinmiyorsa undefined. */
+export const specKey = (name) => KEY_ALIASES[ascii(name)];
+const VIEWS = {
+  pano: 'pano', kanban: 'pano', board: 'pano',
+  takvim: 'takvim', calendar: 'takvim',
+  zaman: 'zaman', 'zaman cizelgesi': 'zaman', timeline: 'zaman', gantt: 'zaman',
+  tablo: 'tablo', table: 'tablo', liste: 'liste', list: 'liste', kart: 'kart', kartlar: 'kart', card: 'kart', cards: 'kart',
+};
+const ZOOMS = { gun: 'gün', day: 'gün', hafta: 'hafta', week: 'hafta', ay: 'ay', month: 'ay' };
+const SUMMARIES = {
+  sayi: 'count', adet: 'count', count: 'count',
+  toplam: 'sum', sum: 'sum',
+  ortalama: 'avg', ort: 'avg', avg: 'avg',
+  'en az': 'min', enaz: 'min', min: 'min',
+  'en cok': 'max', encok: 'max', max: 'max',
+};
+export const SUMMARY_LABELS = { count: 'Sayı', sum: 'Toplam', avg: 'Ortalama', min: 'En az', max: 'En çok' };
 const BUILTINS = {
   dosya: 'file', file: 'file',
   klasor: 'folder', folder: 'folder',
@@ -389,13 +417,25 @@ function stripComment(line) {
   return line;
 }
 
+/** Virgülle ayrılmış liste; virgül içeren öğeler tırnak içinde yazılır. */
+export function splitList(text) {
+  const out = [];
+  for (const m of String(text).matchAll(/\s*(?:"((?:[^"\\]|\\.)*)"|([^,]*))\s*(?:,|$)/g)) {
+    const item = m[1] != null ? m[1].replace(/\\(.)/g, '$1') : m[2].trim();
+    if (item) out.push(item);
+  }
+  return out;
+}
+export const joinList = (items) => items.map((s) => (/[",#]|^\s|\s$/.test(s) ? '"' + s.replace(/[\\"]/g, '\\$&') + '"' : s)).join(', ');
+
 /**
  * ```tablo bloğunun içeriğini ayrıştırır. Hata fırlatmaz; sorunlar `errors`da Türkçe iletiler olarak döner.
  * @param {string} source
  */
 export function parseSpec(source) {
-  const spec = { source: '', columns: DEFAULT_COLUMNS.map(resolveColumn), sort: [], group: null, filter: null, filterText: '', view: 'tablo', limit: 0 };
+  const spec = { source: '', columns: DEFAULT_COLUMNS.map(resolveColumn), sort: [], group: null, filter: null, filterText: '', view: 'tablo', limit: 0, groups: [], date: null, end: null, zoom: 'hafta', cover: null, summary: [] };
   const errors = [];
+  let summaryLine = '';
   String(source ?? '')
     .split(/\r?\n/)
     .forEach((rawLine, i) => {
@@ -431,12 +471,34 @@ export function parseSpec(source) {
       } else if (key === 'view') {
         const view = VIEWS[ascii(value)];
         if (view) spec.view = view;
-        else errors.push(`${where}: görünüm “${value}” olamaz; tablo, liste ya da kart yazın.`);
+        else errors.push(`${where}: görünüm “${value}” olamaz; tablo, liste, kart, pano, takvim ya da zaman yazın.`);
       } else if (key === 'limit') {
         if (/^\d+$/.test(value) && Number(value) > 0) spec.limit = Number(value);
         else errors.push(`${where}: limit pozitif bir tam sayı olmalı (“${value}” değil).`);
+      } else if (key === 'groups') spec.groups = splitList(value);
+      else if (key === 'date' || key === 'end' || key === 'cover') spec[key] = value ? resolveColumn(value) : null;
+      else if (key === 'zoom') {
+        const zoom = ZOOMS[ascii(value)];
+        if (zoom) spec.zoom = zoom;
+        else errors.push(`${where}: ölçek “${value}” olamaz; gün, hafta ya da ay yazın.`);
+      } else if (key === 'summary') {
+        summaryLine = where;
+        spec.summary = [];
+        for (const part of value.split(',').map((p) => p.trim()).filter(Boolean)) {
+          const words = part.split(/\s+/);
+          // İşlev son sözcük ya da ("en az", "en çok") son iki sözcüktür.
+          const n = words.length > 2 && SUMMARIES[ascii(words.slice(-2).join(' '))] ? 2 : 1;
+          const fn = words.length > n ? SUMMARIES[ascii(words.slice(-n).join(' '))] : undefined;
+          if (fn) spec.summary.push({ col: resolveColumn(words.slice(0, -n).join(' ')), fn });
+          else errors.push(`${where} (özet): “${part}” anlaşılamadı; “sütun işlev” yazın (sayı, toplam, ortalama, en az, en çok).`);
+        }
       }
     });
+  for (const s of spec.summary) {
+    const col = spec.columns.find((c) => c.id === s.col.id && fold(c.key) === fold(s.col.key)) ?? spec.columns.find((c) => c.id !== 'prop' && c.id === s.col.id);
+    if (col) s.col = col;
+    else errors.push(`${summaryLine} (özet): “${s.col.label}” sütunlarda yok.`);
+  }
   return { spec, errors };
 }
 
@@ -821,6 +883,39 @@ export function groupRows(rows, col) {
   return [...groups.values()].sort((a, b) => (a.key == null || b.key == null ? (a.key == null ? 1 : 0) - (b.key == null ? 1 : 0) : compareValues(a.key, b.key, isTime)));
 }
 
+/** `gruplar:` satırındaki sırayı uygular: yazılanlar önce ve yazıldığı sırada, kalanlar kendi sırasında, değeri olmayanlar sonda. */
+export function orderGroups(groups, names) {
+  if (!names.length) return groups;
+  const at = (g) => {
+    if (g.key == null) return names.length + 1;
+    const i = names.findIndex((n) => fold(n) === fold(g.label) || fold(n) === fold(String(g.key)));
+    return i < 0 ? names.length : i;
+  };
+  return groups.map((g) => ({ g, i: at(g) })).sort((a, b) => a.i - b.i).map((x) => x.g);
+}
+
+/**
+ * Sütunun özeti (tablonun alt satırı). Boş değerler sayılmaz; en az / en çok tarihlerde de çalışır.
+ * @param {'count' | 'sum' | 'avg' | 'min' | 'max'} fn
+ * @returns {number | string | null} null: hesaplanacak değer yok
+ */
+export function summarize(rows, col, fn) {
+  const isTime = TIME_COLUMNS.has(col.id);
+  const values = rows.map((r) => cellValue(r, col)).filter((v) => !isEmpty(v));
+  if (fn === 'count') return values.length;
+  const items = values.flat().map((v) => ({ v, c: comparable(v, isTime, 0) })).filter((x) => x.c);
+  if (fn === 'min' || fn === 'max') {
+    // Karışık sütunda (ör. sayı ve “belirsiz”) yalnız sayı ve tarihler karşılaştırılır.
+    const usable = items.filter((x) => x.c.k === 'date' || asNumber(x.c) != null);
+    const best = usable.reduce((a, b) => (!a || compareComparable(b.c, a.c) * (fn === 'min' ? 1 : -1) < 0 ? b : a), null);
+    return best ? (best.c.k === 'date' ? best.v : asNumber(best.c)) : null;
+  }
+  const nums = items.map((x) => asNumber(x.c)).filter((n) => n != null);
+  if (!nums.length) return null;
+  const sum = nums.reduce((a, b) => a + b, 0);
+  return fn === 'avg' ? sum / nums.length : sum;
+}
+
 /** Hızlı filtre kutusu: boşlukla ayrılmış her sözcük, satırın görünen sütunlarından birinde geçmelidir. */
 export function quickFilter(rows, text, columns) {
   const terms = fold(String(text ?? '')).split(/\s+/).filter(Boolean);
@@ -846,7 +941,7 @@ export function runTable(spec, rows, opts = {}) {
   const sorts = [...(opts.sort ?? []), ...spec.sort];
   const sorted = sortRows(matched, sorts);
   const shown = spec.limit ? sorted.slice(0, spec.limit) : sorted;
-  const groups = spec.group ? groupRows(shown, spec.group) : [{ key: null, label: '', rows: shown }];
+  const groups = spec.group ? orderGroups(groupRows(shown, spec.group), spec.groups) : [{ key: null, label: '', rows: shown }];
   return { groups, total: filtered.length, matched: matched.length, shown: shown.length };
 }
 

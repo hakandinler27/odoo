@@ -1,0 +1,155 @@
+/* Tablo bloğunun pano, takvim ve zaman görünümleri, kapak görseli ve özet satırı.
+   src/table-board.ts, table-calendar.ts, table-timeline.ts; durağan çıktı: src/site/table.ts */
+.tableview .tv-toolbar { flex-wrap: wrap; }
+/* Canlı önizlemede blok .plugin-block içindedir; oradaki genel düğme çerçevesi burada istenmez. */
+.tableview :is(.tv-view-btn, .tv-source, .tv-add, .tv-col-menu, .tv-move, .tv-more, .tv-tl-jump, .tv-chip) { border: 0; }
+/* Geniş içerik notu (editörün satır genişliğini) büyütmesin, kendi içinde kaysın. */
+.tableview :is(.tv-board, .tv-tl-scroll, .tv-cal-grid) { contain: inline-size; }
+.tableview .tv-table tfoot td { border-top: 1px solid var(--border); border-bottom: 0; background: var(--bg-side); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tableview .tv-table tfoot .tv-label { color: var(--muted); }
+.tableview .tv-table tfoot b { font-weight: 600; }
+.markdown .tableview img.tv-cover, .tableview img.tv-cover { display: block; width: calc(100% + 24px); max-width: none; height: 120px; object-fit: cover; margin: -10px -12px 10px; border-radius: 7px 7px 0 0; background: var(--bg-hover); }
+.tableview .tv-add { padding: 4px 9px; color: var(--muted); font-size: 12.5px; text-align: left; }
+.tableview .tv-add:hover { color: var(--text); }
+.tableview .movable { cursor: grab; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.tableview .dragging { opacity: 0.4; }
+html.tv-dragging, html.tv-dragging * { cursor: grabbing !important; }
+.tableview.tv-ghost { position: fixed; left: 0; top: 0; z-index: 1000; margin: 0; pointer-events: none; opacity: 0.94; max-width: 320px; }
+.tableview.tv-ghost > * { box-shadow: var(--shadow); }
+.tableview :is(.tv-card, .tv-event, .tv-day, .tv-bar):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.tableview .tv-setup { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.tableview .tv-setup-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tableview .tv-setup-names .tv-chip { padding: 3px 11px; }
+.tableview .tv-setup-names .tv-chip:hover { background: var(--accent); color: var(--bg); }
+.tableview .tv-setup-row { display: flex; gap: 6px; }
+.tableview .tv-setup-row input { width: 180px; }
+.tableview .tv-setup-row button { border: 1px solid var(--border); }
+
+/* ---------- Pano ---------- */
+.tableview .tv-board { display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+.tableview .tv-col { flex: 1 0 166px; max-width: 320px; min-width: 0; display: flex; flex-direction: column; background: var(--bg-side); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+.tableview .tv-col.drop { border-color: var(--accent); background: var(--accent-soft); }
+.tableview .tv-col-head { display: flex; align-items: center; min-height: 26px; padding: 0 4px 6px; font-size: 13px; font-weight: 600; }
+.tableview .tv-col-head .tv-group-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tableview .tv-group-label.tv-none { color: var(--muted); font-style: italic; }
+.tableview .tv-col-head .tv-group-count { font-size: 12px; }
+.tableview .tv-col-menu { margin-left: auto; padding: 0 7px; color: var(--faint); }
+.tableview .tv-col-list { display: flex; flex-direction: column; gap: 8px; min-height: 34px; max-height: 62vh; overflow-y: auto; border-radius: 6px; }
+.tableview .tv-col > .tv-add { margin-top: 6px; }
+.tableview .tv-col-add { flex: 0 0 auto; border: 1px dashed var(--border); padding: 9px 14px; white-space: nowrap; }
+.tableview .tv-board .tv-card { position: relative; flex: none; padding: 9px 12px; }
+.tableview .tv-board .tv-card img.tv-cover { margin-top: -9px; height: 96px; }
+.tableview .tv-board .tv-card-title { margin: 0; padding-right: 22px; overflow-wrap: anywhere; }
+.tableview .tv-board .tv-field:first-of-type { margin-top: 4px; }
+.tableview .tv-move { position: absolute; right: 5px; top: 5px; padding: 1px 6px; color: var(--muted); background: var(--bg-raised); opacity: 0; }
+.tableview .tv-card:hover .tv-move, .tableview .tv-card:focus-within .tv-move { opacity: 1; }
+@media (hover: none) { .tableview .tv-move { opacity: 1; } }
+
+/* ---------- Takvim ---------- */
+.tableview .tv-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.tableview .tv-nav > button { border: 1px solid var(--border); padding: 3px 10px; font-size: 13px; }
+.tableview .tv-nav-title { margin-left: 8px; font-weight: 600; font-size: 15px; }
+.tableview .tv-cal-grid { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.tableview .tv-cal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--bg-side); color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; }
+.tableview .tv-cal-head span { padding: 4px 0; }
+.tableview .tv-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 24px repeat(var(--lanes, 0), 23px) minmax(20px, 1fr); min-height: 92px; border-top: 1px solid var(--border); }
+.tableview .tv-day { grid-row: 1 / -1; border-left: 1px solid var(--border); padding: 3px 6px; font-size: 12px; text-align: right; cursor: pointer; }
+.tableview .tv-day:first-child { border-left: 0; }
+.tableview .tv-day.weekend { background: var(--bg-side); }
+.tableview .tv-day.other .tv-day-num { color: var(--faint); }
+.tableview .tv-day:hover { background: var(--bg-hover); }
+.tableview .tv-day.drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.tableview .tv-day-num { display: inline-block; min-width: 20px; padding: 0 4px; border-radius: 10px; text-align: center; line-height: 19px; font-variant-numeric: tabular-nums; }
+.tableview .tv-day.today .tv-day-num { background: var(--accent-strong); color: #fff; font-weight: 600; }
+.tableview .tv-event { display: flex; align-items: center; gap: 5px; min-width: 0; height: 20px; margin: 0 4px 3px; padding: 0 7px; border-radius: 5px; background: var(--accent-soft); font-size: 12px; line-height: 20px; overflow: hidden; white-space: nowrap; z-index: 1; }
+.tableview .tv-event:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.tableview .tv-event a.tv-file { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.tableview .tv-event-time { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tableview .tv-event.before { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.tableview .tv-event.after { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.tableview .tv-event.span { box-shadow: inset 3px 0 0 var(--accent-strong); }
+.tableview .tv-event.span.before { box-shadow: none; }
+.tableview .tv-more { align-self: start; z-index: 1; margin: 0 4px; padding: 0 5px; color: var(--muted); font-size: 11.5px; line-height: 18px; text-align: left; white-space: nowrap; overflow: hidden; }
+.tableview .tv-undated { margin-top: 10px; font-size: 13px; }
+.tableview .tv-undated summary { color: var(--muted); cursor: pointer; }
+.tableview .tv-undated-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+.tableview .tv-undated-list .tv-event { margin: 0; max-width: 260px; }
+
+/* ---------- Zaman çizelgesi ---------- */
+.tableview .tv-zoom { margin: 0 auto 0 10px; }
+.tableview .tv-tl-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: 8px; --label: 190px; }
+.tableview .tv-tl-scroll.drop { border-color: var(--accent); }
+.tableview .tv-tl { width: calc(var(--label) + var(--w)); min-width: 100%; }
+.tableview .tv-tl-head { position: sticky; top: 0; z-index: 4; display: flex; background: var(--bg-side); border-bottom: 1px solid var(--border); }
+.tableview .tv-tl-corner { position: sticky; left: 0; z-index: 1; flex: 0 0 var(--label); background: var(--bg-side); border-right: 1px solid var(--border); }
+.tableview .tv-tl-ticks { flex: 1; min-width: 0; }
+.tableview .tv-tl-top, .tableview .tv-tl-bottom { position: relative; height: 22px; overflow: clip; }
+.tableview .tv-tick { position: absolute; top: 0; height: 100%; border-left: 1px solid var(--border); color: var(--muted); font-size: 11px; line-height: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tableview .tv-tick span { display: inline-block; position: sticky; left: var(--label); padding: 0 5px; }
+.tableview .tv-tl-top .tv-tick { color: var(--text); font-weight: 600; }
+.tableview .tv-tl-bottom .tv-tick span { position: static; }
+.tableview .tv-tick.today span { color: var(--accent); font-weight: 700; }
+.tableview .tv-tl-body { position: relative; min-height: 60px; }
+.tableview .tv-tl-lines { position: absolute; inset: 0 0 0 var(--label); pointer-events: none; }
+.tableview .tv-tl-lines > * { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border); }
+.tableview .tv-tl-lines > i { opacity: 0.6; }
+.tableview .tv-tl-lines > .weekend { background: var(--bg-hover); }
+.tableview .tv-tl-lines > b { border-left: 2px solid var(--danger); opacity: 0.65; }
+.tableview .tv-tl-row { display: flex; min-height: 32px; }
+.tableview .tv-tl-row:hover { background: var(--bg-hover); }
+.tableview .tv-tl-label { position: sticky; left: 0; z-index: 3; flex: 0 0 var(--label); display: flex; align-items: center; gap: 6px; padding: 3px 10px; background: var(--bg); border-right: 1px solid var(--border); font-size: 13px; min-width: 0; }
+.tableview .tv-tl-label a.tv-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tableview .tv-tl-jump { margin-left: auto; padding: 0 6px; color: var(--accent); }
+.tableview .tv-tl-track { position: relative; flex: 1; min-width: 0; }
+.tableview .tv-tl-group { height: 26px; background: var(--bg-hover); }
+.tableview .tv-tl-group-label { position: sticky; left: 0; display: inline-block; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.tableview .tv-tl-empty { position: sticky; left: 0; width: min(100%, 640px); padding: 18px; color: var(--muted); text-align: center; }
+.tableview .tv-bar { position: absolute; top: 6px; height: 20px; border-radius: 5px; background: var(--accent-strong); color: #fff; font-size: 11px; line-height: 20px; cursor: pointer; z-index: 1; }
+.tableview .tv-bar.movable { cursor: grab; }
+.tableview .tv-bar.swapped { background: var(--danger); }
+.tableview .tv-bar.dragging { opacity: 0.9; z-index: 2; }
+.tableview .tv-bar.dragging .tv-bar-text { visibility: hidden; }
+.tableview .tv-bar-text { display: block; padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tableview .tv-grip { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; border-radius: 5px; touch-action: none; }
+.tableview .tv-grip.start { left: -2px; }
+.tableview .tv-grip.end { right: -2px; }
+.tableview .tv-bar:hover .tv-grip, .tableview .tv-bar:focus-visible .tv-grip { background: rgba(255, 255, 255, 0.45); }
+.tableview .tv-bar-tip { position: absolute; left: 0; top: calc(100% + 4px); padding: 2px 8px; border-radius: 5px; background: var(--text); color: var(--bg); font-size: 11.5px; line-height: 18px; white-space: nowrap; pointer-events: none; z-index: 6; }
+
+@media (max-width: 700px) {
+  .tableview .tv-tl-scroll { --label: 116px; }
+  .tableview .tv-tl-label { padding: 3px 6px; font-size: 12px; }
+  .tableview .tv-event { margin: 0 1px 3px; padding: 0 3px; font-size: 11px; }
+  .tableview .tv-event-time { display: none; }
+  .tableview .tv-day { padding: 3px 2px; }
+  .tableview .tv-more { margin: 0 1px; padding: 0 2px; font-size: 10.5px; }
+}
+@media (pointer: coarse) {
+  .tableview .tv-grip { width: 16px; }
+  .tableview .tv-tl-row { min-height: 38px; }
+}
+
+/* ---------- Durağan çıktı (web sitesi, PDF) ---------- */
+.tv-static .tv-day, .tv-static .tv-bar { cursor: default; }
+.tv-static .tv-day:hover { background: none; }
+.tv-static .tv-col-list { max-height: none; overflow: visible; }
+.tableview .tv-static .tv-cal { margin-bottom: 18px; break-inside: avoid; }
+.tableview .tv-static .tv-nav-title { margin: 0 0 6px; }
+.tableview .tv-static .tv-week { min-height: 62px; grid-template-rows: 24px repeat(var(--lanes, 0), 23px) minmax(4px, 1fr); }
+.tableview .tv-static.tv-tl-scroll { max-height: none; --label: 30%; }
+.tableview .tv-static .tv-tl { width: 100%; }
+.tableview .tv-static .tv-tick span { position: static; }
+.tableview .tv-static .tv-tl-label { position: static; flex-direction: column; align-items: flex-start; gap: 0; background: none; }
+.tableview .tv-static .tv-tl-label a.tv-file { max-width: 100%; }
+.tableview .tv-tl-dates { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.tableview .tv-static .tv-tl-row { min-height: 38px; break-inside: avoid; }
+.tableview .tv-static .tv-bar { top: 9px; min-width: 4px; }
+
+/* Kâğıtta yatay kaydırma yoktur: pano sütunları alt satıra geçer. */
+#print-root .tableview .tv-board { flex-wrap: wrap; overflow: visible; }
+#print-root .tableview .tv-col { flex: 1 1 150px; }
+#print-root .tableview .tv-card { break-inside: avoid; }
+#print-root .tableview img.tv-cover { max-width: none; }
+#print-root .tableview .tv-tl-scroll { overflow: visible; }
+#print-root .tableview a { text-decoration: none; }
