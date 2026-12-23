@@ -1,6 +1,6 @@
 {
   "name": "defter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Kişisel kullanım için Markdown tabanlı, bağlantılı not uygulaması",
   "private": true,
   "type": "module",

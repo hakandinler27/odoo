@@ -218,6 +218,9 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   daraltır. Yazmadan önce her notta neyin değişeceği gösterilir ve notlar tek tek çıkarılabilir.
 - **Ayarlar** (Ctrl+,): tema, vurgu rengi, yazı tipi ve boyutu, satır genişliği, satır numaraları,
   yazım denetimi, otomatik kaydetme süresi, ek/şablon/günlük klasörleri ve günlük not biçimi.
+- **Dil:** Türkçe ve İngilizce arayüz (Ayarlar → Görünüm → Dil / Language). Dil değişince pencere yenilenir; notlar,
+  klasör adları ve dosya biçimleri değişmez. ` ```tablo ` ve ` ```görevler ` bloklarının İngilizce karşılıkları
+  (` ```table-view `, ` ```tasks `, `view: board`…) ile `#card` / `#flashcard` etiketleri her iki dilde de geçerlidir.
 - **Özelleştirilebilir kısayollar:** Ayarlar → Kısayollar'da her komutun (eklenti komutları dahil)
   kısayolu değiştirilebilir; çakışmalar gösterilir.
 - **CSS parçacıkları:** `.defter/snippets/*.css` dosyaları Ayarlar → CSS parçacıkları'ndan açılıp
@@ -831,6 +834,8 @@ src/pdfview.ts         PDF görüntüleyici (PDF.js; gerekince yüklenir): seçi
 src/pdfnotes.ts        PDF'in vurgu notunu bulma, oluşturma, düzenleme, birlikte taşıma
 src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları, ağaç araçları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
+shared/i18n.js, shared/i18n/en/*  Arayüz dili: `L('Türkçe metin')` ve İngilizce sözlük; `node scripts/i18n-scan.js` eksikleri listeler
+src/i18n.ts            Dil değiştirme, index.html metinlerinin çevirisi
 shared/gitsync.js      Git eşitleme: adres doğrulama, durum ayrıştırma, iletiler
 electron/gitsync.js    Git eşitleme: git'i çalıştırma, birleştirme, çakışma çözümü
 src/gitsync.ts         Git eşitleme arayüzü (düğme, çakışma penceresi, ayarlar bölümü)

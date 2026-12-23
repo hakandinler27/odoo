@@ -7,14 +7,17 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Sürüm depo kökündeki package.json'dan gelir (0.2.0 -> kod 200); sonraki APK hep daha yüksek kodla kurulur.
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../../package.json')).version.tokenize('.').collect { it.toInteger() }
+
 android {
     namespace = "local.defter.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "local.defter.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersion[0] * 10000 + appVersion[1] * 100 + appVersion[2]
+        versionName appVersion.join(".")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
