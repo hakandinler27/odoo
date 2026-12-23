@@ -2,6 +2,7 @@
 // Pencereler ve menüler Defter'in kendi pencere/menü altyapısıyla açılır; sınıf adları Obsidian'ınkilerle aynıdır
 // ki eklentilerin styles.css'i ve obsidian.css'teki eşlemeler tutsun.
 import { moment } from '../../shared/obsidian/moment.js';
+import { L } from '../i18n';
 import { contextMenu, openModal } from '../ui';
 import { Component, safely } from './events';
 import { setIcon } from './icons';
@@ -69,7 +70,7 @@ export class Scope {
     for (const h of this.handlers) {
       if (h.key != null && h.key.toLowerCase() !== e.key.toLowerCase()) continue;
       if (h.modifiers != null && normMods(h.modifiers) !== modsOf(e)) continue;
-      if (safely('kısayol', () => h.func(e, { modifiers: modsOf(e), key: e.key })) === false) {
+      if (safely(L('kısayol'), () => h.func(e, { modifiers: modsOf(e), key: e.key })) === false) {
         e.preventDefault();
         return true;
       }
@@ -232,7 +233,7 @@ export const renderResults = (target: HTMLElement, text: string, result: { match
 export abstract class SuggestModal<T> extends Modal {
   inputEl: HTMLInputElement;
   resultContainerEl: HTMLElement;
-  emptyStateText = 'Eşleşme yok';
+  emptyStateText = L('Eşleşme yok');
   limit = 100;
   private instructionsEl: HTMLElement;
   private items: T[] = [];
@@ -404,7 +405,7 @@ export class Menu extends Component {
   }
   addItem(cb: (item: MenuItem) => unknown) {
     const item = new MenuItem();
-    safely('menü öğesi', () => cb(item));
+    safely(L('menü öğesi'), () => cb(item));
     this.items.push(item);
     return this;
   }
@@ -433,8 +434,8 @@ export class Menu extends Component {
               label: (it.checked ? '✓ ' : '') + it.title,
               danger: it.warning,
               run: () => {
-                if (!it.disabled && !it.isLabel) safely('menü', () => it.callback?.(evt ?? fake));
-                safely('menü', () => this.hideCallback?.());
+                if (!it.disabled && !it.isLabel) safely(L('menü'), () => it.callback?.(evt ?? fake));
+                safely(L('menü'), () => this.hideCallback?.());
               },
             }
           : null,
@@ -501,7 +502,7 @@ export class AbstractTextComponent<E extends HTMLInputElement | HTMLTextAreaElem
     return this;
   }
   onChanged() {
-    safely('ayar değişikliği', () => this.changeCallback?.(this.getValue()));
+    safely(L('ayar değişikliği'), () => this.changeCallback?.(this.getValue()));
   }
   onChange(callback: (value: string) => unknown) {
     this.changeCallback = callback;
@@ -602,7 +603,7 @@ export class ToggleComponent extends ValueComponent<boolean> {
   }
   onClick() {
     this.toggleEl.classList.toggle('is-enabled', this.input.checked);
-    safely('ayar değişikliği', () => this.changeCallback?.(this.input.checked));
+    safely(L('ayar değişikliği'), () => this.changeCallback?.(this.input.checked));
   }
   onChange(callback: (value: boolean) => unknown) {
     this.changeCallback = callback;
@@ -616,7 +617,7 @@ export class DropdownComponent extends ValueComponent<string> {
   constructor(containerEl: HTMLElement) {
     super();
     this.selectEl = el('select', 'dropdown', containerEl);
-    this.selectEl.addEventListener('change', () => safely('ayar değişikliği', () => this.changeCallback?.(this.selectEl.value)));
+    this.selectEl.addEventListener('change', () => safely(L('ayar değişikliği'), () => this.changeCallback?.(this.selectEl.value)));
   }
   setDisabled(disabled: boolean) {
     super.setDisabled(disabled);
@@ -654,7 +655,7 @@ export class SliderComponent extends ValueComponent<number> {
     super();
     this.sliderEl = el('input', 'slider', containerEl);
     this.sliderEl.type = 'range';
-    const fire = () => safely('ayar değişikliği', () => this.changeCallback?.(this.getValue()));
+    const fire = () => safely(L('ayar değişikliği'), () => this.changeCallback?.(this.getValue()));
     this.sliderEl.addEventListener('input', () => {
       this.showTooltip();
       if (this.instant) fire();
@@ -742,7 +743,7 @@ export class ButtonComponent extends BaseComponent {
     return this;
   }
   onClick(callback: (evt: MouseEvent) => unknown) {
-    this.buttonEl.addEventListener('click', (e) => safely('düğme', () => callback(e)));
+    this.buttonEl.addEventListener('click', (e) => safely(L('düğme'), () => callback(e)));
     return this;
   }
 }
@@ -770,7 +771,7 @@ export class ExtraButtonComponent extends BaseComponent {
     return this;
   }
   onClick(callback: () => unknown) {
-    this.extraSettingsEl.addEventListener('click', () => !this.disabled && safely('düğme', callback));
+    this.extraSettingsEl.addEventListener('click', () => !this.disabled && safely(L('düğme'), callback));
     return this;
   }
 }
@@ -783,7 +784,7 @@ export class ColorComponent extends ValueComponent<string> {
     super();
     this.colorPickerEl = el('input', '', containerEl);
     this.colorPickerEl.type = 'color';
-    this.colorPickerEl.addEventListener('input', () => safely('ayar değişikliği', () => this.changeCallback?.(this.getValue())));
+    this.colorPickerEl.addEventListener('input', () => safely(L('ayar değişikliği'), () => this.changeCallback?.(this.getValue())));
   }
   setDisabled(disabled: boolean) {
     super.setDisabled(disabled);
@@ -867,7 +868,7 @@ export class Setting {
   }
   private add<C extends BaseComponent>(component: C, cb?: (component: C) => unknown) {
     this.components.push(component);
-    if (cb) safely('ayar bileşeni', () => cb(component));
+    if (cb) safely(L('ayar bileşeni'), () => cb(component));
     return this;
   }
   addButton(cb: (c: ButtonComponent) => unknown) {
@@ -940,8 +941,8 @@ export function openSettingTab(tab: SettingTab, title: string) {
   modal.modalEl.classList.add('mod-settings');
   modal.setTitle(title);
   modal.contentEl.append(tab.containerEl);
-  modal.onClose = () => void safely('ayar sekmesi', () => tab.hide());
+  modal.onClose = () => void safely(L('ayar sekmesi'), () => tab.hide());
   modal.open();
-  safely('ayar sekmesi', () => tab.display());
+  safely(L('ayar sekmesi'), () => tab.display());
   return modal;
 }

@@ -1,6 +1,6 @@
 // Ayarlar: uygulama genelindeki tercihler (localStorage), özelleştirilebilir kısayollar,
 // kasadaki CSS parçacıkları ve bunların düzenlendiği pencere.
-import { changeLanguage, lang, LANGUAGES } from './i18n';
+import { changeLanguage, L, lang, LANGUAGES, locale } from './i18n';
 import {
   assign,
   buildTable,
@@ -81,8 +81,9 @@ export const DEFAULTS: Prefs = {
   autosaveDelay: 400,
   lockMinutes: 5,
   attachmentDir: 'Ekler',
-  templateDir: 'Şablonlar',
-  dailyDir: 'Günlük',
+  // Klasör adları kasada saklanır, dille değişmez.
+  templateDir: 'Şablonlar', // i18n-ignore
+  dailyDir: 'Günlük', // i18n-ignore
   dailyFormat: 'YYYY-MM-DD',
   reminders: true,
   weekNumbers: false,
@@ -233,14 +234,14 @@ function setTheme(theme: Theme) {
 }
 
 const ACCENTS: [string, string][] = [
-  ['', 'Mor (varsayılan)'],
-  ['#3b82f6', 'Mavi'],
-  ['#0d9488', 'Turkuaz'],
-  ['#16a34a', 'Yeşil'],
-  ['#d97706', 'Kehribar'],
-  ['#ea580c', 'Turuncu'],
-  ['#dc2626', 'Kırmızı'],
-  ['#db2777', 'Pembe'],
+  ['', L('Mor (varsayılan)')],
+  ['#3b82f6', L('Mavi')],
+  ['#0d9488', L('Turkuaz')],
+  ['#16a34a', L('Yeşil')],
+  ['#d97706', L('Kehribar')],
+  ['#ea580c', L('Turuncu')],
+  ['#dc2626', L('Kırmızı')],
+  ['#db2777', L('Pembe')],
 ];
 const DEFAULT_ACCENT = '#6a56e8';
 const FONTS: Record<Prefs['fontFamily'], string> = {
@@ -306,14 +307,14 @@ export const keyHint = (id: string) => keysOf(id)[0] ?? '';
 
 /** Düğme ipuçlarındaki ve boş ekrandaki kısayol yazılarını geçerli atamalara göre yeniler. */
 const HINTED: [string, string, string][] = [
-  ['new-note', 'new', 'Yeni not'],
-  ['daily', 'daily', 'Bugünün notu'],
-  ['graph-btn', 'graph', 'Graf görünümü'],
-  ['switch-btn', 'switch', 'Hızlı geçiş'],
-  ['tab-new', 'tab', 'Yeni sekme'],
-  ['nav-back', 'back', 'Geri'],
-  ['nav-fwd', 'forward', 'İleri'],
-  ['settings-btn', 'settings', 'Ayarlar'],
+  ['new-note', 'new', L('Yeni not')],
+  ['daily', 'daily', L('Bugünün notu')],
+  ['graph-btn', 'graph', L('Graf görünümü')],
+  ['switch-btn', 'switch', L('Hızlı geçiş')],
+  ['tab-new', 'tab', L('Yeni sekme')],
+  ['nav-back', 'back', L('Geri')],
+  ['nav-fwd', 'forward', L('İleri')],
+  ['settings-btn', 'settings', L('Ayarlar')],
 ];
 function refreshHints() {
   for (const [elId, cmd, title] of HINTED) {
@@ -373,12 +374,12 @@ export function initSettings(appHost: SettingsHost) {
 
 type SectionId = 'appearance' | 'editor' | 'hotkeys' | 'snippets' | 'sync' | 'about';
 const SECTIONS: [SectionId, string][] = [
-  ['appearance', 'Görünüm'],
-  ['editor', 'Editör'],
-  ['hotkeys', 'Kısayollar'],
-  ['snippets', 'CSS parçacıkları'],
-  ['sync', 'Eşitleme'],
-  ['about', 'Hakkında / Güncelleme'],
+  ['appearance', L('Görünüm@@ayarlar')],
+  ['editor', L('Editör')],
+  ['hotkeys', L('Kısayollar')],
+  ['snippets', L('CSS parçacıkları')],
+  ['sync', L('Eşitleme')],
+  ['about', L('Hakkında / Güncelleme')],
 ];
 let lastSection: SectionId = 'appearance';
 
@@ -467,7 +468,7 @@ function appearanceSection(redraw: () => void): HTMLElement[] {
     swatches.append(btn);
   }
   const isCustom = !!current.accent && !ACCENTS.some(([c]) => c === current.accent);
-  const picker = h('input', { type: 'color', value: current.accent || DEFAULT_ACCENT, title: 'Özel renk', ariaLabel: 'Özel vurgu rengi' });
+  const picker = h('input', { type: 'color', value: current.accent || DEFAULT_ACCENT, title: L('Özel renk'), ariaLabel: L('Özel vurgu rengi') });
   picker.classList.toggle('active', isCustom);
   picker.oninput = () => {
     update({ accent: picker.value });
@@ -476,41 +477,41 @@ function appearanceSection(redraw: () => void): HTMLElement[] {
   };
   swatches.append(picker);
 
-  const fontName = h('input', { value: current.fontCustom, spellcheck: false, placeholder: 'Yazı tipi adı, ör. Inter', ariaLabel: 'Özel yazı tipi adı' });
+  const fontName = h('input', { value: current.fontCustom, spellcheck: false, placeholder: L('Yazı tipi adı, ör. Inter'), ariaLabel: L('Özel yazı tipi adı') });
   fontName.onchange = () => update({ fontCustom: fontName.value });
   fontName.onkeydown = (e) => e.key === 'Enter' && fontName.blur();
 
-  const width = slider('lineWidth', 480, 1400, 20, 'Satır genişliği', !current.readable);
+  const width = slider('lineWidth', 480, 1400, 20, L('Satır genişliği'), !current.readable);
 
   return [
     // Adlar bilerek iki dilde: yanlış dili seçen de satırı bulabilsin.
-    setting('Dil / Language', 'Menüler, ayarlar ve iletiler. Notların ve klasör adların değişmez.', select(lang(), LANGUAGES as [string, string][], (next) => void changeLanguage(next, () => host!.save()), 'Dil / Language')),
+    setting('Dil / Language', L('Menüler, ayarlar ve iletiler. Notların ve klasör adların değişmez.'), select(lang(), LANGUAGES as [string, string][], (next) => void changeLanguage(next, () => host!.save()), 'Dil / Language')),
     setting(
-      'Tema',
-      'Sistem seçiliyken işletim sisteminin açık / koyu ayarı izlenir.',
-      segmented<Theme>(getTheme(), [['system', 'Sistem'], ['light', 'Açık'], ['dark', 'Koyu']], setTheme),
+      L('Tema'),
+      L('Sistem seçiliyken işletim sisteminin açık / koyu ayarı izlenir.'),
+      segmented<Theme>(getTheme(), [['system', L('Sistem')], ['light', L('Açık@@tema')], ['dark', L('Koyu@@tema')]], setTheme),
     ),
-    setting('Vurgu rengi', 'Bağlantılar, etiketler, seçili öğeler ve düğmeler bu rengi kullanır.', swatches),
-    setting('Arayüz yazı boyutu', 'Paneller, sekmeler ve menüler.', ...slider('uiFontSize', 12, 18, 0.5, 'Arayüz yazı boyutu')),
-    setting('Not yazı boyutu', 'Editör ve okuma görünümü.', ...slider('fontSize', 12, 24, 0.5, 'Not yazı boyutu')),
+    setting(L('Vurgu rengi'), L('Bağlantılar, etiketler, seçili öğeler ve düğmeler bu rengi kullanır.'), swatches),
+    setting(L('Arayüz yazı boyutu'), L('Paneller, sekmeler ve menüler.'), ...slider('uiFontSize', 12, 18, 0.5, L('Arayüz yazı boyutu'))),
+    setting(L('Not yazı boyutu'), L('Editör ve okuma görünümü.'), ...slider('fontSize', 12, 24, 0.5, L('Not yazı boyutu'))),
     setting(
-      'Not yazı tipi',
-      current.fontFamily === 'custom' ? 'Bilgisayarında kurulu bir yazı tipinin adını yaz; birden fazlaysa virgülle ayır.' : 'Editör ve okuma görünümünde kullanılır.',
+      L('Not yazı tipi'),
+      current.fontFamily === 'custom' ? L('Bilgisayarında kurulu bir yazı tipinin adını yaz; birden fazlaysa virgülle ayır.') : L('Editör ve okuma görünümünde kullanılır.'),
       select(
         current.fontFamily,
-        [['system', 'Sistem varsayılanı'], ['serif', 'Serif'], ['mono', 'Eş aralıklı'], ['custom', 'Özel…']],
+        [['system', L('Sistem varsayılanı')], ['serif', 'Serif'], ['mono', L('Eş aralıklı')], ['custom', L('Özel…')]],
         (fontFamily) => (update({ fontFamily }), redraw()),
-        'Not yazı tipi',
+        L('Not yazı tipi'),
       ),
       current.fontFamily === 'custom' && fontName,
     ),
     setting(
-      'Okunabilir satır genişliği',
-      'Geniş pencerede satırlar ortalanır ve aşağıdaki genişliği geçmez. Kapalıyken metin bölmeyi doldurur.',
-      toggle('readable', 'Okunabilir satır genişliği', () => (width[0].disabled = !current.readable)),
+      L('Okunabilir satır genişliği'),
+      L('Geniş pencerede satırlar ortalanır ve aşağıdaki genişliği geçmez. Kapalıyken metin bölmeyi doldurur.'),
+      toggle('readable', L('Okunabilir satır genişliği'), () => (width[0].disabled = !current.readable)),
     ),
-    setting('Satır genişliği', 'Editör ve okuma görünümü için en fazla metin genişliği.', ...width),
-    resetButton('Görünümü varsayılana döndür', () => {
+    setting(L('Satır genişliği'), L('Editör ve okuma görünümü için en fazla metin genişliği.'), ...width),
+    resetButton(L('Görünümü varsayılana döndür'), () => {
       const { accent, uiFontSize, fontSize, fontFamily, fontCustom, readable, lineWidth } = DEFAULTS;
       update({ accent, uiFontSize, fontSize, fontFamily, fontCustom, readable, lineWidth });
       setTheme('system');
@@ -520,56 +521,56 @@ function appearanceSection(redraw: () => void): HTMLElement[] {
 }
 
 function editorSection(redraw: () => void): HTMLElement[] {
-  const delay = h('input', { type: 'number', min: '100', max: '60000', step: '100', value: String(current.autosaveDelay), ariaLabel: 'Otomatik kaydetme gecikmesi' });
+  const delay = h('input', { type: 'number', min: '100', max: '60000', step: '100', value: String(current.autosaveDelay), ariaLabel: L('Otomatik kaydetme gecikmesi') });
   delay.onchange = () => {
     update({ autosaveDelay: Number(delay.value) || DEFAULTS.autosaveDelay });
     delay.value = String(current.autosaveDelay);
   };
-  const invalid = 'Geçersiz klasör adı: nokta ile başlayamaz ve \\ : * ? " < > | # ^ [ ] içeremez.';
-  const moved = 'Var olan dosyalar taşınmaz; yalnız bundan sonrası için geçerlidir.';
+  const invalid = L('Geçersiz klasör adı: nokta ile başlayamaz ve \\ : * ? " < > | # ^ [ ] içeremez.');
+  const moved = L('Var olan dosyalar taşınmaz; yalnız bundan sonrası için geçerlidir.');
   return [
     setting(
-      'Başlangıç görünümü',
-      'Uygulama açıldığında kullanılacak görünüm.',
+      L('Başlangıç görünümü'),
+      L('Uygulama açıldığında kullanılacak görünüm.'),
       select(
         current.defaultMode,
-        [['last', 'Son kullanılan'], ['live', 'Canlı önizleme'], ['edit', 'Kaynak'], ['split', 'Bölünmüş'], ['preview', 'Oku']],
+        [['last', L('Son kullanılan')], ['live', L('Canlı önizleme')], ['edit', L('Kaynak')], ['split', L('Bölünmüş')], ['preview', L('Oku@@görünüm')]],
         (defaultMode) => update({ defaultMode }),
-        'Başlangıç görünümü',
+        L('Başlangıç görünümü'),
       ),
     ),
-    setting('Yazım denetimi', 'Türkçe ve İngilizce: yanlış yazılan kelimelerin altı çizilir, sağ tık öneri gösterir. Sözlükler gerekirse internetten bir kez iner.', toggle('spellcheck', 'Yazım denetimi')),
-    setting('Yapıştırılan web içeriğini Markdown yap', 'Tarayıcıdan kopyalanan biçimli metin Markdown olarak yapıştırılır. Ctrl+Shift+V her zaman düz metin yapıştırır.', toggle('pasteMarkdown', 'Yapıştırılan web içeriğini Markdown yap')),
-    setting('Satır numaraları', 'Kaynak ve Bölünmüş görünümde satır numaralarını gösterir.', toggle('lineNumbers', 'Satır numaraları')),
-    setting('Eğik çizgi menüsü', 'Satır başında ya da boşluktan sonra / yazınca blok ekleme menüsü açılır.', toggle('slashMenu', 'Eğik çizgi menüsü')),
+    setting(L('Yazım denetimi'), L('Türkçe ve İngilizce: yanlış yazılan kelimelerin altı çizilir, sağ tık öneri gösterir. Sözlükler gerekirse internetten bir kez iner.'), toggle('spellcheck', L('Yazım denetimi'))),
+    setting(L('Yapıştırılan web içeriğini Markdown yap'), L('Tarayıcıdan kopyalanan biçimli metin Markdown olarak yapıştırılır. Ctrl+Shift+V her zaman düz metin yapıştırır.'), toggle('pasteMarkdown', L('Yapıştırılan web içeriğini Markdown yap'))),
+    setting(L('Satır numaraları'), L('Kaynak ve Bölünmüş görünümde satır numaralarını gösterir.'), toggle('lineNumbers', L('Satır numaraları'))),
+    setting(L('Eğik çizgi menüsü'), L('Satır başında ya da boşluktan sonra / yazınca blok ekleme menüsü açılır.'), toggle('slashMenu', L('Eğik çizgi menüsü'))),
     ...(document.documentElement.classList.contains('mobile')
       ? []
       : [
-          setting('Blok tutamacı', 'Bloğun soluna gelince beliren tutamak: sürükleyerek taşı, tıklayarak menüsünü aç.', toggle('blockHandle', 'Blok tutamacı')),
-          setting('Seçim çubuğu', 'Canlı önizlemede metin seçince biçim düğmeleri gösterilir.', toggle('selectionToolbar', 'Seçim çubuğu')),
+          setting(L('Blok tutamacı'), L('Bloğun soluna gelince beliren tutamak: sürükleyerek taşı, tıklayarak menüsünü aç.'), toggle('blockHandle', L('Blok tutamacı'))),
+          setting(L('Seçim çubuğu'), L('Canlı önizlemede metin seçince biçim düğmeleri gösterilir.'), toggle('selectionToolbar', L('Seçim çubuğu'))),
         ]),
-    setting('Odak modu', 'Yalnız imlecin olduğu paragraf parlak kalır, paneller gizlenir.', toggle('focusMode', 'Odak modu')),
-    setting('Daktilo kaydırması', 'Yazarken imlecin satırı ekranın ortasında tutulur.', toggle('typewriter', 'Daktilo kaydırması')),
-    setting('Otomatik kaydetme gecikmesi', 'Yazmayı bıraktıktan kaç milisaniye sonra kaydedilsin (100–60000).', delay, h('span', { className: 'value' }, 'ms')),
+    setting(L('Odak modu'), L('Yalnız imlecin olduğu paragraf parlak kalır, paneller gizlenir.'), toggle('focusMode', L('Odak modu'))),
+    setting(L('Daktilo kaydırması'), L('Yazarken imlecin satırı ekranın ortasında tutulur.'), toggle('typewriter', L('Daktilo kaydırması'))),
+    setting('Otomatik kaydetme gecikmesi', L('Yazmayı bıraktıktan kaç milisaniye sonra kaydedilsin (100–60000).'), delay, h('span', { className: 'value' }, 'ms')),
     setting(
-      'Şifreli notları kilitle',
-      'Bu süre boyunca hiçbir şey yapılmazsa açık şifreli notlar kaydedilip kilitlenir.',
-      select(String(current.lockMinutes), [['1', '1 dakika'], ['5', '5 dakika'], ['15', '15 dakika'], ['60', '1 saat']], (v) => update({ lockMinutes: Number(v) }), 'Şifreli notları kilitleme süresi'),
+      L('Şifreli notları kilitle'),
+      L('Bu süre boyunca hiçbir şey yapılmazsa açık şifreli notlar kaydedilip kilitlenir.'),
+      select(String(current.lockMinutes), [['1', L('1 dakika')], ['5', L('5 dakika')], ['15', L('15 dakika')], ['60', L('1 saat')]], (v) => update({ lockMinutes: Number(v) }), L('Şifreli notları kilitleme süresi')),
     ),
-    textSetting('Ekler klasörü', `Yapıştırılan ve bırakılan görseller ile PDF'ler buraya kaydedilir. ${moved}`, 'attachmentDir', cleanDir, invalid),
-    textSetting('Şablonlar klasörü', '“Şablon ekle” ve “Şablondan yeni not” bu klasördeki notları listeler.', 'templateDir', cleanDir, invalid),
-    textSetting('Günlük notlar klasörü', `Bugünün notu burada oluşturulur. ${moved}`, 'dailyDir', cleanDir, invalid),
+    textSetting(L('Ekler klasörü'), L('Yapıştırılan ve bırakılan görseller ile PDF\'ler buraya kaydedilir.') + ' ' + moved, 'attachmentDir', cleanDir, invalid),
+    textSetting(L('Şablonlar klasörü'), L('“Şablon ekle” ve “Şablondan yeni not” bu klasördeki notları listeler.'), 'templateDir', cleanDir, invalid),
+    textSetting(L('Günlük notlar klasörü'), L('Bugünün notu burada oluşturulur.') + ' ' + moved, 'dailyDir', cleanDir, invalid),
     textSetting(
-      'Günlük not adı biçimi',
-      'YYYY yıl, MM ay, DD gün (YY, M, D kısa yazımlar). Alt klasör için / kullanılabilir: YYYY/MM/DD.',
+      L('Günlük not adı biçimi'),
+      L('YYYY yıl, MM ay, DD gün (YY, M, D kısa yazımlar). Alt klasör için / kullanılabilir: YYYY/MM/DD.'),
       'dailyFormat',
       cleanDateFormat,
-      'Biçim en az bir tarih parçası içermeli ve geçerli bir dosya adı üretmeli.',
-      () => `Bugün: ${current.dailyDir}/${dailyName()}.md`,
+      L('Biçim en az bir tarih parçası içermeli ve geçerli bir dosya adı üretmeli.'),
+      () => L`Bugün: ${current.dailyDir}/${dailyName()}.md`,
     ),
-    setting('Takvimde hafta numaraları', 'Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.', toggle('weekNumbers', 'Takvimde hafta numaraları')),
-    setting('Görev hatırlatmaları', '⏰ tarihi gelen görevler, uygulama açıkken bildirilir.', toggle('reminders', 'Görev hatırlatmaları')),
-    resetButton('Editör ayarlarını varsayılana döndür', () => {
+    setting(L('Takvimde hafta numaraları'), L('Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.'), toggle('weekNumbers', L('Takvimde hafta numaraları'))),
+    setting(L('Görev hatırlatmaları'), L('⏰ tarihi gelen görevler, uygulama açıkken bildirilir.'), toggle('reminders', L('Görev hatırlatmaları'))),
+    resetButton(L('Editör ayarlarını varsayılana döndür'), () => {
       const { defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
       update({ defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
       redraw();
@@ -579,10 +580,10 @@ function editorSection(redraw: () => void): HTMLElement[] {
 
 function hotkeySection(): HTMLElement[] {
   let recording: string | null = null;
-  const filter = h('input', { type: 'search', placeholder: 'Komut ya da kısayol ara…', spellcheck: false, ariaLabel: 'Kısayollarda ara' });
+  const filter = h('input', { type: 'search', placeholder: L('Komut ya da kısayol ara…'), spellcheck: false, ariaLabel: L('Kısayollarda ara') });
   const list = h('div', { className: 'hotkey-list' });
   const count = h('span', { className: 'desc' });
-  const resetAll = h('button', { className: 'subtle' }, 'Tümünü sıfırla');
+  const resetAll = h('button', { className: 'subtle' }, L('Tümünü sıfırla'));
   resetAll.prepend(icon('reset', 13));
   resetAll.onclick = () => save({});
 
@@ -599,19 +600,19 @@ function hotkeySection(): HTMLElement[] {
     const bindings = table();
     const label = (id: string) => all.find((c) => c.id === id)?.label ?? id;
     const custom = bindings.filter((b) => b.custom).length;
-    count.textContent = custom ? `${custom} özel atama` : 'Tümü varsayılan';
+    count.textContent = custom ? L`${custom} özel atama` : L('Tümü varsayılan');
     resetAll.disabled = !Object.keys(current.hotkeys).length;
-    const q = filter.value.trim().toLocaleLowerCase('tr');
+    const q = filter.value.trim().toLocaleLowerCase(locale());
     const rows = all
       .map((cmd) => ({ cmd, binding: bindings.find((b) => b.id === cmd.id)! }))
-      .filter(({ cmd, binding }) => !q || cmd.label.toLocaleLowerCase('tr').includes(q) || binding.keys.some((k) => formatKeys(k).toLowerCase().includes(q)))
+      .filter(({ cmd, binding }) => !q || cmd.label.toLocaleLowerCase(locale()).includes(q) || binding.keys.some((k) => formatKeys(k).toLowerCase().includes(q)))
       .map(({ cmd, binding }) => {
         const message = h('div', { className: 'hotkey-msg' });
         // Çakışmalar her zaman gösterilir; editör tuşu uyarısı yalnız kullanıcının kendi atamaları için.
         const notes = binding.keys
           .flatMap((k) => [
-            ...conflictsFor(bindings, cmd.id, k).map((other) => `${formatKeys(k)}: “${label(other)}” ile çakışıyor`),
-            binding.custom && editorUse(k) ? `${formatKeys(k)}: “${editorUse(k)}” kısayolunun yerine geçer` : null,
+            ...conflictsFor(bindings, cmd.id, k).map((other) => L`${formatKeys(k)}: “${label(other)}” ile çakışıyor`),
+            binding.custom && editorUse(k) ? L`${formatKeys(k)}: “${editorUse(k)}” kısayolunun yerine geçer` : null,
           ])
           .filter(Boolean)
           .join(' · ');
@@ -621,12 +622,12 @@ function hotkeySection(): HTMLElement[] {
         const fill = () => {
           const active = recording === cmd.id;
           keyBtn.classList.toggle('recording', active);
-          keyBtn.title = active ? '' : 'Değiştirmek için tıkla';
+          keyBtn.title = active ? '' : L('Değiştirmek için tıkla');
           message.classList.remove('bad');
           message.textContent = notes;
-          if (active) keyBtn.replaceChildren('Tuşlara bas…');
-          else if (!binding.keys.length) keyBtn.replaceChildren(h('span', { className: 'none' }, 'Atanmamış'));
-          else keyBtn.replaceChildren(...binding.keys.flatMap((k, i) => [i ? h('span', { className: 'or' }, 'ya da') : '', h('span', { className: 'combo' }, ...kbds(k))]));
+          if (active) keyBtn.replaceChildren(L('Tuşlara bas…'));
+          else if (!binding.keys.length) keyBtn.replaceChildren(h('span', { className: 'none' }, L('Atanmamış')));
+          else keyBtn.replaceChildren(...binding.keys.flatMap((k, i) => [i ? h('span', { className: 'or' }, L('ya da')) : '', h('span', { className: 'combo' }, ...kbds(k))]));
         };
         fill();
         const finish = (keys: string | null) => {
@@ -662,27 +663,27 @@ function hotkeySection(): HTMLElement[] {
             message.classList.add('bad');
             message.textContent =
               problem === 'reserved'
-                ? `${formatKeys(combo)} “${RESERVED_KEYS[combo]}” için ayrılmış; başka bir kısayol dene.`
-                : 'Kısayol Ctrl ya da Alt içermeli (ya da bir F tuşu olmalı).';
+                ? L`${formatKeys(combo)} “${RESERVED_KEYS[combo]}” için ayrılmış; başka bir kısayol dene.`
+                : L('Kısayol Ctrl ya da Alt içermeli (ya da bir F tuşu olmalı).');
             return;
           }
           finish(combo);
         };
 
-        const clear = h('button', { className: 'icon-btn', title: 'Kısayolu kaldır', disabled: !binding.keys.length, onclick: () => set(cmd.id, '') });
+        const clear = h('button', { className: 'icon-btn', title: L('Kısayolu kaldır'), disabled: !binding.keys.length, onclick: () => set(cmd.id, '') });
         clear.append(icon('x', 13));
-        const reset = h('button', { className: 'icon-btn', title: 'Varsayılana döndür', disabled: !binding.custom, onclick: () => set(cmd.id, null) });
+        const reset = h('button', { className: 'icon-btn', title: L('Varsayılana döndür'), disabled: !binding.custom, onclick: () => set(cmd.id, null) });
         reset.append(icon('reset', 13));
         return h(
           'div',
           { className: 'hotkey-row' + (binding.custom ? ' custom' : '') + (notes ? ' conflict' : '') },
-          h('div', { className: 'info' }, h('div', { className: 'name' }, cmd.label, cmd.plugin ? h('span', { className: 'badge' }, 'eklenti') : null), message),
+          h('div', { className: 'info' }, h('div', { className: 'name' }, cmd.label, cmd.plugin ? h('span', { className: 'badge' }, L('eklenti')) : null), message),
           keyBtn,
           clear,
           reset,
         );
       });
-    list.replaceChildren(...(rows.length ? rows : [h('div', { className: 'tree-empty' }, 'Eşleşen komut yok.')]));
+    list.replaceChildren(...(rows.length ? rows : [h('div', { className: 'tree-empty' }, L('Eşleşen komut yok.'))]));
   }
   filter.oninput = draw;
   draw();
@@ -690,7 +691,7 @@ function hotkeySection(): HTMLElement[] {
     h(
       'div',
       { className: 'settings-note' },
-      'Kısayola tıkla ve yeni tuşlara bas. Esc vazgeçer, Backspace kısayolu kaldırır. Kopyala, yapıştır ve geri al gibi temel kısayollar değiştirilemez.',
+      L('Kısayola tıkla ve yeni tuşlara bas. Esc vazgeçer, Backspace kısayolu kaldırır. Kopyala, yapıştır ve geri al gibi temel kısayollar değiştirilemez.'),
     ),
     h('div', { className: 'hotkey-tools' }, filter, count, resetAll),
     list,
@@ -719,31 +720,31 @@ function snippetSection(): HTMLElement[] {
             return h(
               'label',
               { className: 'snippet-row', dataset: { snippet: snippet.name } },
-              h('div', { className: 'info' }, h('div', { className: 'name' }, snippet.name), h('div', { className: 'desc' }, `${snippet.name}.css · ${lines} satır`)),
+              h('div', { className: 'info' }, h('div', { className: 'name' }, snippet.name), h('div', { className: 'desc' }, L`${snippet.name}.css · ${lines} satır`)),
               box,
             );
           })
-        : [h('div', { className: 'tree-empty' }, 'Bu kasada CSS parçacığı yok. Klasörü açıp içine bir .css dosyası koy, sonra “Yeniden yükle” de.')]),
+        : [h('div', { className: 'tree-empty' }, L('Bu kasada CSS parçacığı yok. Klasörü açıp içine bir .css dosyası koy, sonra “Yeniden yükle” de.'))]),
     );
   };
   const reload = async (notify: boolean) => {
     list = await loadSnippets();
     draw();
-    if (notify) toast('CSS parçacıkları yeniden yüklendi');
+    if (notify) toast(L('CSS parçacıkları yeniden yüklendi'));
   };
   void reload(false);
   return [
     h(
       'div',
       { className: 'settings-note' },
-      'Parçacıklar bu kasadaki .defter/snippets klasöründe duran .css dosyalarıdır ve uygulamanın görünümünü değiştirir. Etkinleştirdiklerin bu kasa için hatırlanır. Yalnızca içeriğini bildiğin dosyaları etkinleştir.',
+      L('Parçacıklar bu kasadaki .defter/snippets klasöründe duran .css dosyalarıdır ve uygulamanın görünümünü değiştirir. Etkinleştirdiklerin bu kasa için hatırlanır. Yalnızca içeriğini bildiğin dosyaları etkinleştir.'),
     ),
     rows,
     h(
       'div',
       { className: 'actions' },
-      h('button', { onclick: () => void window.api.openSnippetFolder() }, 'Klasörü aç'),
-      h('button', { onclick: () => void reload(true) }, 'Yeniden yükle'),
+      h('button', { onclick: () => void window.api.openSnippetFolder() }, L('Klasörü aç')),
+      h('button', { onclick: () => void reload(true) }, L('Yeniden yükle')),
     ),
   ];
 }
@@ -754,7 +755,7 @@ export function openSettings(section: SectionId = lastSection) {
     (close) => {
       const title = h('h3');
       const body = h('div', { className: 'settings-body' });
-      const nav = h('nav', { className: 'settings-nav' }, h('h4', {}, 'Ayarlar'));
+      const nav = h('nav', { className: 'settings-nav' }, h('h4', {}, L('Ayarlar')));
       const show = (id: SectionId) => {
         lastSection = id;
         for (const b of nav.querySelectorAll('button')) b.classList.toggle('active', b.dataset.section === id);
@@ -770,7 +771,7 @@ export function openSettings(section: SectionId = lastSection) {
         );
       };
       for (const [id, label] of SECTIONS) nav.append(h('button', { dataset: { section: id }, onclick: () => show(id) }, label));
-      const closeBtn = h('button', { className: 'icon-btn', title: 'Kapat (Esc)', onclick: close });
+      const closeBtn = h('button', { className: 'icon-btn', title: L('Kapat (Esc)'), onclick: close });
       closeBtn.append(icon('x', 15));
       show(section);
       queueMicrotask(() => nav.querySelector<HTMLElement>('button.active')?.focus());

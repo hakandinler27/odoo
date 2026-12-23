@@ -1,9 +1,10 @@
 // Git ile eşitleme: saf yardımcılar (adres doğrulama, durum ayrıştırma, iletiler, çakışma adları).
 // Git'i çalıştıran kod electron/gitsync.js içindedir.
+import { L } from './i18n.js';
 
 /** `init` sırasında yazılan .gitignore (kasada hiç yoksa). .defter/ altındaki eklentiler, parçacıklar ve JSON'lar izlenir. */
 export const DEFAULT_GITIGNORE = [
-  '# Defter: eşitlenmeyen dosyalar',
+  '# Defter: eşitlenmeyen dosyalar', // i18n-ignore (dosyaya yazılır)
   '.defter/history/',
   '.trash/',
   '.DS_Store',
@@ -24,15 +25,15 @@ const day = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate(
  */
 export function validateRemoteUrl(input, { allowLocal = false } = {}) {
   const bad = (error) => ({ ok: false, error });
-  if (typeof input !== 'string') return bad('Adres metin olmalı.');
+  if (typeof input !== 'string') return bad(L('Adres metin olmalı.'));
   const url = input.trim();
-  if (!url) return bad('Adres boş olamaz.');
-  if (url.length > 2000) return bad('Adres çok uzun.');
+  if (!url) return bad(L('Adres boş olamaz.'));
+  if (url.length > 2000) return bad(L('Adres çok uzun.'));
   // eslint-disable-next-line no-control-regex
-  if (/[\s\u0000-\u001f\u007f]/.test(url)) return bad('Adres boşluk ya da denetim karakteri içeremez.');
-  if (url.startsWith('-')) return bad('Adres “-” ile başlayamaz.');
+  if (/[\s\u0000-\u001f\u007f]/.test(url)) return bad(L('Adres boşluk ya da denetim karakteri içeremez.'));
+  if (url.startsWith('-')) return bad(L('Adres “-” ile başlayamaz.'));
   // "ext::komut" gibi taşıyıcı yardımcıları ve seçenek kaçırma girişimleri.
-  if (url.includes('::') || /--upload-pack|--receive-pack|--exec/i.test(url)) return bad('Bu adres biçimi desteklenmiyor.');
+  if (url.includes('::') || /--upload-pack|--receive-pack|--exec/i.test(url)) return bad(L('Bu adres biçimi desteklenmiyor.'));
 
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1].toLowerCase();
   if (scheme === 'https' || scheme === 'ssh') {
@@ -40,22 +41,22 @@ export function validateRemoteUrl(input, { allowLocal = false } = {}) {
     try {
       parsed = new URL(url);
     } catch {
-      return bad('Adres çözümlenemedi.');
+      return bad(L('Adres çözümlenemedi.'));
     }
     const host = decodeURIComponent(parsed.hostname);
     const user = decodeURIComponent(parsed.username);
-    if (!host || host.startsWith('-') || user.startsWith('-')) return bad('Geçersiz sunucu adı.');
-    if (parsed.password) return bad('Parola ya da erişim anahtarını adrese yazma; kimlik doğrulamayı git’in kendi ayarlarıyla yap.');
-    if (parsed.pathname.length < 2) return bad('Adreste depo yolu eksik.');
+    if (!host || host.startsWith('-') || user.startsWith('-')) return bad(L('Geçersiz sunucu adı.'));
+    if (parsed.password) return bad(L('Parola ya da erişim anahtarını adrese yazma; kimlik doğrulamayı git’in kendi ayarlarıyla yap.'));
+    if (parsed.pathname.length < 2) return bad(L('Adreste depo yolu eksik.'));
     return { ok: true, url };
   }
   if (scheme === 'file' && allowLocal) return { ok: true, url };
-  if (scheme) return bad('Yalnız https://, ssh:// ya da git@sunucu:yol biçimindeki adresler kullanılabilir.');
+  if (scheme) return bad(L('Yalnız https://, ssh:// ya da git@sunucu:yol biçimindeki adresler kullanılabilir.'));
 
   // scp benzeri: kullanıcı@sunucu:yol
   if (/^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*:[^:]+$/.test(url) && !/:-/.test(url)) return { ok: true, url };
   if (allowLocal && (/^\//.test(url) || /^[A-Za-z]:[\\/]/.test(url))) return { ok: true, url };
-  return bad('Yalnız https://, ssh:// ya da git@sunucu:yol biçimindeki adresler kullanılabilir.');
+  return bad(L('Yalnız https://, ssh:// ya da git@sunucu:yol biçimindeki adresler kullanılabilir.'));
 }
 
 /** Gösterim için: adrese gömülü parola/anahtar varsa gizler. */
@@ -114,7 +115,7 @@ export function parseStatus(out) {
   return res;
 }
 
-/** Otomatik kayıt iletisi: "Defter: 2026-12-21 14:32 (3 dosya)". */
+/** Otomatik kayıt iletisi: "Defter: 2026-12-21 14:32 (3 dosya)". Depoda saklandığı için her dilde aynıdır. */
 export function commitMessage(count, now = new Date()) {
   return `Defter: ${day(now)} ${two(now.getHours())}:${two(now.getMinutes())} (${count} dosya)`;
 }
@@ -133,6 +134,7 @@ export function conflictCopyName(rel, now = new Date(), taken = () => false) {
   const stem = dot > 0 ? base.slice(0, dot) : base;
   const ext = dot > 0 ? base.slice(dot) : '';
   for (let i = 1; ; i++) {
+    // i18n-ignore: dosya adı her dilde aynıdır.
     const candidate = `${dir}${stem} (çakışma ${day(now)}${i > 1 ? ' ' + i : ''})${ext}`;
     if (!taken(candidate)) return candidate;
   }
@@ -160,18 +162,18 @@ export function classifyGitError(stderr, { timedOut = false } = {}) {
   return 'error';
 }
 
-const ERROR_TEXT = {
-  auth: 'Kimlik doğrulanamadı. Git’in bu depoya erişimi yok: kimlik yöneticisini ya da SSH anahtarını uygulamanın dışında ayarla.',
-  'not-found': 'Uzak depo bulunamadı. Adresi ve erişim iznini denetle.',
-  offline: 'Sunucuya ulaşılamadı (çevrimdışı olabilirsin). Değişiklikler yerelde kaydedildi; sonra yeniden dene.',
-  timeout: 'Git zamanında yanıt vermedi (bağlantı yavaş olabilir ya da kimlik bilgisi bekleniyor olabilir).',
-  rejected: 'Uzak depo bu arada değişti; gönderilemedi. Yeniden eşitle.',
-  overwrite: 'Uzaktaki değişiklik, izlenmeyen yerel bir dosyanın üzerine yazacaktı; birleştirme yapılmadı.',
-  locked: 'Depo başka bir git işlemi tarafından kilitlenmiş. Biraz sonra yeniden dene.',
-  unrelated: 'Yerel ve uzak deponun ortak geçmişi yok.',
-  protected: 'Uzak depo gönderimi reddetti (korumalı dal ya da sunucu kuralı).',
-  error: 'Git hata verdi.',
-};
+const errorTexts = () => ({
+  auth: L('Kimlik doğrulanamadı. Git’in bu depoya erişimi yok: kimlik yöneticisini ya da SSH anahtarını uygulamanın dışında ayarla.'),
+  'not-found': L('Uzak depo bulunamadı. Adresi ve erişim iznini denetle.'),
+  offline: L('Sunucuya ulaşılamadı (çevrimdışı olabilirsin). Değişiklikler yerelde kaydedildi; sonra yeniden dene.'),
+  timeout: L('Git zamanında yanıt vermedi (bağlantı yavaş olabilir ya da kimlik bilgisi bekleniyor olabilir).'),
+  rejected: L('Uzak depo bu arada değişti; gönderilemedi. Yeniden eşitle.'),
+  overwrite: L('Uzaktaki değişiklik, izlenmeyen yerel bir dosyanın üzerine yazacaktı; birleştirme yapılmadı.'),
+  locked: L('Depo başka bir git işlemi tarafından kilitlenmiş. Biraz sonra yeniden dene.'),
+  unrelated: L('Yerel ve uzak deponun ortak geçmişi yok.'),
+  protected: L('Uzak depo gönderimi reddetti (korumalı dal ya da sunucu kuralı).'),
+  error: L('Git hata verdi.'),
+});
 
 /** Ham git çıktısını ayrıntı kutusu için kısaltır (boş satırlar ve "hint:" satırları atılır). */
 export function shortenStderr(text, max = 1200) {
@@ -184,41 +186,43 @@ export function shortenStderr(text, max = 1200) {
 }
 
 /**
- * Eşitleme sonucunu okunur bir Türkçe cümleye çevirir.
+ * Eşitleme sonucunu arayüz dilinde okunur bir cümleye çevirir.
  * @param {{outcome: string, committed?: number, pushed?: number, pulled?: number, files?: string[],
- *   conflicts?: unknown[], error?: string}} r
+ *   conflicts?: unknown[], error?: string, merging?: boolean}} r
  */
 export function describeResult(r) {
-  const committed = r.committed ? ` ${r.committed} dosya yerelde kaydedildi.` : '';
+  const committed = r.committed ? ' ' + L`${r.committed} dosya yerelde kaydedildi.` : '';
+  const errors = errorTexts();
   switch (r.outcome) {
     case 'up-to-date':
-      return 'Her şey güncel.';
+      return L('Her şey güncel.');
     case 'synced': {
       const bits = [];
-      if (r.pulled) bits.push(`${r.pulled} kayıt alındı${r.files?.length ? ` (${r.files.length} dosya güncellendi)` : ''}`);
-      if (r.pushed) bits.push(`${r.pushed} kayıt gönderildi`);
-      return bits.length ? `Eşitlendi: ${bits.join(', ')}.` : 'Eşitlendi.';
+      if (r.pulled) bits.push(r.files?.length ? L`${r.pulled} kayıt alındı (${r.files.length} dosya güncellendi)` : L`${r.pulled} kayıt alındı`);
+      if (r.pushed) bits.push(L`${r.pushed} kayıt gönderildi`);
+      return bits.length ? L`Eşitlendi: ${bits.join(', ')}.` : L('Eşitlendi.');
     }
     case 'conflict':
-      return `Çakışma: ${r.conflicts?.length ?? 0} dosya iki tarafta da değişmiş. Hiçbir şey birleştirilmedi; seçimini bekliyor.`;
+      return L`Çakışma: ${r.conflicts?.length ?? 0} dosya iki tarafta da değişmiş. Hiçbir şey birleştirilmedi; seçimini bekliyor.`;
     case 'aborted':
-      return 'Birleştirme iptal edildi; kasa önceki durumunda.';
+      return L('Birleştirme iptal edildi; kasa önceki durumunda.');
     case 'no-remote':
-      return `Uzak depo adresi ayarlanmamış.${committed}`;
+      return L('Uzak depo adresi ayarlanmamış.') + committed;
     case 'no-git':
-      return 'Git kurulu değil. git-scm.com adresinden kurabilirsin.';
+      return L('Git kurulu değil. git-scm.com adresinden kurabilirsin.');
     case 'no-repo':
-      return 'Bu kasa henüz bir git deposu değil.';
+      return L('Bu kasa henüz bir git deposu değil.');
     case 'busy':
-      return 'Başka bir eşitleme sürüyor.';
+      return L('Başka bir eşitleme sürüyor.');
     case 'detached':
-      return 'Depo bir dalda değil (ayrık HEAD). Uygulamanın dışında bir dala geç.';
+      return L('Depo bir dalda değil (ayrık HEAD). Uygulamanın dışında bir dala geç.');
     case 'rebase':
-      return 'Depoda yarım kalmış bir rebase var. Uygulamanın dışında tamamla ya da iptal et.';
+      return L('Depoda yarım kalmış bir rebase var. Uygulamanın dışında tamamla ya da iptal et.');
     case 'invalid':
-      return r.error || 'Geçersiz adres.';
+      return r.error || L('Geçersiz adres.');
     default:
-      return (ERROR_TEXT[r.outcome] ?? ERROR_TEXT.error) + (r.outcome === 'offline' || r.outcome === 'auth' || r.outcome === 'timeout' ? committed : '');
+      if (r.outcome === 'error' && r.merging) return L('Birleştirme geri alınamadı; depo birleştirme durumunda kaldı.');
+      return (errors[r.outcome] ?? errors.error) + (r.outcome === 'offline' || r.outcome === 'auth' || r.outcome === 'timeout' ? committed : '');
   }
 }
 
@@ -226,13 +230,13 @@ export function describeResult(r) {
 export function conflictKindLabel(kind) {
   return (
     {
-      'both-modified': 'iki tarafta da değişti',
-      'both-added': 'iki tarafta da eklendi',
-      'deleted-by-us': 'bende silindi, uzakta değişti',
-      'deleted-by-them': 'uzakta silindi, bende değişti',
-      'added-by-us': 'bende eklendi (taşıma çakışması)',
-      'added-by-them': 'uzakta eklendi (taşıma çakışması)',
-      'both-deleted': 'iki tarafta da silindi/taşındı',
-    }[kind] ?? 'çakışıyor'
+      'both-modified': L('iki tarafta da değişti'),
+      'both-added': L('iki tarafta da eklendi'),
+      'deleted-by-us': L('bende silindi, uzakta değişti'),
+      'deleted-by-them': L('uzakta silindi, bende değişti'),
+      'added-by-us': L('bende eklendi (taşıma çakışması)'),
+      'added-by-them': L('uzakta eklendi (taşıma çakışması)'),
+      'both-deleted': L('iki tarafta da silindi/taşındı'),
+    }[kind] ?? L('çakışıyor')
   );
 }

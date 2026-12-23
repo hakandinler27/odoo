@@ -2,6 +2,7 @@
 //   .defter/plugins/<kimlik>/main.js   (+ isteğe bağlı manifest.json ve styles.css)
 //   .defter/plugins/<kimlik>.js        (tek dosyalık eklenti)
 // Bu dosya Node'a bağımlı değildir: diske kasa dosya sistemi arayüzüyle (shared/core/fs.js) dokunur.
+import { L, locale } from '../i18n.js';
 import { extname, normalize } from './path.js';
 
 /** Kasa köküne göre eklenti klasörü. */
@@ -53,37 +54,38 @@ export async function readPluginFile(fs, rel) {
   }
 }
 
-const SAMPLE_MANIFEST = {
-  name: 'Örnek eklenti',
+/** Örnek eklentinin açıklamaları oluşturulduğu andaki dildedir; klasör adı, komut kimliği ve blok adı hep aynıdır. */
+const sampleManifest = () => ({
+  name: L('Örnek eklenti'),
   version: '1.0.0',
-  description: 'Okuma süresi göstergesi, tarih damgası komutu ve ```ilerleme kod bloğu.',
-};
+  description: L('Okuma süresi göstergesi, tarih damgası komutu ve ```ilerleme kod bloğu.'),
+});
 
-const SAMPLE_MAIN = `// Defter örnek eklentisi. Bu dosyayı değiştirip Eklentiler penceresinden "Yeniden yükle" de.
-// API'nin tamamı README'nin "Eklentiler" bölümünde.
+const sampleMain = () => `// ${L('Defter örnek eklentisi. Bu dosyayı değiştirip Eklentiler penceresinden "Yeniden yükle" de.')}
+// ${L('API\'nin tamamı README\'nin "Eklentiler" bölümünde.')}
 
 export function activate(defter) {
-  // 1) Durum çubuğunda okuma süresi
+  // 1) ${L('Durum çubuğunda okuma süresi')}
   const item = defter.addStatusItem('');
   const update = () => {
     const words = defter.editor.getText().trim().split(/\\s+/).filter(Boolean).length;
-    item.textContent = words ? Math.max(1, Math.round(words / 200)) + ' dk okuma' : '';
+    item.textContent = words ? Math.max(1, Math.round(words / 200)) + ' ${L('dk okuma')}' : '';
   };
   defter.on('note-open', update);
   defter.on('note-change', update);
   update();
 
-  // 2) Komut paletinde bir komut (kısayolu da var)
+  // 2) ${L('Komut paletinde bir komut (kısayolu da var)')}
   defter.addCommand({
     id: 'tarih-damgasi',
-    name: 'Tarih damgası ekle',
+    name: '${L('Tarih damgası ekle')}',
     keys: 'Ctrl+Alt+T',
-    run: () => defter.editor.insert(new Date().toLocaleString('tr-TR')),
+    run: () => defter.editor.insert(new Date().toLocaleString('${locale()}')),
   });
 
-  // 3) Özel kod bloğu:
+  // 3) ${L('Özel kod bloğu:')}
   //    \`\`\`ilerleme
-  //    Kitap: 40
+  //    ${L('Kitap')}: 40
   //    \`\`\`
   defter.registerCodeBlock('ilerleme', (source, el) => {
     for (const line of source.split('\\n')) {
@@ -108,7 +110,7 @@ export async function createSamplePlugin(fs) {
   const dir = `${PLUGIN_DIR}/ornek`;
   await fs.mkdir(dir);
   const write = (name, content) => fs.writeText(`${dir}/${name}`, content, { exclusive: true }).catch(() => {});
-  await write('manifest.json', JSON.stringify(SAMPLE_MANIFEST, null, 2) + '\n');
-  await write('main.js', SAMPLE_MAIN);
+  await write('manifest.json', JSON.stringify(sampleManifest(), null, 2) + '\n');
+  await write('main.js', sampleMain());
   return 'ornek';
 }

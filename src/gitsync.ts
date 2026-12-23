@@ -1,6 +1,7 @@
 // Git ile eşitleme arayüzü: alt köşedeki düğme ve durum göstergesi, çakışma penceresi,
 // Ayarlar > Eşitleme bölümü, otomatik eşitleme. Git'i çalıştıran kod electron/gitsync.js içindedir.
 import { conflictKindLabel } from '../shared/gitsync.js';
+import { L, locale } from './i18n';
 import { icon } from './icons';
 import './styles/gitsync.css';
 import type { GitChoice, GitConflict, GitResult, GitStatus } from './types';
@@ -93,24 +94,24 @@ function indicator(): Indicator {
   return 'idle';
 }
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : 'hiç');
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) : L('hiç@@eşitleme'));
 
 /** Durumun tek satırlık özeti (düğme ipucu ve ayarlar). */
 function summary(): string {
   const s = status;
-  if (!s) return 'Durum okunuyor…';
-  if (!s.git) return 'Git kurulu değil.';
-  if (!s.repo) return 'Bu kasa henüz bir git deposu değil.';
-  const bits = [s.detached ? 'ayrık HEAD' : `${s.branch} dalı`];
-  if (s.merging) bits.push('yarım kalmış birleştirme');
-  if (s.rebasing) bits.push('yarım kalmış rebase');
-  if (s.changed) bits.push(`${s.changed} dosyada kaydedilmemiş değişiklik`);
-  if (s.ahead) bits.push(`${s.ahead} kayıt gönderilecek`);
-  if (s.behind) bits.push(`${s.behind} kayıt alınacak`);
-  if (s.remote && !s.upstream) bits.push('henüz gönderilmedi');
-  if (!s.remote) bits.push('uzak depo yok');
-  else if (!s.changed && !s.ahead && !s.behind && s.upstream && !s.merging) bits.push('güncel');
-  bits.push(`son eşitleme: ${when(s.lastSync)}`);
+  if (!s) return L('Durum okunuyor…');
+  if (!s.git) return L('Git kurulu değil.');
+  if (!s.repo) return L('Bu kasa henüz bir git deposu değil.');
+  const bits = [s.detached ? L('ayrık HEAD') : L`${s.branch} dalı`];
+  if (s.merging) bits.push(L('yarım kalmış birleştirme'));
+  if (s.rebasing) bits.push(L('yarım kalmış rebase'));
+  if (s.changed) bits.push(L`${s.changed} dosyada kaydedilmemiş değişiklik`);
+  if (s.ahead) bits.push(L`${s.ahead} kayıt gönderilecek`);
+  if (s.behind) bits.push(L`${s.behind} kayıt alınacak`);
+  if (s.remote && !s.upstream) bits.push(L('henüz gönderilmedi'));
+  if (!s.remote) bits.push(L('uzak depo yok'));
+  else if (!s.changed && !s.ahead && !s.behind && s.upstream && !s.merging) bits.push(L('güncel'));
+  bits.push(L`son eşitleme: ${when(s.lastSync)}`);
   return bits.join(' · ');
 }
 
@@ -120,11 +121,11 @@ function renderButton() {
   button.hidden = state === 'hidden';
   button.dataset.state = state;
   const lead =
-    state === 'busy' ? 'Eşitleniyor…' :
-    state === 'conflict' ? 'Eşitleme çakışması — çözmek için tıkla' :
-    state === 'error' ? `Eşitlenemedi: ${lastResult?.message ?? ''}` :
-    state === 'setup' ? 'Eşitleme: uzak depo adresini ayarla' :
-    'Şimdi eşitle';
+    state === 'busy' ? L('Eşitleniyor…') :
+    state === 'conflict' ? L('Eşitleme çakışması — çözmek için tıkla') :
+    state === 'error' ? L`Eşitlenemedi: ${lastResult?.message ?? ''}` :
+    state === 'setup' ? L('Eşitleme: uzak depo adresini ayarla') :
+    L('Şimdi eşitle');
   button.title = `${lead}\n${summary()}`;
 }
 
@@ -148,8 +149,8 @@ function refreshSoon() {
  */
 export async function syncNow(manual = true): Promise<void> {
   if (!host || !host.vaultRoot()) return;
-  if (host.popout) return void (manual && toast('Eşitleme ana pencereden yapılır.'));
-  if (running) return void (manual && toast('Eşitleme zaten sürüyor.'));
+  if (host.popout) return void (manual && toast(L('Eşitleme ana pencereden yapılır.')));
+  if (running) return void (manual && toast(L('Eşitleme zaten sürüyor.')));
   if (!manual && (isModalOpen() || !status?.repo || !status.remote || status.merging)) return;
   if (manual && status && (!status.git || !status.repo)) return host.openSettings();
   running = true;
@@ -170,7 +171,7 @@ export async function syncNow(manual = true): Promise<void> {
 
 const failure = (err: unknown): GitResult => ({
   ok: false, outcome: 'error', committed: 0, pushed: 0, pulled: 0, files: [], conflicts: [],
-  message: 'Eşitleme çalıştırılamadı.', detail: err instanceof Error ? err.message : String(err),
+  message: L('Eşitleme çalıştırılamadı.'), detail: err instanceof Error ? err.message : String(err),
 });
 
 async function finish(result: GitResult, manual: boolean, previous?: string) {
@@ -178,12 +179,12 @@ async function finish(result: GitResult, manual: boolean, previous?: string) {
   await refreshStatus();
   if (result.outcome === 'conflict') {
     if (manual) conflictDialog(result);
-    else if (previous !== 'conflict') toast('Eşitleme çakışması var. Çözmek için eşitle düğmesine tıkla.', 'error');
+    else if (previous !== 'conflict') toast(L('Eşitleme çakışması var. Çözmek için eşitle düğmesine tıkla.'), 'error');
   } else if (manual) {
     if (result.outcome === 'no-remote') host?.openSettings();
     toast(result.message, result.ok ? 'info' : 'error');
   } else if (!result.ok && result.outcome !== previous && result.outcome !== 'busy' && result.outcome !== 'offline') {
-    toast(`Otomatik eşitleme: ${result.message}`, 'error');
+    toast(L`Otomatik eşitleme: ${result.message}`, 'error');
   }
 }
 
@@ -196,12 +197,12 @@ function conflictDialog(first: GitResult) {
       const list = h('div', { className: 'sync-conflicts' });
       const error = h('div', { className: 'error' });
       const detail = h('pre', { className: 'sync-raw' });
-      const apply = h('button', { className: 'primary sync-apply' }, 'Uygula ve eşitle');
-      const cancel = h('button', { className: 'sync-cancel' }, 'Vazgeç');
+      const apply = h('button', { className: 'primary sync-apply' }, L('Uygula ve eşitle'));
+      const cancel = h('button', { className: 'sync-cancel' }, L('Vazgeç'));
       const LABELS: [GitChoice, string, string][] = [
-        ['mine', 'Benimkini tut', 'Bu bilgisayardaki sürüm kalır; uzaktaki sürüm geçmişte durur.'],
-        ['theirs', 'Uzaktakini al', 'Uzak depodaki sürüm alınır; buradaki sürüm geçmişte durur.'],
-        ['both', 'İkisini de tut', 'Buradaki sürüm yerinde kalır; uzaktaki, yanına “Ad (çakışma tarih)” adıyla yazılır.'],
+        ['mine', L('Benimkini tut'), L('Bu bilgisayardaki sürüm kalır; uzaktaki sürüm geçmişte durur.')],
+        ['theirs', L('Uzaktakini al'), L('Uzak depodaki sürüm alınır; buradaki sürüm geçmişte durur.')],
+        ['both', L('İkisini de tut'), L('Buradaki sürüm yerinde kalır; uzaktaki, yanına “Ad (çakışma tarih)” adıyla yazılır.')],
       ];
       const row = (c: GitConflict) => {
         if (!choices.has(c.path)) choices.set(c.path, 'both');
@@ -227,7 +228,7 @@ function conflictDialog(first: GitResult) {
       };
       const setBusy = (busy: boolean) => {
         apply.disabled = cancel.disabled = busy;
-        apply.textContent = busy ? 'Eşitleniyor…' : 'Uygula ve eşitle';
+        apply.textContent = busy ? L('Eşitleniyor…') : L('Uygula ve eşitle');
       };
       apply.onclick = async () => {
         setBusy(true);
@@ -255,7 +256,7 @@ function conflictDialog(first: GitResult) {
           // Bu arada başka dosyalar da çakışır olmuş: yeni liste için seçim istenir.
           result = next;
           draw();
-          error.textContent = 'Çakışan dosyalar değişti; seçimleri gözden geçir.';
+          error.textContent = L('Çakışan dosyalar değişti; seçimleri gözden geçir.');
           return;
         }
         error.textContent = next.message;
@@ -283,13 +284,13 @@ function conflictDialog(first: GitResult) {
       return h(
         'div',
         { className: 'modal sync-conflict-dialog' },
-        h('h4', {}, 'Eşitleme çakışması'),
+        h('h4', {}, L('Eşitleme çakışması')),
         h(
           'div',
           { className: 'message' },
           first.merging
-            ? 'Depoda yarım kalmış bir birleştirme var. Her dosya için hangi sürümün kalacağını seç ya da birleştirmeyi iptal et.'
-            : 'Aşağıdaki dosyalar hem bu bilgisayarda hem uzak depoda değişmiş. Henüz hiçbir şey birleştirilmedi; notların olduğu gibi duruyor. Her dosya için hangi sürümün kalacağını seç.',
+            ? L('Depoda yarım kalmış bir birleştirme var. Her dosya için hangi sürümün kalacağını seç ya da birleştirmeyi iptal et.')
+            : L('Aşağıdaki dosyalar hem bu bilgisayarda hem uzak depoda değişmiş. Henüz hiçbir şey birleştirilmedi; notların olduğu gibi duruyor. Her dosya için hangi sürümün kalacağını seç.'),
         ),
         list,
         error,
@@ -404,31 +405,32 @@ export function syncSection(): HTMLElement[] {
 
     if (s && !s.git) {
       const link = h('button', { className: 'link sync-git-link', onclick: () => void api.openExternal('https://git-scm.com/downloads') }, 'git-scm.com');
-      out.push(h('div', { className: 'settings-note sync-nogit' }, 'Eşitleme için bilgisayarında Git kurulu olmalı. Git bulunamadı: ', link, ' adresinden kurup uygulamayı yeniden aç.'));
+      const [before, after] = L('Eşitleme için bilgisayarında Git kurulu olmalı. Git bulunamadı: {0} adresinden kurup uygulamayı yeniden aç.').split('{0}');
+      out.push(h('div', { className: 'settings-note sync-nogit' }, before, link, after));
     } else {
       out.push(
         h(
           'div',
           { className: 'settings-note' },
-          'Kasa, git ile bir uzak depoya (ör. özel bir GitHub deposu) eşitlenir. Kimlik doğrulama git’in kendi ayarlarıyla yapılır (kimlik yöneticisi ya da SSH anahtarı); uygulama parola ya da erişim anahtarı sormaz ve saklamaz.',
+          L('Kasa, git ile bir uzak depoya (ör. özel bir GitHub deposu) eşitlenir. Kimlik doğrulama git’in kendi ayarlarıyla yapılır (kimlik yöneticisi ya da SSH anahtarı); uygulama parola ya da erişim anahtarı sormaz ve saklamaz.'),
         ),
       );
     }
 
-    const init = h('button', { className: 'sync-init', disabled: off || !s?.git }, 'Depoyu başlat');
+    const init = h('button', { className: 'sync-init', disabled: off || !s?.git }, L('Depoyu başlat'));
     init.onclick = async () => {
       const res = await act(() => api.gitInit());
       toast(res.message, res.ok ? 'info' : 'error');
     };
-    const now = h('button', { className: 'primary sync-now', disabled: off || !ready }, running || s?.busy ? 'Eşitleniyor…' : 'Şimdi eşitle');
+    const now = h('button', { className: 'primary sync-now', disabled: off || !ready }, running || s?.busy ? L('Eşitleniyor…') : L('Şimdi eşitle'));
     now.onclick = () => void syncNow(true);
-    out.push(row('Durum', h('span', { className: 'sync-status' }, summary()), s?.git && !s.repo ? init : now));
+    out.push(row(L('Durum'), h('span', { className: 'sync-status' }, summary()), s?.git && !s.repo ? init : now));
 
     const url = h('input', {
       className: 'sync-remote', value: remoteDraft ?? s?.remote ?? '', spellcheck: false, disabled: off || !ready,
-      placeholder: 'git@github.com:kullanıcı/notlar.git', ariaLabel: 'Uzak depo adresi',
+      placeholder: L('git@github.com:kullanıcı/notlar.git'), ariaLabel: L('Uzak depo adresi'),
     });
-    const saveUrl = h('button', { className: 'sync-remote-save', disabled: off || !ready }, 'Kaydet');
+    const saveUrl = h('button', { className: 'sync-remote-save', disabled: off || !ready }, L('Kaydet'));
     url.oninput = () => (remoteDraft = url.value);
     url.onkeydown = (e) => e.key === 'Enter' && saveUrl.click();
     saveUrl.onclick = async () => {
@@ -440,7 +442,7 @@ export function syncSection(): HTMLElement[] {
       }
       draw();
     };
-    const remote = row('Uzak depo adresi', 'https://, ssh:// ya da git@sunucu:yol biçiminde. Boş bırakıp kaydetmek adresi kaldırır.', url, saveUrl);
+    const remote = row(L('Uzak depo adresi'), L('https://, ssh:// ya da git@sunucu:yol biçiminde. Boş bırakıp kaydetmek adresi kaldırır.'), url, saveUrl);
     remote.classList.add('sync-remote-row');
     if (remoteError) remote.querySelector('.info')!.append(h('div', { className: 'desc bad sync-remote-error' }, remoteError));
     out.push(remote);
@@ -448,12 +450,12 @@ export function syncSection(): HTMLElement[] {
     const shown = lastResult ?? (s?.lastResult ? { ok: ['synced', 'up-to-date'].includes(s.lastResult.outcome), message: s.lastResult.message, detail: '', at: s.lastResult.at } : null);
     if (shown) {
       const info = h('div', { className: 'sync-result' + (shown.ok ? '' : ' bad'), dataset: { outcome: lastResult?.outcome ?? s?.lastResult?.outcome ?? '' } }, shown.message);
-      const el = h('div', { className: 'setting sync-result-row' }, h('div', { className: 'info' }, h('div', { className: 'name' }, 'Son sonuç'), info));
+      const el = h('div', { className: 'setting sync-result-row' }, h('div', { className: 'info' }, h('div', { className: 'name' }, L('Son sonuç')), info));
       if (shown.detail) {
-        el.querySelector('.info')!.append(keepOpen(h('details', { className: 'sync-detail' }, h('summary', {}, 'Ayrıntı (git çıktısı)'), h('pre', { className: 'sync-raw' }, shown.detail)), 'detail'));
+        el.querySelector('.info')!.append(keepOpen(h('details', { className: 'sync-detail' }, h('summary', {}, L('Ayrıntı (git çıktısı)')), h('pre', { className: 'sync-raw' }, shown.detail)), 'detail'));
       }
       if (lastResult?.outcome === 'conflict' || s?.merging) {
-        const solve = h('button', { className: 'sync-solve', disabled: off }, 'Çakışmayı çöz');
+        const solve = h('button', { className: 'sync-solve', disabled: off }, L('Çakışmayı çöz'));
         solve.onclick = () => (lastResult?.outcome === 'conflict' && !s?.merging ? conflictDialog(lastResult) : void syncNow(true));
         el.append(h('div', { className: 'control' }, solve));
       }
@@ -465,7 +467,7 @@ export function syncSection(): HTMLElement[] {
           h(
             'details',
             { className: 'sync-files' },
-            h('summary', {}, `Kaydedilmemiş değişiklikler (${s.changed})`),
+            h('summary', {}, L`Kaydedilmemiş değişiklikler (${s.changed})`),
             h('ul', {}, ...s.files.slice(0, 100).map((f) => h('li', {}, h('code', {}, f.code.replace(/\./g, ' ').trim() || '?'), ' ' + f.path))),
           ),
           'files',
@@ -473,13 +475,13 @@ export function syncSection(): HTMLElement[] {
       );
     }
 
-    const auto = h('select', { className: 'sync-auto', ariaLabel: 'Otomatik eşitleme', disabled: !ready });
-    for (const m of INTERVALS) auto.append(h('option', { value: String(m), selected: m === opts.auto }, m ? `${m} dakikada bir` : 'Kapalı'));
+    const auto = h('select', { className: 'sync-auto', ariaLabel: L('Otomatik eşitleme'), disabled: !ready });
+    for (const m of INTERVALS) auto.append(h('option', { value: String(m), selected: m === opts.auto }, m ? L`${m} dakikada bir` : L('Kapalı@@eşitleme')));
     auto.onchange = () => setOptions({ auto: Number(auto.value) });
-    out.push(row('Otomatik eşitleme', 'Uygulama açıkken belirli aralıklarla eşitler. Çakışma çıkarsa hiçbir şey birleştirilmez, seçimin beklenir.', auto));
-    const onStart = h('input', { type: 'checkbox', className: 'switch sync-onstart', checked: opts.onStart, disabled: !ready, ariaLabel: 'Açılışta eşitle' });
+    out.push(row(L('Otomatik eşitleme'), L('Uygulama açıkken belirli aralıklarla eşitler. Çakışma çıkarsa hiçbir şey birleştirilmez, seçimin beklenir.'), auto));
+    const onStart = h('input', { type: 'checkbox', className: 'switch sync-onstart', checked: opts.onStart, disabled: !ready, ariaLabel: L('Açılışta eşitle') });
     onStart.onchange = () => setOptions({ onStart: onStart.checked });
-    out.push(row('Açılışta eşitle', 'Kasa açılınca bir kez eşitler. Kapanışta eşitleme bilinçli olarak yoktur: kapanırken ağ beklenmez, çakışma sorulamaz.', onStart));
+    out.push(row(L('Açılışta eşitle'), L('Kasa açılınca bir kez eşitler. Kapanışta eşitleme bilinçli olarak yoktur: kapanırken ağ beklenmez, çakışma sorulamaz.'), onStart));
 
     // Yeniden çizimde odak ve imleç yerinde kalır (adres yazılırken durum yenilenebilir).
     const active = box.contains(document.activeElement) ? (document.activeElement as HTMLInputElement) : null;

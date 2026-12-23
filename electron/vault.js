@@ -1,6 +1,7 @@
 import path from 'node:path';
 import chokidar from 'chokidar';
 import { isIgnoredName, VaultCore } from '../shared/core/vault.js';
+import { L } from '../shared/i18n.js';
 import { nodeFs } from './node-fs.js';
 
 /**
@@ -21,9 +22,9 @@ export class Vault extends VaultCore {
     const abs = path.resolve(this.root, rel);
     const back = path.relative(this.root, abs);
     if (!back || back.startsWith('..') || path.isAbsolute(back)) {
-      throw new Error(`Geçersiz yol: ${rel}`);
+      throw new Error(L`Geçersiz yol: ${rel}`);
     }
-    if (back.split(path.sep).some(isIgnoredName)) throw new Error(`Gizli yol kullanılamaz: ${rel}`);
+    if (back.split(path.sep).some(isIgnoredName)) throw new Error(L`Gizli yol kullanılamaz: ${rel}`);
     return abs;
   }
 

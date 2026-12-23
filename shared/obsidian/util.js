@@ -1,4 +1,5 @@
 // Obsidian uyumluluk katmanının yan etkisiz yardımcıları (ana süreç, arayüz ve testler ortak kullanır).
+import { L } from '../i18n.js';
 
 /**
  * Obsidian'ın normalizePath'i: ters bölüleri çevirir, yinelenen ve baş/son bölüleri atar,
@@ -18,7 +19,7 @@ export function normalizePath(path) {
 export function vaultPath(path) {
   const p = normalizePath(path);
   if (p === '/') return '';
-  if (p.split('/').some((part) => part === '.' || part === '..')) throw new Error(`Geçersiz yol: ${path}`);
+  if (p.split('/').some((part) => part === '.' || part === '..')) throw new Error(L`Geçersiz yol: ${path}`);
   return p;
 }
 

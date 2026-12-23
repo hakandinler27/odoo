@@ -1,5 +1,6 @@
 // Obsidian Editor konumları ({ line, ch }; ikisi de 0 tabanlı) ile CodeMirror belge konumları arasındaki dönüşümler.
 // `doc`, CodeMirror `Text` arayüzünün küçük bir alt kümesidir: lines, length, line(n), lineAt(pos).
+import { L } from '../i18n.js';
 
 /**
  * @typedef {{ line: number, ch: number }} EditorPosition
@@ -75,7 +76,7 @@ export function textDoc(text) {
     at += l.length + 1;
   }
   const line = (n) => {
-    if (n < 1 || n > lines.length) throw new RangeError(`Geçersiz satır: ${n}`);
+    if (n < 1 || n > lines.length) throw new RangeError(L`Geçersiz satır: ${n}`);
     return { number: n, from: starts[n - 1], to: starts[n - 1] + lines[n - 1].length, text: lines[n - 1] };
   };
   return {

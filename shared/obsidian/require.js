@@ -1,4 +1,5 @@
 // Obsidian eklentilerinin `require(...)` çağrıları için modül çözümleme (yan etkisiz; arayüz gerçek modülleri verir).
+import { L } from '../i18n.js';
 
 /** Arayüz sürecinde bulunmayan Node/Electron modülleri. */
 export const NODE_MODULES = new Set([
@@ -29,13 +30,13 @@ export function resolveModule(name, registry) {
   const bare = key.replace(/^node:/, '');
   if (key.startsWith('node:') || NODE_MODULES.has(bare) || NODE_MODULES.has(bare.split('/')[0])) {
     throw new RequireError(
-      `require('${key}'): Node.js/Electron modülleri Defter'de desteklenmiyor (eklentiler arayüz sürecinde, Node erişimi olmadan çalışır)`,
+      L`require('${key}'): Node.js/Electron modülleri Defter'de desteklenmiyor (eklentiler arayüz sürecinde, Node erişimi olmadan çalışır)`,
       'node',
       key,
     );
   }
   if (/^@(codemirror|lezer)\//.test(key)) {
-    throw new RequireError(`require('${key}'): Defter bu CodeMirror/Lezer paketini içermiyor`, 'missing', key);
+    throw new RequireError(L`require('${key}'): Defter bu CodeMirror/Lezer paketini içermiyor`, 'missing', key);
   }
-  throw new RequireError(`require('${key}'): modül bulunamadı (Defter'de desteklenmiyor; eklenti paketine gömülmüş olmalıydı)`, 'missing', key);
+  throw new RequireError(L`require('${key}'): modül bulunamadı (Defter'de desteklenmiyor; eklenti paketine gömülmüş olmalıydı)`, 'missing', key);
 }

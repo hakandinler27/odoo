@@ -15,6 +15,8 @@
 // - Yük tek satırdır: git iki farklı kaydı satır satır karıştıramaz, her zaman çakışma bildirir.
 // - Frontmatter ve açıklama gizli ya da doğrulanmış değildir; yalnız dosyanın ne olduğunu söyler.
 
+import { L } from './i18n.js';
+
 export const ITERATIONS = 600_000;
 /** Bozuk ya da kötü niyetli bir dosya uygulamayı dakikalarca kilitlemesin. */
 const MAX_ITERATIONS = 10_000_000;
@@ -40,29 +42,29 @@ function toBase64(bytes) {
   return btoa(out);
 }
 function fromBase64(text) {
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(text) || text.length % 4) throw cryptError('damaged', DAMAGED);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(text) || text.length % 4) throw damaged();
   return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 }
 
-const DAMAGED = 'Şifreli dosya bozuk ya da eksik. Dosya değiştirilmedi; eski sürümlerinden birini deneyebilirsin.';
+const damaged = () => cryptError('damaged', L('Şifreli dosya bozuk ya da eksik. Dosya değiştirilmedi; eski sürümlerinden birini deneyebilirsin.'));
 
 /** Dosyadan yükü ayırır; biçim bozuksa açıklayıcı hata fırlatır. */
 export function parsePayload(content) {
-  if (/^(<{7}|={7}|>{7})(?: |\r?$)/m.test(String(content))) throw cryptError('damaged', 'Dosyada çözülmemiş bir eşitleme çakışması var. Önce çakışmada bir tarafı seç.');
+  if (/^(<{7}|={7}|>{7})(?: |\r?$)/m.test(String(content))) throw cryptError('damaged', L('Dosyada çözülmemiş bir eşitleme çakışması var. Önce çakışmada bir tarafı seç.'));
   const lines = [...String(content).matchAll(new RegExp(LINE, 'gm'))].map((m) => m[1]);
-  if (lines.length !== 1) throw cryptError('damaged', DAMAGED);
+  if (lines.length !== 1) throw damaged();
   const parts = lines[0].split(':');
   if (parts[1] !== 'v1' || (parts.length >= 3 && parts[2] !== 'pbkdf2-sha256')) {
-    throw cryptError('version', 'Bu not uygulamanın daha yeni bir sürümüyle şifrelenmiş. Defter\'i güncelle.');
+    throw cryptError('version', L('Bu not uygulamanın daha yeni bir sürümüyle şifrelenmiş. Defter\'i güncelle.'));
   }
-  if (parts.length !== 7) throw cryptError('damaged', DAMAGED);
+  if (parts.length !== 7) throw damaged();
   const iterations = Number(parts[3]);
   // Alt sınır: tur sayısı düşürülmüş bir dosyayla parola tahminini kolaylaştırma denemesi kabul edilmez.
-  if (!/^\d+$/.test(parts[3]) || iterations < ITERATIONS || iterations > MAX_ITERATIONS) throw cryptError('damaged', DAMAGED);
+  if (!/^\d+$/.test(parts[3]) || iterations < ITERATIONS || iterations > MAX_ITERATIONS) throw damaged();
   const salt = fromBase64(parts[4]);
   const nonce = fromBase64(parts[5]);
   const data = fromBase64(parts[6]);
-  if (salt.length !== 16 || nonce.length !== 12 || data.length < 16) throw cryptError('damaged', DAMAGED);
+  if (salt.length !== 16 || nonce.length !== 12 || data.length < 16) throw damaged();
   return { header: parts.slice(0, 6).join(':'), iterations, salt, nonce, data };
 }
 
@@ -99,7 +101,9 @@ export async function encryptNote(text, key, prepared) {
     '---',
     'defter-sifreli: 1',
     '---',
+    // i18n-ignore: dosya biçiminin parçası, her dilde aynıdır.
     'Bu not Defter ile parola korumalı olarak şifrelenmiştir. Açmak için Defter\'de aç ve parolasını gir.',
+    // i18n-ignore
     'Aşağıdaki satırı değiştirme: değişirse not bir daha açılamaz. Unutulan parola kurtarılamaz.',
     '',
     '```',
@@ -109,7 +113,7 @@ export async function encryptNote(text, key, prepared) {
   ].join('\n');
   const back = parsePayload(content);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: back.nonce, additionalData: encoder.encode(back.header) }, aes, back.data);
-  if (new TextDecoder('utf-8', { ignoreBOM: true }).decode(plain) !== text) throw new Error('Şifreleme doğrulanamadı; dosyaya yazılmadı.');
+  if (new TextDecoder('utf-8', { ignoreBOM: true }).decode(plain) !== text) throw new Error(L('Şifreleme doğrulanamadı; dosyaya yazılmadı.'));
   return content;
 }
 
@@ -121,6 +125,6 @@ export async function decryptNote(content, key) {
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce, additionalData: encoder.encode(header) }, aes, data);
     return new TextDecoder('utf-8', { ignoreBOM: true }).decode(plain);
   } catch {
-    throw cryptError('password', 'Parola yanlış (ya da dosya değiştirilmiş). Dosyaya dokunulmadı.');
+    throw cryptError('password', L('Parola yanlış (ya da dosya değiştirilmiş). Dosyaya dokunulmadı.'));
   }
 }

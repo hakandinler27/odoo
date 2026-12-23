@@ -1,4 +1,6 @@
 // Obsidian'ın Events ve Component sınıfları.
+import { L } from '../i18n';
+
 type Fn = (...args: any[]) => any;
 export interface EventRef {
   e: Events;
@@ -31,9 +33,9 @@ export class Events {
   tryTrigger(ref: EventRef, args: unknown[]) {
     try {
       const res = ref.fn.apply(ref.ctx, args);
-      if (res instanceof Promise) res.catch((err) => hooks.error(`olay ${ref.name}`, err));
+      if (res instanceof Promise) res.catch((err) => hooks.error(L`olay ${ref.name}`, err));
     } catch (err) {
-      hooks.error(`olay ${ref.name}`, err);
+      hooks.error(L`olay ${ref.name}`, err);
     }
   }
 }
@@ -78,7 +80,7 @@ export class Component {
     if (ref?.e && typeof ref.e.offref === 'function') this.register(() => ref.e.offref(ref));
   }
   registerDomEvent(el: EventTarget, type: string, callback: Fn, options?: boolean | AddEventListenerOptions) {
-    const fn = (e: Event) => safely(`DOM olayı ${type}`, () => callback.call(el, e));
+    const fn = (e: Event) => safely(L`DOM olayı ${type}`, () => callback.call(el, e));
     el.addEventListener(type, fn, options);
     this.register(() => el.removeEventListener(type, fn, options));
   }

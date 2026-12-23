@@ -2,6 +2,7 @@
 // Windows'ta işletim sisteminin denetleyicisi, Linux'ta Chromium'un indirdiği Hunspell sözlükleri kullanılır;
 // macOS dili kendisi seçer. Ayar kapalıyken denetleyici de kapalıdır, yani sözlük indirilmez.
 import { Menu } from 'electron';
+import { L } from '../shared/i18n.js';
 
 const WANTED = ['tr', 'en-US'];
 
@@ -31,20 +32,20 @@ export function attachSpellMenu(win) {
     if (word) {
       const suggestions = params.dictionarySuggestions.slice(0, 6);
       for (const s of suggestions) items.push({ label: s, click: () => webContents.replaceMisspelling(s) });
-      if (!suggestions.length) items.push({ label: 'Öneri yok', enabled: false });
+      if (!suggestions.length) items.push({ label: L('Öneri yok'), enabled: false });
       items.push(
         { type: 'separator' },
-        { label: 'Sözlüğe ekle', click: () => webContents.session.addWordToSpellCheckerDictionary(word) },
+        { label: L('Sözlüğe ekle'), click: () => webContents.session.addWordToSpellCheckerDictionary(word) },
         { type: 'separator' },
       );
     }
     items.push(
-      { label: 'Kes', enabled: editFlags.canCut, click: () => webContents.cut() },
-      { label: 'Kopyala', enabled: editFlags.canCopy, click: () => webContents.copy() },
-      { label: 'Yapıştır', enabled: editFlags.canPaste, click: () => webContents.paste() },
-      { label: 'Düz metin olarak yapıştır', enabled: editFlags.canPaste, click: () => webContents.pasteAndMatchStyle() },
+      { label: L('Kes'), enabled: editFlags.canCut, click: () => webContents.cut() },
+      { label: L('Kopyala'), enabled: editFlags.canCopy, click: () => webContents.copy() },
+      { label: L('Yapıştır'), enabled: editFlags.canPaste, click: () => webContents.paste() },
+      { label: L('Düz metin olarak yapıştır'), enabled: editFlags.canPaste, click: () => webContents.pasteAndMatchStyle() },
       { type: 'separator' },
-      { label: 'Tümünü seç', enabled: editFlags.canSelectAll, click: () => webContents.selectAll() },
+      { label: L('Tümünü seç'), enabled: editFlags.canSelectAll, click: () => webContents.selectAll() },
     );
     Menu.buildFromTemplate(items).popup({ window: win });
   });

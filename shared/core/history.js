@@ -1,4 +1,5 @@
 import { isEncrypted } from '../crypt.js';
+import { L } from '../i18n.js';
 import { isNotePath } from '../links.js';
 import { basename } from './path.js';
 import { sha1Hex } from './sha1.js';
@@ -66,7 +67,7 @@ export class History {
   #state = new Map();
 
   /** @param {import('./fs.js').VaultFs} fs */
-  constructor(fs, { log = (err) => console.warn('[geçmiş]', err?.message ?? err) } = {}) {
+  constructor(fs, { log = (err) => console.warn('[geçmiş]', err?.message ?? err) /* i18n-ignore */ } = {}) {
     this.fs = fs;
     /** Kasa köküne göre geçmiş klasörü. */
     this.dir = '.defter/history';
@@ -241,7 +242,7 @@ export class History {
   }
 
   async read(rel, id) {
-    if (!ID_RE.test(String(id))) throw new Error(`Geçersiz sürüm: ${id}`);
+    if (!ID_RE.test(String(id))) throw new Error(L`Geçersiz sürüm: ${id}`);
     return this.fs.readText(`${this.#noteDir(rel)}/${id}.md`);
   }
 

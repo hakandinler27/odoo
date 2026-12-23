@@ -5,6 +5,7 @@
 // Bu dosya Electron'a doğrudan bağlı değildir (testlerde de yüklenir); ağ ve kabuk işlevleri dışarıdan verilir.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { L } from '../shared/i18n.js';
 import { validPluginId, vaultPath } from '../shared/obsidian/util.js';
 
 export const obsidianDir = (root) => path.join(root, '.obsidian', 'plugins');
@@ -21,11 +22,11 @@ const text = (value, max = 500) => (typeof value === 'string' ? value.slice(0, m
  * @param {string} [rel] klasöre göre yol ('' = klasörün kendisi)
  */
 export function pluginPath(root, id, rel = '') {
-  if (!validPluginId(id)) throw new Error(`Geçersiz eklenti kimliği: ${String(id)}`);
+  if (!validPluginId(id)) throw new Error(L`Geçersiz eklenti kimliği: ${String(id)}`);
   const dir = path.join(obsidianDir(root), id);
-  if (typeof rel !== 'string' || rel.includes('\0')) throw new Error('Geçersiz yol');
+  if (typeof rel !== 'string' || rel.includes('\0')) throw new Error(L('Geçersiz yol'));
   const file = path.resolve(dir, rel.replace(/\\/g, '/'));
-  if (file !== dir && !file.startsWith(dir + path.sep)) throw new Error(`Eklenti klasörünün dışına çıkılamaz: ${rel}`);
+  if (file !== dir && !file.startsWith(dir + path.sep)) throw new Error(L`Eklenti klasörünün dışına çıkılamaz: ${rel}`);
   return file;
 }
 
@@ -55,7 +56,7 @@ export async function listObsidianPlugins(root) {
       minAppVersion: text(m.minAppVersion, 40),
       isDesktopOnly: m.isDesktopOnly === true,
       css: (await readText(path.join(dir, e.name, 'styles.css'))) ?? '',
-      error: !manifest ? 'manifest.json okunamadı' : !hasMain ? 'main.js yok' : '',
+      error: !manifest ? L('manifest.json okunamadı') : !hasMain ? L('main.js yok') : '',
     });
   }
   return out;
@@ -71,7 +72,7 @@ export function wrapCommonJs(id, source) {
 
 /** `defter-plugin://o/<kimlik>/main.js` isteğini yanıtlar. */
 export async function serveObsidian(root, url) {
-  const missing = () => new Response('Bulunamadı', { status: 404 });
+  const missing = () => new Response(L('Bulunamadı'), { status: 404 });
   try {
     const parts = decodeURIComponent(new URL(url).pathname).replace(/^\/+/, '').split('/');
     if (parts.length !== 2 || parts[1] !== 'main.js') return missing();
@@ -88,7 +89,7 @@ export async function serveObsidian(root, url) {
 export async function readPluginData(root, id) {
   const file = pluginPath(root, id, 'data.json');
   try {
-    if ((await fs.stat(file)).size > MAX_DATA) throw new Error('data.json çok büyük');
+    if ((await fs.stat(file)).size > MAX_DATA) throw new Error(L('data.json çok büyük'));
     return await fs.readFile(file, 'utf8');
   } catch (err) {
     if (err.code === 'ENOENT') return null;
@@ -100,7 +101,7 @@ export async function readPluginData(root, id) {
 export async function writePluginData(root, id, content) {
   const file = pluginPath(root, id, 'data.json');
   const data = String(content ?? '');
-  if (Buffer.byteLength(data) > MAX_DATA) throw new Error('data.json çok büyük');
+  if (Buffer.byteLength(data) > MAX_DATA) throw new Error(L('data.json çok büyük'));
   await fs.stat(path.dirname(file)); // Klasör yoksa eklenti de yoktur.
   const tmp = `${file}.${process.pid}.tmp`;
   await fs.writeFile(tmp, data);
@@ -129,7 +130,7 @@ export function createObsidianBackend(deps) {
   }
   const bytes = (data) => {
     const buf = Buffer.from(data);
-    if (buf.length > 500 * 1024 * 1024) throw new Error('Dosya çok büyük');
+    if (buf.length > 500 * 1024 * 1024) throw new Error(L('Dosya çok büyük'));
     return buf;
   };
 
@@ -179,7 +180,7 @@ export function createObsidianBackend(deps) {
     // Silme her zaman çöp kutusuna gider (kalıcı silme yok).
     async 'fs.remove'(vault, id, rel) {
       const file = resolve(vault, id, rel);
-      if (file === vault.root) throw new Error('Kasa kökü silinemez');
+      if (file === vault.root) throw new Error(L('Kasa kökü silinemez'));
       await deps.trashItem(file);
     },
     async 'fs.rename'(vault, id, from, to) {
@@ -195,15 +196,15 @@ export function createObsidianBackend(deps) {
 
     /** requestUrl: yalnız https ve yalnız etkin eklentiler için; yanıt gövdesi ArrayBuffer olarak döner. */
     async request(vault, id, opts) {
-      if (!isEnabled(vault.root, id)) throw new Error('Ağ isteği yalnız etkin eklentilere açıktır');
+      if (!isEnabled(vault.root, id)) throw new Error(L('Ağ isteği yalnız etkin eklentilere açıktır'));
       const o = opts && typeof opts === 'object' ? opts : {};
       let url;
       try {
         url = new URL(String(o.url));
       } catch {
-        throw new Error('Geçersiz adres');
+        throw new Error(L('Geçersiz adres'));
       }
-      if (url.protocol !== 'https:') throw new Error('Yalnız https adreslerine istek yapılabilir');
+      if (url.protocol !== 'https:') throw new Error(L('Yalnız https adreslerine istek yapılabilir'));
       const headers = {};
       for (const [k, v] of Object.entries(o.headers && typeof o.headers === 'object' ? o.headers : {})) headers[String(k)] = String(v);
       if (o.contentType && !Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')) headers['content-type'] = String(o.contentType);
@@ -211,7 +212,7 @@ export function createObsidianBackend(deps) {
       const body = o.body == null || method === 'GET' || method === 'HEAD' ? undefined : typeof o.body === 'string' ? o.body : bytes(o.body);
       const res = await deps.fetch(url.toString(), { method, headers, body, redirect: 'follow', signal: AbortSignal.timeout(60_000), credentials: 'omit' });
       const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length > MAX_RESPONSE) throw new Error('Yanıt çok büyük');
+      if (buf.length > MAX_RESPONSE) throw new Error(L('Yanıt çok büyük'));
       return {
         status: res.status,
         headers: Object.fromEntries(res.headers.entries()),
@@ -223,7 +224,7 @@ export function createObsidianBackend(deps) {
   return {
     /** Arayüzden gelen tek IPC kanalı: yalnız yukarıdaki sabit yöntemler çağrılabilir. */
     call(vault, method, args) {
-      if (typeof method !== 'string' || !Object.hasOwn(methods, method)) throw new Error(`Bilinmeyen yöntem: ${String(method)}`);
+      if (typeof method !== 'string' || !Object.hasOwn(methods, method)) throw new Error(L`Bilinmeyen yöntem: ${String(method)}`);
       return methods[method](vault, ...(Array.isArray(args) ? args : []));
     },
     isEnabled,

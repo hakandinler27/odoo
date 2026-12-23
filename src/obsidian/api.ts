@@ -7,6 +7,7 @@ import { getAllTags, parseFrontMatterAliases, parseFrontMatterEntry, parseFrontM
 import { moment } from '../../shared/obsidian/moment.js';
 import { compareVersions, debounce, getLinkpath, hotkeyToKeys, normalizePath, parseLinktext, stripHeadingForLink } from '../../shared/obsidian/util.js';
 import { parseYaml, stringifyYaml } from '../../shared/obsidian/yaml.js';
+import { L, lang } from '../i18n';
 import { mathHtml } from '../rich';
 import * as dom from './dom';
 import { Editor, editorFor } from './editor';
@@ -53,7 +54,7 @@ export class App {
     executeCommandById: (id: string) => {
       const cmd = this.commands.commands[id];
       if (!cmd) return false;
-      safely(`komut ${id}`, () => cmd.run());
+      safely(L`komut ${id}`, () => cmd.run());
       return true;
     },
   };
@@ -139,7 +140,7 @@ export class Plugin extends Component {
   constructor(app: any, manifest: any) {
     super();
     const ctx = CONTEXTS.get(manifest);
-    if (!ctx) throw new Error('Plugin yalnız Defter tarafından oluşturulabilir');
+    if (!ctx) throw new Error(L('Plugin yalnız Defter tarafından oluşturulabilir'));
     this._ctx = ctx;
     this.app = app;
     this.manifest = manifest;
@@ -151,7 +152,7 @@ export class Plugin extends Component {
     btn.setAttribute('aria-label', title);
     btn.dataset.plugin = this._ctx.id;
     icons.setIcon(btn, icon);
-    btn.addEventListener('click', (e) => safely(`şerit düğmesi ${title}`, () => callback(e)));
+    btn.addEventListener('click', (e) => safely(L`şerit düğmesi ${title}`, () => callback(e)));
     const bar = rt.host.ribbon();
     bar.insertBefore(btn, bar.querySelector('.spacer'));
     this.register(() => btn.remove());
@@ -165,7 +166,7 @@ export class Plugin extends Component {
   addCommand(command: any) {
     const ws = rt.app.workspace as Workspace;
     const view = () => ws.getActiveViewOfType(MarkdownView);
-    const noEditor = () => rt.host.notice('Bu komut açık bir not ister.');
+    const noEditor = () => rt.host.notice(L('Bu komut açık bir not ister.'));
     const run = () => {
       if (command.editorCheckCallback) {
         const v = view();
@@ -485,7 +486,7 @@ const BASE: Record<string, unknown> = {
   },
   finishRenderMath: () => Promise.resolve(),
   loadMathJax: () => Promise.resolve(),
-  getLanguage: () => document.documentElement.lang || 'tr',
+  getLanguage: () => lang(),
   iterateRefs: (refs: unknown[], cb: (ref: unknown) => boolean | void) => (refs ?? []).some((r) => cb(r) === true),
   iterateCacheRefs: (cache: any, cb: (ref: unknown) => boolean | void) => [...(cache?.links ?? []), ...(cache?.embeds ?? [])].some((r) => cb(r) === true),
   editorLivePreviewField, editorInfoField,

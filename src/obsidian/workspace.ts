@@ -2,6 +2,7 @@
 // "etkin not" kavramı ve sağ panele çizilen basit özel görünümler (ItemView) karşılanır.
 import type { EditorView } from '@codemirror/view';
 import { getLinkpath } from '../../shared/obsidian/util.js';
+import { L } from '../i18n';
 import { type Editor, editorFor } from './editor';
 import { Component, Events, safely } from './events';
 import { TFile } from './files';
@@ -61,7 +62,7 @@ export class ItemView extends View {
     const btn = this.containerEl.children[0].appendChild(document.createElement('button'));
     btn.className = 'view-action clickable-icon';
     btn.textContent = title;
-    btn.onclick = (e) => safely('görünüm eylemi', () => callback(e));
+    btn.onclick = (e) => safely(L('görünüm eylemi'), () => callback(e));
     return btn;
   }
 }
@@ -114,7 +115,7 @@ export class WorkspaceLeaf extends Events {
     this.view = new View(this);
   }
   async openFile(file: TFile, _state?: unknown): Promise<void> {
-    if (!(file instanceof TFile)) throw new Error('openFile: TFile gerekli');
+    if (!(file instanceof TFile)) throw new Error(L('openFile: TFile gerekli'));
     await rt.host.open(file.path, this.newTab);
     this.newTab = false;
   }
@@ -287,7 +288,7 @@ export class Workspace extends Events {
 
   // ---- özel görünümler ----
   registerView(plugin: string, type: string, creator: (leaf: WorkspaceLeaf) => View) {
-    if (this.viewTypes.has(type)) throw new Error(`Görünüm türü zaten kayıtlı: ${type}`);
+    if (this.viewTypes.has(type)) throw new Error(L`Görünüm türü zaten kayıtlı: ${type}`);
     this.viewTypes.set(type, { plugin, creator });
   }
   /** Eklenti kapanırken: görünüm türleri ve açık yaprakları kaldırılır. */
@@ -300,12 +301,12 @@ export class Workspace extends Events {
   }
   async mount(leaf: WorkspaceLeaf, type: string, state?: unknown) {
     const entry = this.viewTypes.get(type);
-    if (!entry) throw new Error(`Bilinmeyen görünüm türü: ${type}`);
+    if (!entry) throw new Error(L`Bilinmeyen görünüm türü: ${type}`);
     this.unmount(leaf);
     const view = entry.creator(leaf);
     leaf.view = view;
     const panel = this.panelFor(entry.plugin, view.getDisplayText() || type);
-    if (!panel) throw new Error('Görünüm paneli açılamadı');
+    if (!panel) throw new Error(L('Görünüm paneli açılamadı'));
     leaf.panel = panel.parentElement;
     panel.classList.add('ob-view', 'workspace-leaf');
     panel.dataset.type = type;
@@ -320,8 +321,8 @@ export class Workspace extends Events {
     const at = this.panelLeaves.indexOf(leaf);
     if (at < 0) return;
     this.panelLeaves.splice(at, 1);
-    safely('görünüm kapatma', () => leaf.view.onClose());
-    safely('görünüm kapatma', () => leaf.view.unload());
+    safely(L('görünüm kapatma'), () => leaf.view.onClose());
+    safely(L('görünüm kapatma'), () => leaf.view.unload());
     leaf.panel?.remove();
     leaf.panel = null;
     leaf.view = new View(leaf);

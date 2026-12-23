@@ -15,7 +15,7 @@ import { initClipProtocol, registerClipIpc } from './clipper.js';
 import { registerImportIpc } from './importer.js';
 import { attachSpellMenu, setSpellcheck } from './spell.js';
 import { Vault } from './vault.js';
-import { lang, setLang, validLang } from '../shared/i18n.js';
+import { L, lang, setLang, validLang } from '../shared/i18n.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const here = import.meta.dirname;
@@ -58,7 +58,7 @@ async function writeConfig(patch) {
 
 async function openVault(root) {
   const stat = await fs.stat(root);
-  if (!stat.isDirectory()) throw new Error('Klasör değil');
+  if (!stat.isDirectory()) throw new Error(L('Klasör değil'));
   await vault?.close();
   vault = await new Vault(root).open();
   // Değişiklikler bütün pencerelere duyurulur: bir pencerede kaydedilen not ötekinde yenilenir.
@@ -93,7 +93,7 @@ function closePopouts() {
 const vaultInfo = () => (vault ? { root: vault.root, name: vault.name } : null);
 
 function requireVault() {
-  if (!vault) throw new Error('Açık kasa yok');
+  if (!vault) throw new Error(L('Açık kasa yok'));
   return vault;
 }
 
@@ -105,9 +105,9 @@ function registerIpc() {
 
   handle('vault:get', vaultInfo);
   handleFrom('vault:choose', async (from) => {
-    if (popouts.has(from)) throw new Error('Kasa yalnız ana pencereden değiştirilir');
+    if (popouts.has(from)) throw new Error(L('Kasa yalnız ana pencereden değiştirilir'));
     const res = await dialog.showOpenDialog(from, {
-      title: 'Kasa klasörünü seç',
+      title: L('Kasa klasörünü seç'),
       properties: ['openDirectory', 'createDirectory'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
@@ -126,7 +126,7 @@ function registerIpc() {
   handle('folder:create', (rel) => requireVault().mkdir(rel));
   handle('attachment:save', (name, bytes, dir) => {
     const data = Buffer.from(bytes);
-    if (data.length > 500 * 1024 * 1024) throw new Error('Dosya çok büyük (en çok 500 MB)');
+    if (data.length > 500 * 1024 * 1024) throw new Error(L('Dosya çok büyük (en çok 500 MB)'));
     // dir: ayarlardaki ek klasörü (verilmezse kasanın varsayılanı).
     const folder = typeof dir === 'string' ? dir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').trim() : '';
     return requireVault().saveAttachment(name, data, folder || undefined);
@@ -181,7 +181,7 @@ function registerIpc() {
     const clean = String(name ?? '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'not';
     const dir = (await readConfig()).exportDir || app.getPath('documents');
     const res = await dialog.showSaveDialog(from, {
-      title: 'PDF olarak dışa aktar',
+      title: L('PDF olarak dışa aktar'),
       defaultPath: path.join(dir, clean + '.pdf'),
       filters: [{ name: 'PDF', extensions: ['pdf'] }],
     });
@@ -201,7 +201,7 @@ function registerIpc() {
     return res.filePath;
   });
   // Yalnızca az önce dışa aktarılan dosya açılabilir; arayüz keyfi bir yol veremez.
-  handle('export:open', () => (lastExport ? shell.openPath(lastExport) : 'Dosya yok'));
+  handle('export:open', () => (lastExport ? shell.openPath(lastExport) : L('Dosya yok')));
   handleFrom(
     'export:print',
     (from) =>
@@ -283,7 +283,7 @@ function registerProtocol() {
   protocol.handle('defter-plugin', (request) =>
     // `o` sunucusu: Obsidian eklentisinin CommonJS sarmalayıcısıyla sunulan main.js'i.
     !vault
-      ? new Response('Bulunamadı', { status: 404 })
+      ? new Response(L('Bulunamadı'), { status: 404 })
       : new URL(request.url).hostname === 'o'
         ? serveObsidian(vault.root, request.url)
         : servePlugin(vault.root, request.url),
@@ -295,7 +295,7 @@ function registerProtocol() {
       if (isStreamedPath(rel)) return serveFile(requireVault().abs(rel), request);
       return net.fetch(pathToFileURL(requireVault().abs(rel)).toString());
     } catch {
-      return new Response('Bulunamadı', { status: 404 });
+      return new Response(L('Bulunamadı'), { status: 404 });
     }
   });
 }
@@ -307,21 +307,21 @@ function buildMenu() {
   return Menu.buildFromTemplate([
     ...(isMac ? [{ role: 'appMenu' }] : []),
     {
-      label: 'Düzen',
+      label: L('Düzen@@menü'),
       submenu: [
         { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
         { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
       ],
     },
     {
-      label: 'Görünüm',
+      label: L('Görünüm@@menü'),
       submenu: [
         { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' },
         { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' },
         { role: 'togglefullscreen' },
       ],
     },
-    { label: 'Pencere', submenu: [{ role: 'minimize' }, ...(isMac ? [] : [{ role: 'quit' }])] },
+    { label: L('Pencere'), submenu: [{ role: 'minimize' }, ...(isMac ? [] : [{ role: 'quit' }])] },
   ]);
 }
 
@@ -347,6 +347,7 @@ function createWindow(popout = null) {
   // Arayüz hiçbir zaman başka bir sayfaya gitmesin; dış bağlantılar tarayıcıda açılır.
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e, url) => {
+    if (url === w.webContents.getURL()) return; // Sayfanın kendini yenilemesi (dil değişimi, src/i18n.ts).
     if (!DEV_URL || !url.startsWith(DEV_URL)) e.preventDefault();
   });
   if (isPopout) {

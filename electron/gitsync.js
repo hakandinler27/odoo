@@ -16,6 +16,7 @@ import {
   validateRemoteUrl,
 } from '../shared/gitsync.js';
 import { mergeStores } from '../shared/cards.js';
+import { L } from '../shared/i18n.js';
 
 const LOCAL_TIMEOUT = 30_000;
 const NETWORK_TIMEOUT = 120_000;
@@ -47,6 +48,14 @@ function run(file, args, { cwd, timeout = LOCAL_TIMEOUT, env, buffer = false } =
     );
     child.stdin?.end(); // Git hiçbir zaman girdi bekleyip asılı kalmasın.
   });
+}
+
+/** Durum dosyasındaki son sonuç; sayıları saklanmışsa ileti geçerli dilde yeniden kurulur. */
+function savedResult(saved) {
+  if (!saved) return null;
+  const { counts: c, ...result } = saved;
+  if (c) result.message = describeResult({ ...c, outcome: saved.outcome, files: { length: c.files }, conflicts: { length: c.conflicts } });
+  return result;
 }
 
 /** Bir kasanın git işlemleri. Değiştiren işlemler tek bir kilit ardında sırayla değil, "meşgulse reddet" kuralıyla çalışır. */
@@ -100,7 +109,7 @@ export class GitSync {
   /** git çalıştırır; hata fırlatmaz, {code, stdout, stderr, timedOut} döndürür. */
   async git(args, opts = {}) {
     const file = await this.findGit();
-    if (!file) return { code: 127, stdout: '', stderr: 'git bulunamadı', timedOut: false, missing: true };
+    if (!file) return { code: 127, stdout: '', stderr: L('git bulunamadı'), timedOut: false, missing: true };
     return run(file, ['-c', 'core.quotepath=false', ...args], { cwd: this.root, env: this.#env(), ...opts });
   }
 
@@ -137,7 +146,9 @@ export class GitSync {
     try {
       const prev = await this.#readState();
       const ok = result.outcome === 'synced' || result.outcome === 'up-to-date';
-      const next = { lastSync: ok ? this.now().toISOString() : (prev.lastSync ?? null), lastResult: { outcome: result.outcome, message: result.message, at: this.now().toISOString() } };
+      // Sayılar da saklanır: ileti gösterilirken geçerli dilde yeniden kurulur (status).
+      const counts = { committed: result.committed, pushed: result.pushed, pulled: result.pulled, files: result.files.length, conflicts: result.conflicts.length, merging: !!result.merging };
+      const next = { lastSync: ok ? this.now().toISOString() : (prev.lastSync ?? null), lastResult: { outcome: result.outcome, message: result.message, at: this.now().toISOString(), counts } };
       await fs.writeFile(await this.#gitPath(STATE_FILE), JSON.stringify(next));
     } catch {
       // Durum dosyası yazılamasa da eşitleme sonucu geçerlidir.
@@ -206,7 +217,7 @@ export class GitSync {
       merging: await this.#exists('MERGE_HEAD'),
       rebasing: (await this.#exists('rebase-merge')) || (await this.#exists('rebase-apply')),
       lastSync: state.lastSync ?? null,
-      lastResult: state.lastResult ?? null,
+      lastResult: savedResult(state.lastResult),
     };
   }
 
@@ -223,7 +234,7 @@ export class GitSync {
   init() {
     return this.#locked(async () => {
       if (!(await this.findGit())) return this.#result({ outcome: 'no-git' });
-      if (await this.#isRepo()) return this.#result({ outcome: 'done', message: 'Bu kasa zaten bir git deposu.' });
+      if (await this.#isRepo()) return this.#result({ outcome: 'done', message: L('Bu kasa zaten bir git deposu.') });
       let res = await this.git(['init']);
       if (res.code !== 0) return this.#failure(res);
       await this.git(['symbolic-ref', 'HEAD', 'refs/heads/main']);
@@ -236,9 +247,9 @@ export class GitSync {
       await this.#ensureIdentity();
       res = await this.git(['add', '-A']);
       if (res.code !== 0) return this.#failure(res);
-      res = await this.git(['commit', '--allow-empty', '-m', 'Defter: ilk kayıt']);
+      res = await this.git(['commit', '--allow-empty', '-m', 'Defter: ilk kayıt']); // i18n-ignore (depoda saklanır)
       if (res.code !== 0) return this.#failure(res);
-      return this.#result({ outcome: 'done', message: 'Depo başlatıldı ve ilk kayıt yapıldı.' });
+      return this.#result({ outcome: 'done', message: L('Depo başlatıldı ve ilk kayıt yapıldı.') });
     });
   }
 
@@ -255,14 +266,14 @@ export class GitSync {
       if (!(await this.#isRepo())) return this.#result({ outcome: 'no-repo' });
       const has = !!(await this.#out(['config', '--get', 'remote.origin.url']));
       if (typeof url === 'string' && !url.trim()) {
-        if (!has) return this.#result({ outcome: 'done', message: 'Uzak depo adresi yok.' });
+        if (!has) return this.#result({ outcome: 'done', message: L('Uzak depo adresi yok.') });
         const res = await this.git(['remote', 'remove', 'origin']);
-        return res.code === 0 ? this.#result({ outcome: 'done', message: 'Uzak depo adresi kaldırıldı.' }) : this.#failure(res);
+        return res.code === 0 ? this.#result({ outcome: 'done', message: L('Uzak depo adresi kaldırıldı.') }) : this.#failure(res);
       }
       const check = validateRemoteUrl(url, { allowLocal: this.allowLocal });
       if (!check.ok) return this.#result({ outcome: 'invalid', error: check.error });
       const res = await this.git(has ? ['remote', 'set-url', '--', 'origin', check.url] : ['remote', 'add', '--', 'origin', check.url]);
-      return res.code === 0 ? this.#result({ outcome: 'done', message: 'Uzak depo adresi kaydedildi.' }) : this.#failure(res);
+      return res.code === 0 ? this.#result({ outcome: 'done', message: L('Uzak depo adresi kaydedildi.') }) : this.#failure(res);
     });
   }
 
@@ -469,7 +480,7 @@ export class GitSync {
     }
     if (conflicts.some((c) => !choices?.has(c.path))) {
       const back = await undo();
-      if (back) return { stop: { outcome: 'error', conflicts, merging: true, message: 'Birleştirme geri alınamadı; depo birleştirme durumunda kaldı.' }, raw: back.stderr };
+      if (back) return { stop: { outcome: 'error', conflicts, merging: true }, raw: back.stderr };
       return { stop: { outcome: 'conflict', conflicts }, raw };
     }
     const failed = conflicts.length ? await this.#applyChoices(conflicts, choices) : null;
@@ -565,7 +576,7 @@ export function registerGitSyncIpc({ ipcMain, getRoot, windows, broadcast }) {
 
   const get = () => {
     const root = getRoot();
-    if (!root) throw new Error('Açık kasa yok');
+    if (!root) throw new Error(L('Açık kasa yok'));
     if (current?.root !== path.resolve(root)) {
       current = new GitSync(root, { flush, merged, onState: (busy) => broadcast('gitsync:state', { busy }) });
     }

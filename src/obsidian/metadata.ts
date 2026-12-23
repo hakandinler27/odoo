@@ -3,6 +3,7 @@
 import { buildFileCache } from '../../shared/obsidian/metadata.js';
 import { getLinkpath, normalizePath, parseLinktext } from '../../shared/obsidian/util.js';
 import { editFrontmatter } from '../../shared/obsidian/yaml.js';
+import { L } from '../i18n';
 import { Events } from './events';
 import { TFile, TFolder, type Vault } from './files';
 import { rt } from './runtime';
@@ -158,7 +159,7 @@ export class FileManager {
     return this.vault.delete(file);
   }
   promptForDeletion(file: TFile | TFolder): Promise<void> {
-    return rt.host.confirm(`“${file.name}” çöp kutusuna taşınsın mı?`, 'Sil').then((ok) => (ok ? this.vault.delete(file) : undefined));
+    return rt.host.confirm(L`“${file.name}” çöp kutusuna taşınsın mı?`, L('Sil')).then((ok) => (ok ? this.vault.delete(file) : undefined));
   }
   /** Defter her zaman wikilink üretir: `[[Ad#alt|takma]]`; not olmayan dosyalar `![[...]]` olarak gömülür. */
   generateMarkdownLink(file: TFile, _sourcePath: string, subpath = '', alias = '') {

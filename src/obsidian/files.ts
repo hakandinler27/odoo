@@ -1,6 +1,7 @@
 // TFile / TFolder ağacı, Vault ve DataAdapter: Defter'in kasa anlık görüntüsü ve doğrulanmış IPC'si üstünde.
 import { isNotePath } from '../../shared/links.js';
 import { normalizePath, vaultPath } from '../../shared/obsidian/util.js';
+import { L } from '../i18n';
 import { vaultUrl } from '../preview';
 import type { TreeNode } from '../types';
 import { Events } from './events';
@@ -264,7 +265,7 @@ export class Vault extends Events {
   }
 
   private check(file: TFile): string {
-    if (!(file instanceof TFile) || !this.map.has(file.path)) throw new Error(`Dosya bulunamadı: ${(file as TAbstractFile)?.path ?? file}`);
+    if (!(file instanceof TFile) || !this.map.has(file.path)) throw new Error(L`Dosya bulunamadı: ${(file as TAbstractFile)?.path ?? file}`);
     return file.path;
   }
   read(file: TFile): Promise<string> {
@@ -310,7 +311,7 @@ export class Vault extends Events {
   }
   async create(path: string, data: string): Promise<TFile> {
     const p = vaultPath(path);
-    if (!p || p.split('/').some((part) => part.startsWith('.'))) throw new Error(`Geçersiz yol: ${path}`);
+    if (!p || p.split('/').some((part) => part.startsWith('.'))) throw new Error(L`Geçersiz yol: ${path}`);
     if (this.map.has(p) || (await this.adapter.exists(p))) throw new Error('File already exists.');
     // Notlar uygulamanın kendi yolundan oluşturulur (indeks hemen güncellenir); öteki türler doğrudan yazılır.
     if (isNotePath(p)) await window.api.createNote(p, String(data ?? ''));
@@ -338,7 +339,7 @@ export class Vault extends Events {
   }
   /** Silme her zaman çöp kutusuna gider; notların eski sürümleri "Dosya kurtarma"da kalır. */
   async delete(file: TAbstractFile, _force?: boolean): Promise<void> {
-    if (!file || file.path === '/' || !this.map.has(file.path)) throw new Error('Dosya bulunamadı');
+    if (!file || file.path === '/' || !this.map.has(file.path)) throw new Error(L('Dosya bulunamadı'));
     await window.api.remove(file.path);
     await rt.host.refresh();
     this.sync();
@@ -349,7 +350,7 @@ export class Vault extends Events {
   /** Taşır / yeniden adlandırır. Defter bu dosyaya giden bağlantıları da günceller (fileManager.renameFile gibi). */
   async rename(file: TAbstractFile, newPath: string): Promise<void> {
     const to = vaultPath(newPath);
-    if (!file || !this.map.has(file.path) || !to) throw new Error('Dosya bulunamadı');
+    if (!file || !this.map.has(file.path) || !to) throw new Error(L('Dosya bulunamadı'));
     if (this.map.has(to)) throw new Error('Destination file already exists!');
     const from = file.path;
     this.renames.set(from, to);
@@ -359,7 +360,7 @@ export class Vault extends Events {
   }
   async copy<T extends TAbstractFile>(file: T, newPath: string): Promise<T> {
     const to = vaultPath(newPath);
-    if (!(file instanceof TFile)) throw new Error('Yalnız dosyalar kopyalanabilir');
+    if (!(file instanceof TFile)) throw new Error(L('Yalnız dosyalar kopyalanabilir'));
     await rt.call('fs.copy', '', this.check(file), to);
     return (await this.added(to)) as T;
   }

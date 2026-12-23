@@ -1,3 +1,6 @@
+// i18n-ignore-file: buradaki Türkçe metinler arayüz çevirisi değil, moment'in 'tr' yerel ayarıdır.
+// Genel yerel ayar arayüz dilinden BAĞIMSIZDIR ve hep 'en' başlar: eklentiler dosya adlarını moment().format('MMMM')
+// ve hafta numarasıyla üretir; arayüz dili değişince aynı günün notu başka bir adla aranmamalıdır.
 // moment.js'in Obsidian eklentilerinde en çok kullanılan alt kümesi (bağımlılık eklememek için).
 // Var: oluşturma (şimdi, Date, sayı, ISO metni, biçimli metin), format, add/subtract, startOf/endOf,
 // karşılaştırmalar, diff, alıcı/ayarlayıcılar, hafta/ISO hafta, fromNow (kaba), duration (temel), locale (ay/gün adları Intl'den).

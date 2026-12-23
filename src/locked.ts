@@ -8,6 +8,7 @@ import type { EditorState } from '@codemirror/state';
 import { decryptNote, encryptNote, freshKey, isEncrypted, parsePayload, passwordKey } from '../shared/crypt.js';
 import { fold, findBlock, noteName, parseHeadings } from '../shared/links.js';
 import { createEditor, type EditorHost } from './editor';
+import { L } from './i18n';
 import { icon } from './icons';
 import { prefs } from './settings';
 import './styles/locked.css';
@@ -89,9 +90,9 @@ export function createLocked(host: LockedHost) {
         // Dosya bu arada başka bir yerde (pencere, eşitleme) değiştiyse körlemesine üzerine yazılmaz.
         const disk = await api.readNote(s.path).catch(() => null);
         if (disk != null && disk !== s.base) {
-          if (!isEncrypted(disk)) throw new Error('Notun şifresi başka bir yerde kaldırılmış; üzerine yazılmadı. Metnini kopyalayıp notu yeniden aç.');
+          if (!isEncrypted(disk)) throw new Error(L('Notun şifresi başka bir yerde kaldırılmış; üzerine yazılmadı. Metnini kopyalayıp notu yeniden aç.'));
           await decryptNote(disk, s.key).catch(() => {
-            throw new Error('Not başka bir yerde farklı bir parolayla kaydedilmiş; üzerine yazılmadı. Metnini kopyalayıp notu yeniden aç.');
+            throw new Error(L('Not başka bir yerde farklı bir parolayla kaydedilmiş; üzerine yazılmadı. Metnini kopyalayıp notu yeniden aç.'));
           });
           await api.snapshotNote(s.path, disk); // Öteki (şifreli) sürüm dosya kurtarmada kalsın.
         }
@@ -134,7 +135,7 @@ export function createLocked(host: LockedHost) {
   async function lockAll(): Promise<boolean> {
     const results = await Promise.all([...sessions.values()].map(lock));
     const ok = results.every(Boolean);
-    if (!ok && !warned) toast('Kaydedilemeyen şifreli not kilitlenmedi; değişikliklerin kaybolmasın diye açık tutuluyor.', 'error');
+    if (!ok && !warned) toast(L('Kaydedilemeyen şifreli not kilitlenmedi; değişikliklerin kaybolmasın diye açık tutuluyor.'), 'error');
     warned = !ok;
     return ok;
   }
@@ -182,26 +183,26 @@ export function createLocked(host: LockedHost) {
     function drawEditor(s: Session) {
       session = s;
       const button = (label: string, title: string, run: (e: MouseEvent) => void) => h('button', { type: 'button', title, onclick: run }, label);
-      const mode = button(source ? 'Canlı' : 'Kaynak', 'Canlı önizleme ile ham Markdown arasında geçiş', () => {
+      const mode = button(source ? L('Canlı') : L('Kaynak'), L('Canlı önizleme ile ham Markdown arasında geçiş'), () => {
         source = !source;
         editor?.setLive(!source);
-        mode.textContent = source ? 'Canlı' : 'Kaynak';
+        mode.textContent = source ? L('Canlı') : L('Kaynak');
       });
-      const badge = h('span', { className: 'locked-badge' }, 'Şifreli not');
+      const badge = h('span', { className: 'locked-badge' }, L('Şifreli not'));
       badge.prepend(icon('lock', 13));
       bar.replaceChildren(
         badge,
         h('span', { className: 'grow' }),
         mode,
-        button('Diğer…', 'Parola ve şifre işlemleri', (e) =>
+        button(L('Diğer…'), L('Parola ve şifre işlemleri'), (e) =>
           contextMenu(e, [
-            { label: 'Parolayı değiştir…', run: () => void changePassword(s.path) },
-            { label: 'Eski (şifreli) sürümler…', run: () => host.history(s.path) },
+            { label: L('Parolayı değiştir…'), run: () => void changePassword(s.path) },
+            { label: L('Eski (şifreli) sürümler…'), run: () => host.history(s.path) },
             null,
-            { label: 'Şifreyi kaldır…', danger: true, run: () => void removePassword(s.path) },
+            { label: L('Şifreyi kaldır…'), danger: true, run: () => void removePassword(s.path) },
           ]),
         ),
-        button('Kilitle', 'Kaydet ve kilitle', () => void lock(s).then((ok) => !ok && toast(`Kilitlenmedi: ${s.error}`, 'error'))),
+        button(L('Kilitle'), L('Kaydet ve kilitle'), () => void lock(s).then((ok) => !ok && toast(L`Kilitlenmedi: ${s.error}`, 'error'))),
       );
       bar.hidden = false;
       body.replaceChildren(editorEl);
@@ -237,32 +238,32 @@ export function createLocked(host: LockedHost) {
       } catch (err) {
         damaged = message(err);
       }
-      const versions = h('button', { type: 'button', className: 'subtle', onclick: () => host.history(shown) }, 'Eski sürümler…');
+      const versions = h('button', { type: 'button', className: 'subtle', onclick: () => host.history(shown) }, L('Eski sürümler…'));
       const head = [icon('lock', 34), h('h2', {}, noteName(shown))];
       if (damaged) {
         body.replaceChildren(h('div', { className: 'locked-screen' }, ...head, h('div', { className: 'error' }, damaged), versions));
         return;
       }
-      const input = h('input', { type: 'password', placeholder: 'Parola', autocomplete: 'off', ariaLabel: 'Not parolası' });
+      const input = h('input', { type: 'password', placeholder: L('Parola'), autocomplete: 'off', ariaLabel: L('Not parolası') });
       const error = h('div', { className: 'error' });
       error.setAttribute('role', 'alert');
-      const go = h('button', { type: 'submit', className: 'primary' }, 'Aç');
+      const go = h('button', { type: 'submit', className: 'primary' }, L('Aç@@kilit'));
       const form = h(
         'form',
         { className: 'locked-screen' },
         ...head,
-        h('p', {}, 'Bu not parola korumalı.'),
+        h('p', {}, L('Bu not parola korumalı.')),
         input,
         error,
         go,
-        h('p', { className: 'hint' }, 'Parola hiçbir yerde saklanmaz ve unutulursa kurtarılamaz.'),
+        h('p', { className: 'hint' }, L('Parola hiçbir yerde saklanmaz ve unutulursa kurtarılamaz.')),
         versions,
       );
       form.onsubmit = async (e) => {
         e.preventDefault();
         if (!input.value || go.disabled) return;
         go.disabled = true;
-        go.textContent = 'Açılıyor…';
+        go.textContent = L('Açılıyor…');
         error.textContent = '';
         try {
           const key = await passwordKey(input.value);
@@ -278,7 +279,7 @@ export function createLocked(host: LockedHost) {
           input.select();
         } finally {
           go.disabled = false;
-          go.textContent = 'Aç';
+          go.textContent = L('Aç@@kilit');
         }
       };
       body.replaceChildren(form);
@@ -361,8 +362,8 @@ export function createLocked(host: LockedHost) {
       openModal(
         (close) => {
           const field = (label: string) => h('input', { type: 'password', placeholder: label, autocomplete: 'off', ariaLabel: label });
-          const first = field(`Parola (en az ${MIN_PASSWORD} karakter)`);
-          const second = field('Parola (yeniden)');
+          const first = field(L`Parola (en az ${MIN_PASSWORD} karakter)`);
+          const second = field(L('Parola (yeniden)'));
           const reveal = h('input', { type: 'checkbox' });
           reveal.onchange = () => (first.type = second.type = reveal.checked ? 'text' : 'password');
           const forget = h('input', { type: 'checkbox', checked: opts.versions > 0 });
@@ -374,24 +375,24 @@ export function createLocked(host: LockedHost) {
             h('h4', {}, opts.title),
             first,
             second,
-            h('label', { className: 'check' }, reveal, 'Parolayı göster'),
-            h('div', { className: 'warning' }, h('strong', {}, 'Unutulan parola kurtarılamaz.'), ' Sıfırlama ya da yedek anahtar yoktur; parola kaybolursa not da kaybolur.'),
+            h('label', { className: 'check' }, reveal, L('Parolayı göster')),
+            h('div', { className: 'warning' }, h('strong', {}, L('Unutulan parola kurtarılamaz.')), ' ' + L('Sıfırlama ya da yedek anahtar yoktur; parola kaybolursa not da kaybolur.')),
             opts.existing
               ? h(
                   'div',
                   { className: 'warning' },
-                  'Yalnız bundan sonraki kayıtlar korunur. Notun daha önce şifresiz (ya da eski parolayla) kaydedilmiş sürümleri git geçmişinde, bulut yedeklerinde ve çöp kutusunda olduğu gibi kalır.',
+                  L('Yalnız bundan sonraki kayıtlar korunur. Notun daha önce şifresiz (ya da eski parolayla) kaydedilmiş sürümleri git geçmişinde, bulut yedeklerinde ve çöp kutusunda olduğu gibi kalır.'),
                 )
               : null,
-            opts.versions ? h('label', { className: 'check' }, forget, `Bu notun Defter'deki ${opts.versions} eski sürümünü kalıcı olarak sil (.defter/history)`) : null,
+            opts.versions ? h('label', { className: 'check' }, forget, L`Bu notun Defter'deki ${opts.versions} eski sürümünü kalıcı olarak sil (.defter/history)`) : null,
             error,
-            h('div', { className: 'actions' }, h('button', { type: 'button', onclick: () => (close(), resolve(null)) }, 'Vazgeç'), h('button', { type: 'submit', className: 'primary' }, opts.button)),
+            h('div', { className: 'actions' }, h('button', { type: 'button', onclick: () => (close(), resolve(null)) }, L('Vazgeç')), h('button', { type: 'submit', className: 'primary' }, opts.button)),
           );
           form.onsubmit = (e) => {
             e.preventDefault();
             const value = first.value;
-            if ([...value].length < MIN_PASSWORD) return void ((error.textContent = `Parola en az ${MIN_PASSWORD} karakter olmalı.`), first.focus());
-            if (value !== second.value) return void ((error.textContent = 'İki parola aynı değil.'), second.select());
+            if ([...value].length < MIN_PASSWORD) return void ((error.textContent = L`Parola en az ${MIN_PASSWORD} karakter olmalı.`), first.focus());
+            if (value !== second.value) return void ((error.textContent = L('İki parola aynı değil.')), second.select());
             first.value = second.value = '';
             close();
             void passwordKey(value).then((key) => resolve({ key, forget: opts.versions > 0 && forget.checked }));
@@ -406,7 +407,7 @@ export function createLocked(host: LockedHost) {
   const versionCount = (path: string) => api.listHistory(path).then((l) => l.length, () => 0);
 
   async function encrypt(path: string) {
-    const answer = await askPassword({ title: `“${noteName(path)}” notunu şifrele`, button: 'Şifrele', versions: await versionCount(path), existing: true });
+    const answer = await askPassword({ title: L`“${noteName(path)}” notunu şifrele`, button: L('Şifrele'), versions: await versionCount(path), existing: true });
     if (!answer) return;
     try {
       let text = '';
@@ -414,48 +415,48 @@ export function createLocked(host: LockedHost) {
       for (;;) {
         await host.save();
         text = host.liveText(path) ?? (await api.readNote(path));
-        if (isEncrypted(text)) return toast('Bu not zaten şifreli.');
+        if (isEncrypted(text)) return toast(L('Bu not zaten şifreli.'));
         content = await encryptNote(text, answer.key);
         if ((host.liveText(path) ?? text) === text) break; // Şifrelenirken yazıldıysa yeni metinle baştan.
       }
       await api.writeNote(path, content);
       const live = host.liveText(path) ?? text;
-      if ((await api.readNote(path)) !== content) throw new Error('Dosya doğrulanamadı.');
+      if ((await api.readNote(path)) !== content) throw new Error(L('Dosya doğrulanamadı.'));
       const s = add(path, answer.key, live, content);
       if (live !== text) ((s.dirty = true), schedule(s));
       await host.converted(path);
       if (answer.forget) await api.removeHistory(path);
-      toast(answer.forget ? 'Not şifrelendi, yerel eski sürümleri silindi' : 'Not şifrelendi');
+      toast(answer.forget ? L('Not şifrelendi, yerel eski sürümleri silindi') : L('Not şifrelendi'));
     } catch (err) {
-      toast(`Şifrelenemedi: ${message(err)}`, 'error');
+      toast(L`Şifrelenemedi: ${message(err)}`, 'error');
     }
   }
 
   async function removePassword(path: string) {
     const s = sessions.get(path);
-    if (!s) return (showing(path)[0]?.focus(), toast('Şifreyi kaldırmak için önce notu parolasıyla aç.'));
-    if (!(await confirmDialog(`“${noteName(path)}” notunun şifresi kaldırılsın mı? Metni diske, aramaya ve eşitlemeye şifresiz olarak yazılacak.`, 'Şifreyi kaldır'))) return;
+    if (!s) return (showing(path)[0]?.focus(), toast(L('Şifreyi kaldırmak için önce notu parolasıyla aç.')));
+    if (!(await confirmDialog(L`“${noteName(path)}” notunun şifresi kaldırılsın mı? Metni diske, aramaya ve eşitlemeye şifresiz olarak yazılacak.`, L('Şifreyi kaldır')))) return;
     try {
       await save(s);
-      if (sessions.get(path) !== s) return toast('Not bu arada kilitlendi.');
+      if (sessions.get(path) !== s) return toast(L('Not bu arada kilitlendi.'));
       let written: string;
       do await api.writeNote(path, (written = s.text), { decrypt: true });
       while (s.text !== written);
       drop(s);
       await host.converted(path);
-      toast('Notun şifresi kaldırıldı');
+      toast(L('Notun şifresi kaldırıldı'));
     } catch (err) {
-      toast(`Şifre kaldırılamadı: ${message(err)}`, 'error');
+      toast(L`Şifre kaldırılamadı: ${message(err)}`, 'error');
     }
   }
 
   async function changePassword(path: string) {
     const s = sessions.get(path);
-    if (!s) return (showing(path)[0]?.focus(), toast('Parolayı değiştirmek için önce notu aç.'));
-    const answer = await askPassword({ title: `“${noteName(path)}” — yeni parola`, button: 'Parolayı değiştir', versions: await versionCount(path), existing: true });
+    if (!s) return (showing(path)[0]?.focus(), toast(L('Parolayı değiştirmek için önce notu aç.')));
+    const answer = await askPassword({ title: L`“${noteName(path)}” — yeni parola`, button: L('Parolayı değiştir'), versions: await versionCount(path), existing: true });
     if (!answer) return;
     await save(s);
-    if (s.dirty || sessions.get(path) !== s) return toast(`Parola değiştirilmedi: ${s.error ?? 'not kilitlendi'}`, 'error');
+    if (s.dirty || sessions.get(path) !== s) return toast(L`Parola değiştirilmedi: ${s.error ?? L('not kilitlendi')}`, 'error');
     const old = s.key;
     s.key = answer.key;
     s.ready = null;
@@ -465,22 +466,22 @@ export function createLocked(host: LockedHost) {
       // Dosya eski parolayla duruyor; oturum da onunla sürer.
       s.key = old;
       s.ready = null;
-      return toast(`Parola değiştirilemedi: ${s.error}`, 'error');
+      return toast(L`Parola değiştirilemedi: ${s.error}`, 'error');
     }
     if (answer.forget) await api.removeHistory(path).catch((err) => toast(message(err), 'error'));
-    toast('Parola değiştirildi');
+    toast(L('Parola değiştirildi'));
   }
 
   async function newNote() {
     const path = await host.askName();
     if (!path) return;
-    if (host.exists(path)) return toast(`Zaten var: ${path}`, 'error');
-    const answer = await askPassword({ title: `Yeni şifreli not: ${noteName(path)}`, button: 'Oluştur', versions: 0, existing: false });
+    if (host.exists(path)) return toast(L`Zaten var: ${path}`, 'error');
+    const answer = await askPassword({ title: L`Yeni şifreli not: ${noteName(path)}`, button: L('Oluştur'), versions: 0, existing: false });
     if (!answer) return;
     try {
       const content = await encryptNote('', answer.key);
       await api.createNote(path, content);
-      if ((await api.readNote(path)) !== content) throw new Error(`Zaten var: ${path}`);
+      if ((await api.readNote(path)) !== content) throw new Error(L`Zaten var: ${path}`);
       await host.refresh();
       add(path, answer.key, '', content);
       await host.open(path);
@@ -510,7 +511,7 @@ export function createLocked(host: LockedHost) {
         else void lock(s).then((ok) => {
           if (ok || s.told) return;
           s.told = true;
-          toast(`“${noteName(s.path)}” kaydedilemedi: ${s.error}. Notu yeniden açarsan son metnin duruyor.`, 'error');
+          toast(L`“${noteName(s.path)}” kaydedilemedi: ${s.error}. Notu yeniden açarsan son metnin duruyor.`, 'error');
         });
       }
     },

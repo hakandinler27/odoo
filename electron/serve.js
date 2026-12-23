@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import { Readable } from 'node:stream';
+import { L } from '../shared/i18n.js';
 import { mimeType, parseRange } from '../shared/media.js';
 
 /**
@@ -15,9 +16,9 @@ export async function serveFile(abs, request) {
   try {
     stat = await fs.stat(abs);
   } catch {
-    return new Response('Bulunamadı', { status: 404 });
+    return new Response(L('Bulunamadı'), { status: 404 });
   }
-  if (!stat.isFile()) return new Response('Bulunamadı', { status: 404 });
+  if (!stat.isFile()) return new Response(L('Bulunamadı'), { status: 404 });
   const size = stat.size;
   const headers = {
     'Content-Type': mimeType(abs),

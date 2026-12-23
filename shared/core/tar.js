@@ -1,5 +1,6 @@
 // TAR okuyucu (Joplin .jex): ustar, pax ve GNU uzun adları. Yalnız olağan dosyalar verilir; sembolik ve
 // katı bağlar, aygıtlar atlanır. Dosya içeriği kopyalanmadan özgün belleğin dilimi olarak döner.
+import { L } from '../i18n.js';
 
 const text = (bytes) => {
   const end = bytes.indexOf(0);
@@ -45,11 +46,11 @@ export function untar(bytes) {
     if (head.every((b) => b === 0)) break;
     let sum = 256; // Sağlama alanı boşluk sayılır (8 × 32).
     for (let i = 0; i < 512; i++) if (i < 148 || i >= 156) sum += head[i];
-    if (number(head.subarray(148, 156)) !== sum) throw new Error(out.length ? 'TAR arşivi bozuk' : 'Geçerli bir TAR arşivi değil');
+    if (number(head.subarray(148, 156)) !== sum) throw new Error(out.length ? L('TAR arşivi bozuk') : L('Geçerli bir TAR arşivi değil'));
     const size = next.size != null ? Number(next.size) : number(head.subarray(124, 136));
     const type = String.fromCharCode(head[156] || 48);
     const start = at + 512;
-    if (!Number.isSafeInteger(size) || size < 0 || start + size > bytes.length) throw new Error('TAR arşivi bozuk ya da yarım');
+    if (!Number.isSafeInteger(size) || size < 0 || start + size > bytes.length) throw new Error(L('TAR arşivi bozuk ya da yarım'));
     const data = bytes.subarray(start, start + size);
     at = start + Math.ceil(size / 512) * 512;
     if (type === 'x') {

@@ -23,7 +23,7 @@ export default {
   Yeni: 'New',
   Öğreniliyor: 'Learning',
   'Tekrar@@kart': 'Due',
-  '#kart/coğrafya\n\nFransa\'nın başkenti :: Paris\nköpek ::: dog\n\nSu kaç derecede kaynar?\n?\n100 °C (deniz düzeyinde)\n\nCumhuriyet {{c1::1923}} yılında ilan edildi.':
+  '#kart/coğrafya\n\nFransa’nın başkenti :: Paris\nköpek ::: dog\n\nSu kaç derecede kaynar?\n?\n100 °C (deniz düzeyinde)\n\nCumhuriyet {{c1::1923}} yılında ilan edildi.':
     '#card/geography\n\nCapital of France :: Paris\ndog ::: chien\n\nAt what temperature does water boil?\n?\n100 °C (at sea level)\n\nThe first Moon landing was in {{c1::1969}}.',
   'Bu kasada henüz kart yok. Kartlar notların içinde yazılır; bir nota (ya da başlığa) {0} etiketi koyup şöyle başlayabilirsin:':
     'There are no cards in this vault yet. Cards are written inside your notes; add the {0} tag to a note (or a heading) and start like this:',

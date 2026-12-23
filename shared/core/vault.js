@@ -1,5 +1,6 @@
 import { isCanvasPath, remapCanvasFiles } from '../canvas.js';
 import { isEncrypted } from '../crypt.js';
+import { L } from '../i18n.js';
 import { isNotePath, linkMention } from '../links.js';
 import { isMediaPath } from '../media.js';
 import { planReplace, replaceTarget } from '../replace.js';
@@ -67,8 +68,8 @@ export class VaultCore {
   check(rel) {
     const raw = String(rel);
     const norm = normalize(raw);
-    if (!norm || raw.startsWith('/') || norm === '..' || norm.startsWith('../')) throw new Error(`Geçersiz yol: ${rel}`);
-    if (norm.split('/').some(isIgnoredName)) throw new Error(`Gizli yol kullanılamaz: ${rel}`);
+    if (!norm || raw.startsWith('/') || norm === '..' || norm.startsWith('../')) throw new Error(L`Geçersiz yol: ${rel}`);
+    if (norm.split('/').some(isIgnoredName)) throw new Error(L`Gizli yol kullanılamaz: ${rel}`);
     return norm;
   }
 
@@ -189,11 +190,11 @@ export class VaultCore {
    * @param {{ decrypt?: boolean }} [opts]
    */
   async write(rel, content, { decrypt = false } = {}) {
-    if (!isNotePath(rel) && !isCanvasPath(rel)) throw new Error('Yalnızca .md ve .canvas dosyaları yazılabilir');
+    if (!isNotePath(rel) && !isCanvasPath(rel)) throw new Error(L('Yalnızca .md ve .canvas dosyaları yazılabilir'));
     const file = this.check(rel);
     const sealed = isEncrypted(content);
     const wasSealed = !!this.index.notes.get(rel)?.encrypted;
-    if (wasSealed && !sealed && !decrypt) throw new Error('Bu not şifreli; üzerine şifresiz metin yazılmadı.');
+    if (wasSealed && !sealed && !decrypt) throw new Error(L('Bu not şifreli; üzerine şifresiz metin yazılmadı.'));
     await this.fs.mkdir(dirname(file));
     await this.history.beforeWrite(rel, content); // Hata fırlatmaz; kayıt geçmiş yüzünden bozulmaz.
     if (sealed || wasSealed) await this.#replace(file, content);
@@ -211,7 +212,7 @@ export class VaultCore {
     const temp = file.slice(0, file.length - name.length) + `.${name}${TEMP}`;
     try {
       await this.fs.writeText(temp, content);
-      if ((await this.fs.readText(temp)) !== content) throw new Error('Kayıt doğrulanamadı; eski dosya korunuyor.');
+      if ((await this.fs.readText(temp)) !== content) throw new Error(L('Kayıt doğrulanamadı; eski dosya korunuyor.'));
       // Var olan dosyanın üstüne adlandırmayan sistemlerde (bazı Android sürümleri) önce eski dosya kaldırılır;
       // tam ortada kesilirse doğrulanmış geçici dosyayı bir sonraki açılış (#scan) yerine koyar.
       await this.fs.rename(temp, file).catch(async (err) => {
@@ -236,7 +237,7 @@ export class VaultCore {
   async linkMention(rel, line, start, end, text, link) {
     const at = { line: Number(line), start: Number(start), end: Number(end), text: String(text) };
     const next = linkMention(await this.read(rel), at, String(link));
-    if (next == null) throw new Error('Not bu arada değişmiş; anma artık aynı yerde değil.');
+    if (next == null) throw new Error(L('Not bu arada değişmiş; anma artık aynı yerde değil.'));
     await this.write(rel, next);
   }
 
@@ -258,11 +259,11 @@ export class VaultCore {
    * Dosya diskten yeniden okunur; yalnız o anahtarın satırları değişir (shared/table-view.js).
    */
   async setProperty(rel, key, value) {
-    if (!isNotePath(rel)) throw new Error('Yalnızca notların özellikleri düzenlenebilir');
+    if (!isNotePath(rel)) throw new Error(L('Yalnızca notların özellikleri düzenlenebilir'));
     const scalar = (v) => v == null || ['string', 'number', 'boolean'].includes(typeof v);
-    if (!(scalar(value) || (Array.isArray(value) && value.every(scalar)))) throw new Error('Geçersiz özellik değeri');
+    if (!(scalar(value) || (Array.isArray(value) && value.every(scalar)))) throw new Error(L('Geçersiz özellik değeri'));
     const old = await this.read(rel);
-    if (isEncrypted(old)) throw new Error('Bu not şifreli; özellikleri tablodan değiştirilemez.');
+    if (isEncrypted(old)) throw new Error(L('Bu not şifreli; özellikleri tablodan değiştirilemez.'));
     const next = setProperty(old, String(key), value);
     if (next !== old) await this.write(rel, next);
   }
@@ -286,7 +287,7 @@ export class VaultCore {
   /** Yapıştırılan/bırakılan eki (görsel, ses, video, PDF) kasaya yazar; ad çakışırsa numara ekler. Göreli yolu döndürür. */
   async saveAttachment(name, data, dir = 'Ekler') {
     const clean = String(name).split(/[\\/]/).pop().replace(/[\\/:*?"<>|#^[\]]/g, '').trim();
-    if (!isMediaPath(clean)) throw new Error(`Desteklenmeyen dosya türü: ${name}`);
+    if (!isMediaPath(clean)) throw new Error(L`Desteklenmeyen dosya türü: ${name}`);
     const ext = extname(clean);
     const stem = clean.slice(0, -ext.length) || 'dosya';
     await this.fs.mkdir(this.check(dir));
@@ -314,9 +315,9 @@ export class VaultCore {
     const fileTo = this.check(to);
     if (from === to) return;
     if (from.toLowerCase() !== to.toLowerCase() && (await this.fs.exists(fileTo))) {
-      throw new Error(`Zaten var: ${to}`);
+      throw new Error(L`Zaten var: ${to}`);
     }
-    if ((to + '/').startsWith(from + '/')) throw new Error('Klasör kendi içine taşınamaz');
+    if ((to + '/').startsWith(from + '/')) throw new Error(L('Klasör kendi içine taşınamaz'));
 
     const mapping = new Map();
     for (const p of this.index.allPaths()) {

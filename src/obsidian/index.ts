@@ -2,11 +2,13 @@
 // + require), kapatma ve Eklentiler penceresindeki bölüm. Tam uyumluluk mümkün değildir; amaç yaygın alt kümeyi
 // gerçekten çalıştırmak ve geri kalanını uygulamayı düşürmeden, eklenti başına raporlayarak karşılamaktır.
 import type { Extension } from '@codemirror/state';
+import { LANG_KEY } from '../../shared/i18n.js';
 import { RequireError, resolveModule } from '../../shared/obsidian/require.js';
 import { compareVersions } from '../../shared/obsidian/util.js';
 import { moment } from '../../shared/obsidian/moment.js';
 import { setExtraExtensions } from '../editor';
 import type { createPlugins } from '../plugins';
+import { L, lang } from '../i18n';
 import { h } from '../ui';
 import { API_VERSION, App, appFor, CONTEXTS, coreExtensions, moduleFor, type Internals } from './api';
 import { CM_MODULES } from './cm';
@@ -51,9 +53,7 @@ declare global {
 
 const message = (err: unknown) => String((err as Error)?.message ?? err);
 const WARNING =
-  'Obsidian eklentileri bu uygulama için yazılmamış, üçüncü kişilerin kodlarıdır. Etkinleştirdiğin eklenti arayüzün yetkileriyle çalışır: ' +
-  'kasandaki bütün notları okuyabilir, değiştirebilir, silebilir ve https üzerinden internete bağlanabilir (Node.js ve kasa dışındaki dosyalara erişemez). ' +
-  'Yalnızca güvendiğin, kaynağını bildiğin eklentileri etkinleştir.';
+  L('Obsidian eklentileri bu uygulama için yazılmamış, üçüncü kişilerin kodlarıdır. Etkinleştirdiğin eklenti arayüzün yetkileriyle çalışır: kasandaki bütün notları okuyabilir, değiştirebilir, silebilir ve https üzerinden internete bağlanabilir (Node.js ve kasa dışındaki dosyalara erişemez). Yalnızca güvendiğin, kaynağını bildiğin eklentileri etkinleştir.');
 
 export function createObsidian(defter: ReturnType<typeof createPlugins>, host: ObsidianHost) {
   rt.host = host;
@@ -83,7 +83,7 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
 
   hooks.error = (what, err) => {
     console.error('[obsidian]', what, err);
-    host.notice(`Obsidian eklentisi hatası (${what}): ${message(err)}`, 'error');
+    host.notice(L`Obsidian eklentisi hatası (${what}): ${message(err)}`, 'error');
   };
 
   function applyExtensions() {
@@ -94,7 +94,7 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
     } catch (err) {
       // Bozuk bir uzantı editörü kilitlemesin: eklenti uzantıları bırakılır ve hata gösterilir.
       setExtraExtensions(core ? [...coreExtensions] : []);
-      host.notice(`Editör uzantısı uygulanamadı: ${message(err)}`, 'error');
+      host.notice(L`Editör uzantısı uygulanamadı: ${message(err)}`, 'error');
     }
   }
 
@@ -113,13 +113,16 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
     if (core?.root === root) return;
     core?.dispose();
     installDomHelpers();
+    // Eklentiler arayüz dilini Obsidian'daki gibi localStorage 'language' kaydından da okur ve kaydın yokluğunu İngilizce
+    // sayar; bizde kayıt yokken dil Türkçedir. Değerler ('tr', 'en') Obsidian'ın dil kodlarıyla aynıdır.
+    if (localStorage.getItem(LANG_KEY) == null) localStorage.setItem(LANG_KEY, lang());
     const app = new App();
     rt.app = app;
     const ws = app.workspace as Workspace;
     ws.panelFor = (pluginId, title) => loaded.get(pluginId)?.ctx.defter.addPanel(title) ?? null;
     ws.onUpdateOptions = applyExtensions;
     app.vault.sync();
-    const reg = defter.external('obsidian', 'Obsidian uyumluluk katmanı');
+    const reg = defter.external('obsidian', L('Obsidian uyumluluk katmanı'));
     reg.api.on('vault-change', () => void app.vault.sync());
     reg.api.on('note-save', (path: string) => app.vault.noteSaved(path));
     reg.api.on('note-open', () => ws.fileOpened());
@@ -162,7 +165,7 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
       const script = document.createElement('script');
       let syntax = '';
       const onError = (e: ErrorEvent) => {
-        if (e.filename?.startsWith(src.split('?')[0])) syntax = `${e.message} (satır ${Math.max(1, e.lineno - 1)})`;
+        if (e.filename?.startsWith(src.split('?')[0])) syntax = L`${e.message} (satır ${Math.max(1, e.lineno - 1)})`;
       };
       const done = () => {
         window.removeEventListener('error', onError);
@@ -174,11 +177,11 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
         const factory = pending.get(id);
         pending.delete(id);
         if (factory) resolve(factory);
-        else reject(new Error(syntax ? `main.js çalıştırılamadı: ${syntax}` : 'main.js çalıştırılamadı (sözdizimi hatası olabilir)'));
+        else reject(new Error(syntax ? L`main.js çalıştırılamadı: ${syntax}` : L('main.js çalıştırılamadı (sözdizimi hatası olabilir)')));
       };
       script.onerror = () => {
         done();
-        reject(new Error('main.js yüklenemedi'));
+        reject(new Error(L('main.js yüklenemedi')));
       };
       script.src = src;
       document.head.append(script);
@@ -188,7 +191,7 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
   function unload(id: string) {
     const plugin = loaded.get(id);
     if (!plugin) return;
-    safely(`${plugin.info.name} kapatılırken`, () => plugin.instance?.unload());
+    safely(L`${plugin.info.name} kapatılırken`, () => plugin.instance?.unload());
     (rt.app.workspace as Workspace).unregisterViews(id);
     for (const cmd of plugin.ctx.commands.keys()) delete rt.app.commands.commands[cmd];
     delete rt.app.plugins.plugins[plugin.info.manifestId];
@@ -238,7 +241,7 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
       const process = { env: {}, platform: /Win/i.test(navigator.platform) ? 'win32' : /Mac/i.test(navigator.platform) ? 'darwin' : 'linux', versions: {}, argv: [], cwd: () => '/' };
       factory.call(window, module, module.exports, require, window, process);
       const PluginClass = module.exports?.default ?? module.exports;
-      if (typeof PluginClass !== 'function') throw new Error('main.js bir Plugin sınıfı dışa aktarmıyor');
+      if (typeof PluginClass !== 'function') throw new Error(L('main.js bir Plugin sınıfı dışa aktarmıyor'));
       const manifest = {
         id: info.manifestId,
         name: info.name,
@@ -256,14 +259,14 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
       rt.app.plugins.plugins[info.manifestId] = instance;
       rt.app.plugins.manifests[info.manifestId] = manifest;
       rt.app.plugins.enabledPlugins.add(info.manifestId);
-      if (typeof instance.load !== 'function') throw new Error('Dışa aktarılan sınıf obsidian.Plugin sınıfından türemiyor');
+      if (typeof instance.load !== 'function') throw new Error(L('Dışa aktarılan sınıf obsidian.Plugin sınıfından türemiyor'));
       await instance.load();
       applyExtensions();
     } catch (err) {
       errors.set(info.id, message(err));
       console.error('[obsidian]', info.id, err);
       unload(info.id);
-      host.notice(`Obsidian eklentisi yüklenemedi (${info.name}): ${message(err)}`, 'error');
+      host.notice(L`Obsidian eklentisi yüklenemedi (${info.name}): ${message(err)}`, 'error');
     }
   }
 
@@ -288,7 +291,7 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
   async function toggle(info: ObsidianInfo, on: boolean) {
     if (on) {
       if (!host.store.get<boolean>(key('obsidian-warned'), false)) {
-        if (!(await host.confirm(WARNING, 'Anladım, etkinleştir'))) return false;
+        if (!(await host.confirm(WARNING, L('Anladım, etkinleştir')))) return false;
         host.store.set(key('obsidian-warned'), true);
       }
       setEnabled([...enabled().filter((id) => id !== info.id), info.id]);
@@ -320,9 +323,9 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
               const error = errors.get(info.id) ?? (info.error || null);
               const report = [...(reports.get(info.id) ?? [])];
               const meta = [
-                info.author && `Yazar: ${info.author}`,
-                info.isDesktopOnly && 'yalnız masaüstü',
-                info.minAppVersion && `en az Obsidian ${info.minAppVersion}` + (compareVersions(info.minAppVersion, API_VERSION) > 0 ? ' (bu katmanın karşıladığından yeni)' : ''),
+                info.author && L`Yazar: ${info.author}`,
+                info.isDesktopOnly && L('yalnız masaüstü'),
+                info.minAppVersion && (compareVersions(info.minAppVersion, API_VERSION) > 0 ? L`en az Obsidian ${info.minAppVersion} (bu katmanın karşıladığından yeni)` : L`en az Obsidian ${info.minAppVersion}`),
               ].filter(Boolean);
               const tabs = plugin?.ctx.settingTabs ?? [];
               return h(
@@ -335,41 +338,40 @@ export function createObsidian(defter: ReturnType<typeof createPlugins>, host: O
                   h('div', { className: 'name' }, info.name, info.version ? h('span', { className: 'version' }, info.version) : null),
                   info.description ? h('div', { className: 'desc' }, info.description) : null,
                   meta.length ? h('div', { className: 'desc ob-meta' }, meta.join(' · ')) : null,
-                  error ? h('div', { className: 'error' }, `Yüklenemedi: ${error}`) : null,
-                  plugin && !report.length ? h('div', { className: 'desc ob-ok' }, 'Yüklendi; desteklenmeyen API kullanımı görülmedi (şimdiye kadar).') : null,
+                  error ? h('div', { className: 'error' }, L`Yüklenemedi: ${error}`) : null,
+                  plugin && !report.length ? h('div', { className: 'desc ob-ok' }, L('Yüklendi; desteklenmeyen API kullanımı görülmedi (şimdiye kadar).')) : null,
                   report.length
                     ? h(
                         'details',
                         { className: 'ob-report' },
-                        h('summary', {}, `Desteklenmeyen API kullanımı: ${report.length} üye`),
+                        h('summary', {}, L`Desteklenmeyen API kullanımı: ${report.length} üye`),
                         h('div', { className: 'ob-report-list' }, ...report.map((r) => h('code', {}, r))),
                       )
                     : null,
                 ),
                 tabs.length
-                  ? h('button', { className: 'ob-settings-btn', onclick: () => tabs.forEach((tab) => openSettingTab(tab, `${info.name} — ayarlar`)) }, 'Ayarlar')
+                  ? h('button', { className: 'ob-settings-btn', onclick: () => tabs.forEach((tab) => openSettingTab(tab, L`${info.name} — ayarlar`)) }, L('Ayarlar'))
                   : null,
               );
             })
-          : [h('div', { className: 'tree-empty' }, 'Bu kasada Obsidian eklentisi yok (.obsidian/plugins/<kimlik>/ klasörüne kopyalanır).')]),
+          : [h('div', { className: 'tree-empty' }, L('Bu kasada Obsidian eklentisi yok (.obsidian/plugins/<kimlik>/ klasörüne kopyalanır).'))]),
       );
       const global = [...(reports.get('*') ?? [])];
-      if (global.length) rows.append(h('div', { className: 'desc ob-meta' }, `window.app üzerinden (hangi eklenti olduğu bilinmiyor): ${global.join(', ')}`));
+      if (global.length) rows.append(h('div', { className: 'desc ob-meta' }, L`window.app üzerinden (hangi eklenti olduğu bilinmiyor): ${global.join(', ')}`));
     };
     redraw = () => rows.isConnected && draw();
     draw();
     return h(
       'div',
       { className: 'ob-section' },
-      h('h4', {}, 'Obsidian eklentileri (uyumluluk katmanı)'),
+      h('h4', {}, L('Obsidian eklentileri (uyumluluk katmanı)')),
       h(
         'div',
         { className: 'plugin-warning' },
-        'Deneysel. Obsidian API\'sinin yaygın bir alt kümesi karşılanır; Node.js/Electron modülü, özel görünüm ya da Obsidian\'ın iç yapılarını kullanan eklentiler çalışmaz ' +
-          'ya da eksik çalışır. Eklentiler notlarını okuyup değiştirebilir ve internete bağlanabilir; hepsi kapalı başlar. Her eklentinin altında dokunduğu desteklenmeyen API üyeleri listelenir.',
+        L('Deneysel. Obsidian API\'sinin yaygın bir alt kümesi karşılanır; Node.js/Electron modülü, özel görünüm ya da Obsidian\'ın iç yapılarını kullanan eklentiler çalışmaz ya da eksik çalışır. Eklentiler notlarını okuyup değiştirebilir ve internete bağlanabilir; hepsi kapalı başlar. Her eklentinin altında dokunduğu desteklenmeyen API üyeleri listelenir.'),
       ),
       rows,
-      h('div', { className: 'actions' }, h('button', { onclick: () => void rt.call('openFolder') }, 'Obsidian eklenti klasörünü aç')),
+      h('div', { className: 'actions' }, h('button', { onclick: () => void rt.call('openFolder') }, L('Obsidian eklenti klasörünü aç'))),
     );
   }
 

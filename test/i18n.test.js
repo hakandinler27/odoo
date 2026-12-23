@@ -33,3 +33,9 @@ test('sözlük: parçalar çelişmez, yer tutucular kaynakla aynı', () => {
   }
   assert.ok(en);
 });
+
+test('arayüzdeki bütün metinler sarılı ve çevrili, sözlükte fazlalık yok', async () => {
+  const { htmlKeys, report, uiFiles } = await import('../scripts/i18n-scan.js');
+  assert.deepEqual(report(uiFiles()), { bare: [], missing: [], unused: [] });
+  assert.deepEqual(htmlKeys().filter((k) => k !== 'Defter' && !Object.hasOwn(en, k)), []);
+});
