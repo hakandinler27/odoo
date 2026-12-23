@@ -394,7 +394,7 @@ test('İngilizce arayüzde rapor ve üretilen adlar İngilizcedir; varsayılan k
     assert.match(out['Import report.md'], /^# Import report\n\n- Source: `\?`\n- Format: Logseq\n- Date: /);
     assert.match(out['Import report.md'], /### Link target not found; left as is \(1\)/);
     assert.equal(await freeTarget('', () => false), 'Imports');
-    await assert.rejects(runImport({ inputs: [entry('x.zip', enc('PK'))] }), /^Error: Couldn’t open “x\.zip”/);
+    await assert.rejects(runImport({ inputs: [entry('x.zip', enc('PK'))] }), /^Error: Couldn't open “x\.zip”/);
   } finally {
     setLang('tr');
   }

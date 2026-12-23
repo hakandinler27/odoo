@@ -1,4 +1,16 @@
-// Günlük notlar ve takvim: not adından tarihi bulma, ay ızgarası, ISO hafta numarası.
+// Günlük notlar ve takvim: not adından tarihi bulma, ay ızgarası, ISO hafta numarası, ay ve gün adları.
+import { L, lang } from './i18n.js';
+
+/** Arayüz dilindeki değeri bir kez hesaplar; dil (ana süreçte sonradan) değişince yeniler. @template T @param {() => T} make @returns {() => T} */
+export function perLang(make) {
+  let of = '';
+  let value;
+  return () => (of === lang() ? value : ((of = lang()), (value = make())));
+}
+export const monthNames = perLang(() => [L('Ocak'), L('Şubat'), L('Mart'), L('Nisan'), L('Mayıs'), L('Haziran'), L('Temmuz'), L('Ağustos'), L('Eylül'), L('Ekim'), L('Kasım'), L('Aralık')]);
+export const shortMonths = perLang(() => monthNames().map((m) => m.slice(0, 3)));
+/** Pazartesiden başlar. */
+export const weekdayNames = perLang(() => [L('Pzt'), L('Sal'), L('Çar'), L('Per'), L('Cum'), L('Cmt'), L('Paz')]);
 
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${String(y).padStart(4, '0')}-${pad(m)}-${pad(d)}`;

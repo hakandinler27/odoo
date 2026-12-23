@@ -13,6 +13,7 @@ import {
   toggleTaskLine,
   updateTaskLine,
 } from '../shared/tasks.js';
+import { L } from '../shared/i18n.js';
 import { h, openModal } from './ui';
 
 /** Satırdaki görevi tamamlar ya da geri açar; tekrarlıysa sonraki tekrarı üst satıra ekler (tek adımda geri alınır). */
@@ -47,11 +48,15 @@ export function toggleTaskAt(view: EditorView, lineNumber: number): boolean {
 export const chipDom = (chip: ReturnType<typeof taskChip>) =>
   h('span', { className: chip.cls, title: chip.title }, h('span', { className: 'tc-sign' }, chip.sign), chip.text);
 
-const RECURRENCES = ['her gün', 'hafta içi', 'her hafta', '2 haftada bir', 'her pazartesi', 'her ay', 'her ayın 1\'i', 'her ayın son günü', 'her yıl', 'her hafta bitince'];
+/** Önerilen kurallar arayüz dilindedir; iki dilde yazılan da okunur (shared/tasks.js: parseRecurrence). */
+const RECURRENCES = [
+  L('her gün'), L('hafta içi'), L('her hafta'), L('2 haftada bir'), L('her pazartesi'), L('her ay'), L('her ayın 1\'i'), L('her ayın son günü'),
+  L('her yıl'), L('her hafta bitince'),
+];
 let seq = 0;
 
 /** Görevin metnini, tarihlerini, önceliğini ve tekrarını düzenler. Yeni satırı, vazgeçilirse null döndürür. */
-export function taskDialog(line: string, title = 'Görevi düzenle'): Promise<string | null> {
+export function taskDialog(line: string, title = L('Görevi düzenle')): Promise<string | null> {
   const task = parseTaskLine(line);
   if (!task) return Promise.resolve(null);
   return new Promise((resolve) => {
@@ -59,14 +64,14 @@ export function taskDialog(line: string, title = 'Görevi düzenle'): Promise<st
       (close) => {
         const id = `task-dlg-${++seq}`;
         const today = todayStr();
-        const text = h('input', { id: id + '-text', value: task.text, spellcheck: false, placeholder: 'Ne yapılacak?' });
+        const text = h('input', { id: id + '-text', value: task.text, spellcheck: false, placeholder: L('Ne yapılacak?') });
         const dateInput = (key: string, value?: string) => h('input', { id: `${id}-${key}`, type: 'date', value: value ?? '', max: '9999-12-31' });
         const due = dateInput('due', task.due);
         const scheduled = dateInput('scheduled', task.scheduled);
         const reminder = h('input', { id: id + '-reminder', type: 'datetime-local', value: task.reminder?.replace(' ', 'T') ?? '', max: '9999-12-31T23:59' });
-        const priority = h('select', { id: id + '-priority' }, h('option', { value: '' }, 'Yok'));
+        const priority = h('select', { id: id + '-priority' }, h('option', { value: '' }, L('Yok@@öncelik')));
         for (const p of PRIORITIES) priority.append(h('option', { value: String(p.value), selected: p.value === task.priority }, `${p.sign} ${p.label}`));
-        const recurrence = h('input', { id: id + '-recurrence', value: task.recurrence ?? '', spellcheck: false, placeholder: 'ör. her hafta, 2 haftada bir, every month' });
+        const recurrence = h('input', { id: id + '-recurrence', value: task.recurrence ?? '', spellcheck: false, placeholder: L('ör. her hafta, 2 haftada bir, every month') });
         const options = h('datalist', { id: id + '-options' }, ...RECURRENCES.map((value) => h('option', { value })));
         recurrence.setAttribute('list', options.id);
         const hint = h('div', { className: 'task-hint' });
@@ -79,10 +84,11 @@ export function taskDialog(line: string, title = 'Görevi düzenle'): Promise<st
           const rule = value ? parseRecurrence(value) : null;
           hint.classList.toggle('bad', !!value && !rule);
           if (!value) hint.textContent = '';
-          else if (!rule) hint.textContent = 'Anlaşılamadı. Örnek: her gün, hafta içi, her pazartesi, 3 günde bir, her ayın 15\'i';
+          else if (!rule) hint.textContent = L('Anlaşılamadı. Örnek: her gün, hafta içi, her pazartesi, 3 günde bir, her ayın 15\'i');
           else {
             const ref = due.value || scheduled.value || reminder.value.slice(0, 10) || today;
-            hint.textContent = `${rule.whenDone ? 'Bugün tamamlanırsa sonraki' : 'Sonraki tekrar'}: ${longDate(nextDate(rule, rule.whenDone ? today : ref))}`;
+            const next = longDate(nextDate(rule, rule.whenDone ? today : ref));
+            hint.textContent = rule.whenDone ? L`Bugün tamamlanırsa sonraki: ${next}` : L`Sonraki tekrar: ${next}`;
           }
         };
         for (const el of [recurrence, due, scheduled, reminder]) el.addEventListener('input', showNext);
@@ -93,7 +99,7 @@ export function taskDialog(line: string, title = 'Görevi düzenle'): Promise<st
           h(
             'div',
             { className: 'task-quick' },
-            ...([['Bugün', today], ['Yarın', addDays(today, 1)], ['+1 hafta', addDays(today, 7)], ['Temizle', '']] as const).map(([label, value]) =>
+            ...([[L('Bugün'), today], [L('Yarın'), addDays(today, 1)], [L('+1 hafta'), addDays(today, 7)], [L('Temizle'), '']] as const).map(([label, value]) =>
               h('button', { type: 'button', onclick: () => ((input.value = value), showNext()) }, label),
             ),
           );
@@ -108,19 +114,19 @@ export function taskDialog(line: string, title = 'Görevi düzenle'): Promise<st
           { className: 'modal task-dialog', noValidate: true },
           h('h4', {}, title),
           text,
-          field('📅 Son tarih', due, quick(due)),
-          field('⏳ Planlanan', scheduled, quick(scheduled)),
-          field('⏰ Hatırlatma', reminder, h('button', { type: 'button', className: 'task-clear', onclick: () => ((reminder.value = ''), showNext()) }, 'Temizle')),
-          field('Öncelik', priority),
-          field('🔁 Tekrar', recurrence, options),
+          field(L('📅 Son tarih'), due, quick(due)),
+          field(L('⏳ Planlanan'), scheduled, quick(scheduled)),
+          field(L('⏰ Hatırlatma'), reminder, h('button', { type: 'button', className: 'task-clear', onclick: () => ((reminder.value = ''), showNext()) }, L('Temizle'))),
+          field(L('Öncelik'), priority),
+          field(L('🔁 Tekrar'), recurrence, options),
           hint,
           error,
-          h('div', { className: 'actions' }, h('button', { type: 'button', onclick: () => (close(), resolve(null)) }, 'Vazgeç'), h('button', { type: 'submit', className: 'primary' }, 'Kaydet')),
+          h('div', { className: 'actions' }, h('button', { type: 'button', onclick: () => (close(), resolve(null)) }, L('Vazgeç')), h('button', { type: 'submit', className: 'primary' }, L('Kaydet'))),
         );
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           const rule = recurrence.value.trim();
-          const problem = !text.value.trim() ? 'Görevin metni boş olamaz.' : rule && !parseRecurrence(rule) ? 'Tekrar kuralı anlaşılamadı.' : null;
+          const problem = !text.value.trim() ? L('Görevin metni boş olamaz.') : rule && !parseRecurrence(rule) ? L('Tekrar kuralı anlaşılamadı.') : null;
           if (problem) {
             error.textContent = problem;
             return void (text.value.trim() ? recurrence : text).focus();

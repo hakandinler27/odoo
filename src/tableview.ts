@@ -2,21 +2,25 @@
 // Tanım ayrıştırma, filtre, sıralama ve frontmatter güncelleme mantığı shared/table-view.js içindedir;
 // burada yalnız çizim, görünüm durumu (sıralama, hızlı filtre) ve hücre düzenleme bulunur.
 // Pano, takvim ve zaman görünümleri: src/table-board.ts, table-calendar.ts, table-timeline.ts (ViewContext ile).
-import { coverTarget, newNoteContent, newNoteDir, propNames, readDay, setSpecKeys, VIEW_STARTERS, viewColumns } from '../shared/table-layouts.js';
+import { L, lang, locale } from '../shared/i18n.js';
+import { coverTarget, emptyLabel, newNoteContent, newNoteDir, propNames, readDay, setSpecKeys, VIEW_STARTERS, viewColumns } from '../shared/table-layouts.js';
 import {
   cellValue,
   columnType,
   displayText,
   formatDate,
+  keyName,
   parseDate,
   parseSpec,
   propKey,
   resolveColumn,
   runTable,
   SPEC_KEYS,
-  STARTER,
-  SUMMARY_LABELS,
+  specLang,
+  specWords,
   summarize,
+  summaryLabels,
+  tableStarter,
   valueType,
 } from '../shared/table-view.js';
 import { tableHtml } from './site/table';
@@ -50,6 +54,7 @@ export type Column = ReturnType<typeof resolveColumn>;
 export type Change = { col: Column; value: PropValue };
 type View = 'tablo' | 'liste' | 'kart' | 'pano' | 'takvim' | 'zaman';
 type ColType = ReturnType<typeof columnType>;
+type SpecKeys = Parameters<typeof specWords>[1];
 type Scalar = string | number | boolean;
 
 /** Görünüm durumu yalnız bellekte tutulur; blok yeniden çizilince (kasa değişikliği) kaybolmasın diye blok başına saklanır. */
@@ -81,6 +86,8 @@ export interface ViewState {
 /** Pano, takvim ve zaman görünümlerinin blokla konuştuğu arayüz. */
 export interface ViewContext {
   spec: any;
+  /** Bloğun yazıldığı dil: kaynağa yazılan sözcükler bu dilde olur. */
+  lang: 'tr' | 'en';
   columns: Column[];
   /** Tanımdaki kaynağın bütün satırları (filtresiz). */
   rows: TableRow[];
@@ -95,8 +102,8 @@ export interface ViewContext {
   write(row: TableRow, changes: Change[]): Promise<void>;
   /** Verilen değerlerle yeni not oluşturur (adını sorar). */
   create(values: Change[], title: string): Promise<void>;
-  /** Blok kaynağındaki anahtarları değiştirir; olmuyorsa false. */
-  save(keys: Record<string, string>): boolean;
+  /** Blok kaynağındaki anahtarları (iç adlarıyla) bloğun dilinde değiştirir; olmuyorsa false. */
+  save(keys: SpecKeys): boolean;
   redraw(): void;
   focus(id: string): void;
   /** Öğe bu bloğun (belki o sırada yeniden çizilmiş) görünümünde mi? */
@@ -104,10 +111,12 @@ export interface ViewContext {
 }
 
 /** Komut paletindeki “Tablo görünümü ekle” seçenekleri. */
-export const TABLE_STARTERS: { view: string; label: string; detail: string; text: string }[] = [{ view: 'tablo', label: 'Tablo', detail: 'satır ve sütunlar', text: STARTER }, ...VIEW_STARTERS];
-const VIEW_LABELS: [View, string][] = [['tablo', 'Tablo'], ['liste', 'Liste'], ['kart', 'Kart'], ['pano', 'Pano'], ['takvim', 'Takvim'], ['zaman', 'Zaman']];
+export const TABLE_STARTERS: { view: string; label: string; detail: string; text: string }[] = [{ view: 'tablo', label: L('Tablo'), detail: L('satır ve sütunlar'), text: tableStarter() }, ...VIEW_STARTERS];
+const VIEW_LABELS: [View, string][] = [
+  ['tablo', L('Tablo')], ['liste', L('Liste')], ['kart', L('Kart@@görünüm')], ['pano', L('Pano@@görünüm')], ['takvim', L('Takvim')], ['zaman', L('Zaman@@görünüm')],
+];
 const WIKI_RE = /^\[\[([^\[\]]+)\]\]$/;
-const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
+const number = new Intl.NumberFormat(locale(), { maximumFractionDigits: 6 });
 
 let host: TableHost = {
   open() {},
@@ -157,7 +166,7 @@ function errorBox(title: string, errors: string[], showKeys: boolean) {
     { className: 'tv-error' },
     h('div', { className: 'tv-error-title' }, title),
     h('ul', { className: 'tv-error-list' }, ...errors.map((e) => h('li', {}, e))),
-    showKeys && h('div', { className: 'tv-error-help' }, 'Geçerli anahtarlar:'),
+    showKeys && h('div', { className: 'tv-error-help' }, L('Geçerli anahtarlar:')),
     showKeys &&
       h('ul', { className: 'tv-error-keys' }, ...SPEC_KEYS.map((k: { key: string; hint: string }) => h('li', {}, h('code', {}, k.key + ':'), ' ' + k.hint))),
   );
@@ -205,7 +214,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   const { spec, errors } = parseSpec(source);
   if (errors.length) {
     el.dataset.view = 'hata';
-    el.replaceChildren(errorBox('Tablo tanımı okunamadı', errors, true), sourceButton());
+    el.replaceChildren(errorBox(L('Tablo tanımı okunamadı'), errors, true), sourceButton());
     return Promise.resolve();
   }
 
@@ -230,7 +239,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   if (print && ['pano', 'takvim', 'zaman'].includes(spec.view)) return printView(el, source, counts);
 
   // ----- Araç çubuğu (bir kez kurulur; yalnız gövde yeniden çizilir, böylece filtre kutusu odağını korur) -----
-  const filter = h('input', { className: 'tv-filter', type: 'search', placeholder: 'Filtrele…', spellcheck: false, value: state.quick });
+  const filter = h('input', { className: 'tv-filter', type: 'search', placeholder: L('Filtrele…'), spellcheck: false, value: state.quick });
   filter.addEventListener('input', () => {
     state.quick = filter.value;
     draw();
@@ -249,6 +258,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     'div',
     { className: 'tv-views' },
     ...VIEW_LABELS.map(([id, label]) =>
+      // i18n-ignore
       h('button', { className: 'tv-view-btn', type: 'button', dataset: { view: id, focus: 'görünüm:' + id }, onclick: () => setView(id) }, label),
     ),
   );
@@ -268,8 +278,8 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   }, true);
 
   /** Tanımdaki satırları değiştirir; görünüm durumu yeni kaynağa taşınır. */
-  function save(keys: Record<string, string>): boolean {
-    const next = setSpecKeys(source, keys);
+  function save(keys: SpecKeys): boolean {
+    const next = setSpecKeys(source, specWords(source, keys));
     if (next === source) return true;
     // Editör bloğu hemen yeniden çizebilir: durum önce taşınır.
     states.set(from + '\n' + next, { ...state, view: null, editing: null, zoom: null });
@@ -278,13 +288,13 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   /** Görünüm seçimi blok kaynağına yazılır; salt okunur yerlerde yalnız o anki çizimi değiştirir. */
   function setView(id: View) {
     if (id === (state.view ?? spec.view)) return;
-    const keys: Record<string, string> = { görünüm: id };
+    const keys: SpecKeys = { view: id };
     // Kendiliğinden seçilen özellikler de yazılır ki notlar değişince görünüm başka özelliğe kaymasın.
     const cols = viewColumns(spec, id, rows);
-    if (id === 'pano' && !spec.group && cols.group) keys.grupla = cols.group.key;
+    if (id === 'pano' && !spec.group && cols.group) keys.group = cols.group.key;
     if ((id === 'takvim' || id === 'zaman') && !spec.date && cols.date) {
-      keys.tarih = cols.date.key;
-      if (!spec.end && cols.end) keys.bitiş = cols.end.key;
+      keys.date = cols.date.key;
+      if (!spec.end && cols.end) keys.end = cols.end.key;
     }
     if (save(keys)) return;
     state.view = id;
@@ -292,7 +302,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   }
 
   function sourceButton() {
-    return h('button', { className: 'tv-source', type: 'button', title: 'Kaynağı düzenle' }, '✎');
+    return h('button', { className: 'tv-source', type: 'button', title: L('Kaynağı düzenle') }, '✎');
   }
 
   // ----- Hücreler -----
@@ -325,7 +335,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     if (kind === 'empty' || (Array.isArray(value) && !value.length)) return '';
     if (Array.isArray(value)) return h('span', { className: 'tv-chips' }, ...value.map((v) => h('span', { className: 'tv-chip' }, textNode(v))));
     if (type === 'datetime' && typeof value === 'number') {
-      return h('span', { className: 'tv-date', title: new Date(value).toLocaleString('tr-TR') }, formatDate(value, false));
+      return h('span', { className: 'tv-date', title: new Date(value).toLocaleString(locale()) }, formatDate(value, false));
     }
     if (kind === 'date') return h('span', { className: 'tv-date', title: String(value) }, formatDate(value));
     if (typeof value === 'number') return number.format(value);
@@ -340,7 +350,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     node.dataset.col = col.key;
     node.dataset.type = type;
     if (can && type !== 'checkbox' && typeof cellValue(row, col) !== 'boolean') {
-      node.title = 'Düzenlemek için çift tıkla';
+      node.title = L('Düzenlemek için çift tıkla');
       node.addEventListener('dblclick', () => edit(node, row, col));
     }
     return node;
@@ -366,7 +376,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     } catch (err) {
       row.props = old;
       draw();
-      host.notice(`“${list.map((c) => c.col.label).join(', ')}” yazılamadı: ${message(err)}`, 'error');
+      host.notice(L`“${list.map((c) => c.col.label).join(', ')}” yazılamadı: ${message(err)}`, 'error');
     }
     dataVersion++;
   }
@@ -380,7 +390,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       const visible = runTable({ ...spec, limit: 0 }, next).groups.some((g: { rows: TableRow[] }) => g.rows.some((r) => r.path === path));
       rows = next;
       draw();
-      host.notice(visible ? `Oluşturuldu: ${path.replace(/\.md$/i, '')}` : `“${path.replace(/\.md$/i, '')}” oluşturuldu ama bu bloğun kaynak ya da filtresine uymadığı için görünmüyor.`);
+      host.notice(visible ? L`Oluşturuldu: ${path.replace(/\.md$/i, '')}` : L`“${path.replace(/\.md$/i, '')}” oluşturuldu ama bu bloğun kaynak ya da filtresine uymadığı için görünmüyor.`);
     } catch (err) {
       host.notice(message(err), 'error');
     }
@@ -412,7 +422,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       spellcheck: false,
     });
     if (type === 'number') input.step = 'any';
-    if (type === 'list') input.placeholder = 'virgülle ayır';
+    if (type === 'list') input.placeholder = L('virgülle ayır');
     input.value = draft ?? (Array.isArray(old) ? old.join(', ') : old == null ? '' : hasTime ? String(old).replace(' ', 'T').slice(0, 16) : String(old));
     state.editing = { path: row.path, col: col.key, draft: input.value };
     let done = false;
@@ -459,8 +469,10 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     return img;
   }
 
+  const blockLang = specLang(source, lang());
   const ctx: ViewContext = {
     spec,
+    lang: blockLang,
     columns,
     get rows() {
       return rows;
@@ -498,13 +510,13 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   }
 
   /** Görünümün gerektirdiği özellik yazılmamış ve tahmin edilemiyor: seçtirilir. */
-  function setup(key: 'grupla' | 'tarih') {
-    const names = propNames(rows).filter((n: string) => key === 'grupla' || rows.some((r) => [cellValue(r, resolveColumn(n))].flat().some((v) => readDay(v))));
+  function setup(key: 'group' | 'date') {
+    const names = propNames(rows).filter((n: string) => key === 'group' || rows.some((r) => [cellValue(r, resolveColumn(n))].flat().some((v) => readDay(v))));
     const pick = (name: string) => {
-      if (name && !save({ [key]: name })) host.notice(`Bu blok burada değiştirilemez; kaynağına “${key}: ${name}” satırını ekleyin.`);
+      if (name && !save({ [key]: name })) host.notice(L`Bu blok burada değiştirilemez; kaynağına “${keyName(key, blockLang)}: ${name}” satırını ekleyin.`);
     };
-    const input = h('input', { className: 'tv-setup-name', placeholder: key === 'grupla' ? 'örn. durum' : 'örn. tarih', spellcheck: false });
-    input.setAttribute('aria-label', 'Özellik adı');
+    const input = h('input', { className: 'tv-setup-name', placeholder: L(key === 'group' ? 'örn. durum' : 'örn. tarih'), spellcheck: false });
+    input.setAttribute('aria-label', L('Özellik adı'));
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') (e.preventDefault(), pick(input.value.trim()));
@@ -512,17 +524,20 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
     return h(
       'div',
       { className: 'tv-empty tv-setup' },
-      h('div', {}, key === 'grupla' ? 'Pano hangi özelliğe göre sütunlara ayrılsın?' : 'Hangi özellik tarihi gösteriyor?'),
+      h('div', {}, L(key === 'group' ? 'Pano hangi özelliğe göre sütunlara ayrılsın?' : 'Hangi özellik tarihi gösteriyor?')),
       h('div', { className: 'tv-setup-names' }, ...names.slice(0, 12).map((n: string) => h('button', { className: 'tv-chip', type: 'button', onclick: () => pick(n) }, n))),
-      h('div', { className: 'tv-setup-row' }, input, h('button', { type: 'button', onclick: () => pick(input.value.trim()) }, 'Kullan')),
+      h('div', { className: 'tv-setup-row' }, input, h('button', { type: 'button', onclick: () => pick(input.value.trim()) }, L('Kullan'))),
     );
   }
 
   // ----- Görünümler -----
   const groupHead = (g: { key: unknown; label: string; rows: TableRow[] }) => [
-    h('span', { className: 'tv-group-label' }, g.key == null ? 'Değer yok' : g.label),
+    h('span', { className: 'tv-group-label' }, g.key == null ? emptyLabel() : g.label),
     h('span', { className: 'tv-group-count' }, String(g.rows.length)),
   ];
+
+  /** Bloktaki sütun (İngilizce blokta `tags` gibi adlar bloğun diline göre çözülmüştür). */
+  const columnOf = (key: string): Column => columns.find((c) => c.key === key) ?? (spec.sort as { col: Column }[]).find((s) => s.col.key === key)?.col ?? resolveColumn(key);
 
   function tableView(groups: { key: unknown; label: string; rows: TableRow[] }[]) {
     const first = (spec.sort as { col: Column; desc: boolean }[])[0];
@@ -531,9 +546,9 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       'tr',
       {},
       ...columns.map((col) => {
-        const th = h('th', { className: 'tv-th' + (types.get(col) === 'number' ? ' tv-num' : ''), title: 'Sıralamak için tıkla' }, col.label);
+        const th = h('th', { className: 'tv-th' + (types.get(col) === 'number' ? ' tv-num' : ''), title: L('Sıralamak için tıkla') }, col.label);
         th.dataset.col = col.key;
-        if (active && resolveColumn(active.key).id === col.id && (col.id !== 'prop' || active.key === col.key)) {
+        if (active && columnOf(active.key).id === col.id && (col.id !== 'prop' || active.key === col.key)) {
           th.classList.add(active.desc ? 'sorted-desc' : 'sorted-asc');
           th.setAttribute('aria-sort', active.desc ? 'descending' : 'ascending');
         }
@@ -561,10 +576,10 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       const unique = [...new Set(groups.flatMap((g) => g.rows))];
       table.append(
         h('tfoot', {}, h('tr', { className: 'tv-summary' }, ...columns.map((col) =>
-          h('td', { className: types.get(col) === 'number' ? 'tv-num' : '' }, ...spec.summary.filter((s: { col: Column }) => s.col === col).map((s: { fn: keyof typeof SUMMARY_LABELS }) => {
+          h('td', { className: types.get(col) === 'number' ? 'tv-num' : '' }, ...spec.summary.filter((s: { col: Column }) => s.col === col).map((s: { fn: keyof ReturnType<typeof summaryLabels> }) => {
             const value = summarize(unique, col, s.fn);
             const text = value == null ? '—' : s.fn === 'count' || (typeof value === 'number' && types.get(col) !== 'datetime') ? number.format(value as number) : formatDate(value, false);
-            return h('div', {}, h('span', { className: 'tv-label' }, SUMMARY_LABELS[s.fn]), ' ', h('b', {}, text));
+            return h('div', {}, h('span', { className: 'tv-label' }, summaryLabels()[s.fn]), ' ', h('b', {}, text));
           })),
         ))),
       );
@@ -615,7 +630,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
 
   function draw() {
     const view = state.view ?? (spec.view as View);
-    const sort = state.sort ? [{ col: resolveColumn(state.sort.key), desc: state.sort.desc }] : null;
+    const sort = state.sort ? [{ col: columnOf(state.sort.key), desc: state.sort.desc }] : null;
     const cols = viewColumns(spec, view, rows) as { group: Column | null; date: Column | null; end: Column | null };
     // Panoda sütunlara boardView ayırır; limit ve sıralama bütün kartlara uygulanır.
     const res = runTable(view === 'pano' ? { ...spec, group: null } : spec, rows, { sort, quick: state.quick });
@@ -627,14 +642,14 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    count.textContent = res.shown === res.total ? `${res.shown} not` : `${res.shown} / ${res.total} not`;
-    count.title = spec.limit && res.matched > res.shown ? `limit: ${spec.limit}` : '';
-    if (view === 'pano') body.replaceChildren(cols.group ? boardView(ctx, cols.group, groups[0].rows) : setup('grupla'));
+    count.textContent = res.shown === res.total ? L`${res.shown} not` : L`${res.shown} / ${res.total} not`;
+    count.title = spec.limit && res.matched > res.shown ? L`limit: ${spec.limit}` : '';
+    if (view === 'pano') body.replaceChildren(cols.group ? boardView(ctx, cols.group, groups[0].rows) : setup('group'));
     else if (view === 'takvim' || view === 'zaman') {
-      if (!cols.date) body.replaceChildren(setup('tarih'));
+      if (!cols.date) body.replaceChildren(setup('date'));
       else if (view === 'zaman') body.replaceChildren(timelineView(ctx, cols.date, cols.end, groups, !!(sort || spec.sort.length)));
       else body.replaceChildren(calendarView(ctx, cols.date, cols.end, [...new Set(groups.flatMap((g) => g.rows))]));
-    } else if (!res.shown) body.replaceChildren(h('div', { className: 'tv-empty' }, state.quick && res.total ? 'Filtreye uyan satır yok.' : 'Eşleşen not yok.'));
+    } else if (!res.shown) body.replaceChildren(h('div', { className: 'tv-empty' }, L(state.quick && res.total ? 'Filtreye uyan satır yok.' : 'Eşleşen not yok.')));
     else body.replaceChildren(view === 'tablo' ? tableView(groups) : grouped(groups, view === 'liste' ? listView : cardView));
     for (const box of body.querySelectorAll<HTMLElement>('[data-keep]')) {
       const at = state.scroll.get(box.dataset.keep!);
@@ -657,7 +672,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
   if (hit.rows) {
     rows = hit.rows;
     draw();
-  } else body.replaceChildren(h('div', { className: 'tv-empty tv-loading' }, 'Yükleniyor…'));
+  } else body.replaceChildren(h('div', { className: 'tv-empty tv-loading' }, L('Yükleniyor…')));
   if (state.typing) {
     focusSoon(filter, false);
   }
@@ -667,7 +682,7 @@ export function renderTable(el: HTMLElement, source: string, from: string): Prom
       rows = next;
       draw();
     },
-    (err) => void body.replaceChildren(errorBox('Tablo verisi alınamadı', [message(err)], false)),
+    (err) => void body.replaceChildren(errorBox(L('Tablo verisi alınamadı'), [message(err)], false)),
   );
 }
 
@@ -693,7 +708,7 @@ async function printView(el: HTMLElement, source: string, counts: boolean) {
       image: (target, path) => host.imageUrl(target, path),
     });
   } catch (err) {
-    el.replaceChildren(errorBox('Tablo verisi alınamadı', [message(err)], false));
+    el.replaceChildren(errorBox(L('Tablo verisi alınamadı'), [message(err)], false));
   }
 }
 

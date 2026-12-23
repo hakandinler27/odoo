@@ -1,15 +1,16 @@
 // Tablo bloğunun zaman görünümü (Gantt): her not bir satır, `tarih:` – `bitiş:` arası bir çubuk.
 // Çubuk sürüklenince kaydırılır, uçlarından çekilince uzar / kısalır; tarihler notlara yazılır.
-import { dayEvents, dayTitle, moveEvent, newDay, placeRow, resizeEvent, timelineRange, timelineTicks, today, ZOOM } from '../shared/table-layouts.js';
+import { L } from '../shared/i18n.js';
+import { dayEvents, dayShort, dayTitle, emptyLabel, moveEvent, newDay, placeRow, resizeEvent, timelineRange, timelineTicks, today, ZOOM } from '../shared/table-layouts.js';
 import { canMove, type DayEvent, eventTitle, undatedTray } from './table-calendar';
 import { draggable, edgeScroller } from './table-drag';
 import type { Change, Column, ViewContext } from './tableview';
 import type { TableRow } from './types';
 import { h } from './ui';
 
-type Zoom = 'gün' | 'hafta' | 'ay';
+type Zoom = 'gün' | 'hafta' | 'ay'; // i18n-ignore
 type Edge = 'start' | 'end';
-const ZOOMS: [Zoom, string][] = [['gün', 'Gün'], ['hafta', 'Hafta'], ['ay', 'Ay']];
+const ZOOMS: [Zoom, string][] = [['gün', L('Gün')], ['hafta', L('Hafta')], ['ay', L('Ay')]]; // i18n-ignore
 
 export function timelineView(ctx: ViewContext, date: Column, end: Column | null, groups: { key: unknown; label: string; rows: TableRow[] }[], sorted: boolean): HTMLElement {
   const { state } = ctx;
@@ -24,6 +25,7 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
     return best == null || Math.abs(at - now) < Math.abs(best - now) ? at : best;
   }, null);
   const center = state.center ?? near ?? now;
+  // i18n-ignore
   const range = timelineRange(events, { pad: zoom === 'gün' ? 7 : zoom === 'hafta' ? 21 : 60, min: Math.ceil(1100 / px), max, center }) as { from: number; to: number; clipped: boolean };
   const { from, to } = range;
   const width = (to - from + 1) * px;
@@ -45,9 +47,9 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
   const visibleCenter = () => from + scroller.scrollLeft / px + viewDays() / 2;
 
   // ----- Çubuklar -----
+  // i18n-ignore
   const eventId = (ev: DayEvent) => `çubuk:${ev.row.path}|${ev.index ?? ''}`;
-  const dates = (a: number, b: number) => (a === b ? short(a) : `${short(a)} – ${short(b)}`);
-  const short = (n: number) => dayTitle(n).split(' ').slice(0, 2).map((s, i) => (i ? s.slice(0, 3) : s)).join(' ');
+  const dates = (a: number, b: number) => (a === b ? dayShort(a) : `${dayShort(a)} – ${dayShort(b)}`);
 
   function write(ev: DayEvent, changes: Change[]) {
     if (!changes.length) return;
@@ -60,7 +62,7 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
     const sizable = !!end && ev.index == null && ctx.editable(ev.row, end) && ctx.editable(ev.row, date);
     const w = (ev.end - ev.start + 1) * px;
     const text = h('span', { className: 'tv-bar-text' }, w > 84 ? dates(ev.start, ev.end) : '');
-    const el = h('div', { className: 'tv-bar' + (can ? ' movable' : '') + (ev.swapped ? ' swapped' : ''), tabIndex: 0, title: eventTitle(ev, sizable ? '\nUçlarından çekerek uzat' : ''), dataset: { focus: eventId(ev) } }, text);
+    const el = h('div', { className: 'tv-bar' + (can ? ' movable' : '') + (ev.swapped ? ' swapped' : ''), tabIndex: 0, title: eventTitle(ev, sizable ? '\n' + L('Uçlarından çekerek uzat') : ''), dataset: { focus: eventId(ev) } }, text);
     const place = (a: number, b: number) => {
       el.style.left = x(a) + 'px';
       el.style.width = Math.max((b - a + 1) * px, 6) + 'px';
@@ -98,7 +100,7 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
           const { a, b } = next(last);
           place(a, b);
           tip.style.left = Math.max(0, scroller.scrollLeft - x(a)) + 'px'; // Çubuğun başı görünmüyorsa balon görünür kısımda durur.
-          tip.textContent = dates(a, b) + (b > a ? ` (${b - a + 1} gün)` : '');
+          tip.textContent = b > a ? L`${dates(a, b)} (${b - a + 1} gün)` : dates(a, b);
         };
         scroller.addEventListener('scroll', show);
         let done = false;
@@ -148,13 +150,14 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
   const line = (row: TableRow, list: DayEvent[]) => {
     const track = h('div', { className: 'tv-tl-track' });
     for (const e of list) if (e.end >= from && e.start <= to) track.append(bar(e));
-    const jump = h('button', { className: 'tv-tl-jump', type: 'button', title: `Tarihe git: ${dayTitle(list[0].start)}`, hidden: true, onclick: () => goTo(list[0].start) });
+    const jump = h('button', { className: 'tv-tl-jump', type: 'button', title: L`Tarihe git: ${dayTitle(list[0].start)}`, hidden: true, onclick: () => goTo(list[0].start) });
     jumps.push({ jump, list });
     return h('div', { className: 'tv-tl-row tv-row', dataset: { note: row.path } }, h('div', { className: 'tv-tl-label' }, ctx.fileLink(row), jump), track);
   };
   const ticks = timelineTicks(from, to, zoom) as { top: Tick[]; bottom: Tick[] };
   type Tick = { from: number; to: number; label: string; weekend?: boolean };
   const tick = (t: Tick) => {
+    // i18n-ignore
     const el = h('div', { className: 'tv-tick' + (t.weekend ? ' weekend' : '') + (zoom === 'gün' && t.from === now ? ' today' : '') }, h('span', {}, (t.to - t.from + 1) * px > 15 ? t.label : ''));
     el.style.left = x(t.from) + 'px';
     el.style.width = (t.to - t.from + 1) * px + 'px';
@@ -177,11 +180,11 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
     const order = [...new Set((sorted ? mine : [...mine].sort((a, b) => a.start - b.start || a.end - b.end)).map((e) => e.row))];
     if (!order.length) continue;
     if (ctx.spec.group) {
-      body.append(h('div', { className: 'tv-tl-group' }, h('div', { className: 'tv-tl-group-label' }, h('span', { className: 'tv-group-label' }, g.key == null ? 'Değer yok' : g.label), h('span', { className: 'tv-group-count' }, String(order.length)))));
+      body.append(h('div', { className: 'tv-tl-group' }, h('div', { className: 'tv-tl-group-label' }, h('span', { className: 'tv-group-label' }, g.key == null ? emptyLabel() : g.label), h('span', { className: 'tv-group-count' }, String(order.length)))));
     }
     for (const row of order) body.append(line(row, mine.filter((e) => e.row === row)));
   }
-  if (!events.length) body.append(h('div', { className: 'tv-tl-empty' }, 'Tarihi olan not yok.'));
+  if (!events.length) body.append(h('div', { className: 'tv-tl-empty' }, L('Tarihi olan not yok.')));
   const inner = h(
     'div',
     { className: 'tv-tl' },
@@ -221,7 +224,7 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
     if (z === zoom) return;
     state.mid = visibleCenter();
     if (range.clipped) state.center = Math.round(state.mid);
-    if (ctx.save({ ölçek: z })) return;
+    if (ctx.save({ zoom: z })) return;
     state.zoom = z;
     ctx.redraw();
   };
@@ -237,19 +240,20 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
     h(
       'div',
       { className: 'tv-nav' },
-      btn('‹', 'Geri', () => page(-1)),
-      btn('Bugün', 'Bugüne git', () => goTo(now)),
-      btn('›', 'İleri', () => page(1)),
+      btn('‹', L('Geri@@zaman'), () => page(-1)),
+      btn(L('Bugün'), L('Bugüne git'), () => goTo(now)),
+      btn('›', L('İleri@@zaman'), () => page(1)),
       h(
         'div',
         { className: 'tv-views tv-zoom' },
         ...ZOOMS.map(([z, label]) => {
+          // i18n-ignore
           const b = h('button', { className: 'tv-view-btn' + (z === zoom ? ' active' : ''), type: 'button', dataset: { zoom: z, focus: 'ölçek:' + z }, onclick: () => setZoom(z) }, label);
           b.setAttribute('aria-pressed', String(z === zoom));
           return b;
         }),
       ),
-      date.id === 'prop' && h('button', { className: 'tv-add', type: 'button', dataset: { focus: 'zaman+' }, onclick: () => void ctx.create([{ col: date, value: newDay(ctx.rows, date, now) }], dayTitle(now)) }, '+ Yeni not'),
+      date.id === 'prop' && h('button', { className: 'tv-add', type: 'button', dataset: { focus: 'zaman+' }, onclick: () => void ctx.create([{ col: date, value: newDay(ctx.rows, date, now) }], dayTitle(now)) }, L('+ Yeni not')),
     ),
     scroller,
     undatedTray(ctx, undated, date, (el, row) =>
@@ -267,7 +271,7 @@ export function timelineView(ctx: ViewContext, date: Column, end: Column | null,
           ghost,
           move(cx, cy) {
             const day = at(cx, cy);
-            tip.textContent = day == null ? '' : short(day);
+            tip.textContent = day == null ? '' : dayShort(day);
             scroller.classList.toggle('drop', day != null);
             scroll.move(cx, cy, [scroller]);
           },

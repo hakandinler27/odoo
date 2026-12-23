@@ -1,6 +1,7 @@
 // Sağ paneldeki takvim: günlük notlar (nokta) ve görevi olan günler (halka). Güne tıklayınca o günün notu açılır,
 // yoksa oluşturulur. Tarih hesabı shared/daily.js içindedir.
-import { dailyNotes, monthGrid, neighborDaily } from '../shared/daily.js';
+import { dailyNotes, monthGrid, monthNames, neighborDaily } from '../shared/daily.js';
+import { L } from '../shared/i18n.js';
 import { addDays, longDate, plainTaskText, todayStr } from '../shared/tasks.js';
 import { icon } from './icons';
 import { prefs } from './settings';
@@ -18,8 +19,7 @@ export interface CalendarHost {
   openDay(date: Date, newTab: boolean): unknown;
 }
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const WEEKDAYS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+const WEEKDAYS = [L('Pt@@gün'), L('Sa@@gün'), L('Ça@@gün'), L('Pe@@gün'), L('Cu@@gün'), L('Ct@@gün'), L('Pz@@gün')];
 const toDate = (date: string) => new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10));
 
 export function createCalendar(section: HTMLElement, host: CalendarHost) {
@@ -41,9 +41,9 @@ export function createCalendar(section: HTMLElement, host: CalendarHost) {
 
   const caret = h('span', { className: 'caret' });
   caret.append(icon('chevron', 12));
-  const head = h('h3', { id: 'calendar-head', title: 'Gizle / göster', tabIndex: 0 }, caret, 'Takvim');
+  const head = h('h3', { id: 'calendar-head', title: L('Gizle / göster'), tabIndex: 0 }, caret, L('Takvim'));
   head.setAttribute('role', 'button');
-  const title = h('button', { className: 'cal-title', title: 'Bu aya dön', onclick: () => show(todayStr()) });
+  const title = h('button', { className: 'cal-title', title: L('Bu aya dön'), onclick: () => show(todayStr()) });
   const nav = (name: string, label: string, step: number) => {
     const btn = h('button', { className: 'icon-btn', title: label, ariaLabel: label, onclick: () => shift(step) });
     btn.append(icon(name, 15));
@@ -51,7 +51,7 @@ export function createCalendar(section: HTMLElement, host: CalendarHost) {
   };
   const grid = h('table', { className: 'cal-grid' });
   grid.setAttribute('role', 'grid');
-  const body = h('div', { className: 'cal-body' }, h('div', { className: 'cal-nav' }, title, nav('arrow-left', 'Önceki ay', -1), nav('arrow-right', 'Sonraki ay', 1)), grid);
+  const body = h('div', { className: 'cal-body' }, h('div', { className: 'cal-nav' }, title, nav('arrow-left', L('Önceki ay'), -1), nav('arrow-right', L('Sonraki ay'), 1)), grid);
   section.replaceChildren(head, body);
 
   const setCollapsed = (value: boolean) => {
@@ -110,7 +110,7 @@ export function createCalendar(section: HTMLElement, host: CalendarHost) {
     const path = host.currentPath();
     const open = [...days].find(([, p]) => p === path)?.[0] ?? null;
     const [year, mon] = [+month.slice(0, 4), +month.slice(5, 7)];
-    title.textContent = `${MONTHS[mon - 1]} ${year}`;
+    title.textContent = `${monthNames()[mon - 1]} ${year}`;
     const numbers = prefs().weekNumbers;
     const hadFocus = grid.contains(document.activeElement);
     const cell = ({ date, day, inMonth }: { date: string; day: number; inMonth: boolean }) => {
@@ -119,15 +119,15 @@ export function createCalendar(section: HTMLElement, host: CalendarHost) {
       const late = date < today && list.some((t) => t.due === date);
       const info = [
         longDate(date),
-        has ? 'Günlük not var' : 'Günlük not yok; tıklayınca oluşturulur',
-        list.length ? `${list.length} görev:\n${list.slice(0, 5).map((t) => '• ' + plainTaskText(t.text)).join('\n')}${list.length > 5 ? '\n…' : ''}` : '',
+        L(has ? 'Günlük not var' : 'Günlük not yok; tıklayınca oluşturulur'),
+        list.length ? `${L`${list.length} görev:`}\n${list.slice(0, 5).map((t) => '• ' + plainTaskText(t.text)).join('\n')}${list.length > 5 ? '\n…' : ''}` : '',
       ].filter(Boolean);
       const btn = h(
         'button',
         {
           className: 'cal-day' + (inMonth ? '' : ' other') + (date === today ? ' today' : '') + (date === open ? ' open' : '') + (has ? ' has-note' : '') + (list.length ? ' has-tasks' : '') + (late ? ' late' : ''),
           title: info.join('\n'),
-          ariaLabel: info.slice(0, 2).join(', ') + (list.length ? `, ${list.length} görev` : ''),
+          ariaLabel: [...info.slice(0, 2), ...(list.length ? [L`${list.length} görev`] : [])].join(', '),
           tabIndex: date === cursor ? 0 : -1,
           dataset: { date },
         },
@@ -139,8 +139,8 @@ export function createCalendar(section: HTMLElement, host: CalendarHost) {
     };
     grid.classList.toggle('with-weeks', numbers);
     grid.replaceChildren(
-      h('thead', {}, h('tr', {}, numbers && h('th', { className: 'cal-week', title: 'Hafta numarası' }, 'H'), ...WEEKDAYS.map((d) => h('th', {}, d)))),
-      h('tbody', {}, ...monthGrid(year, mon).map((w) => h('tr', {}, numbers && h('th', { className: 'cal-week', title: `${w.week}. hafta` }, String(w.week)), ...w.days.map(cell)))),
+      h('thead', {}, h('tr', {}, numbers && h('th', { className: 'cal-week', title: L('Hafta numarası') }, L('H@@hafta')), ...WEEKDAYS.map((d) => h('th', {}, d)))),
+      h('tbody', {}, ...monthGrid(year, mon).map((w) => h('tr', {}, numbers && h('th', { className: 'cal-week', title: L`${w.week}. hafta` }, String(w.week)), ...w.days.map(cell)))),
     );
     // İmleç gösterilen ayın dışındaysa da ızgaraya klavyeyle girilebilsin.
     if (!grid.querySelector('[tabindex="0"]')) grid.querySelector<HTMLElement>('.cal-day:not(.other)')!.tabIndex = 0;

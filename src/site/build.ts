@@ -4,6 +4,7 @@
 import { forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from 'd3-force';
 import katexStyle from 'katex/dist/katex.min.css?raw';
 import { stripComments } from '../../shared/extras.js';
+import { L, lang } from '../../shared/i18n.js';
 import { basename, dirname, extractSection, fold, noteName, splitFrontmatter, splitLink } from '../../shared/links.js';
 import { isMediaPath, mediaKind, parseEmbedSize, pdfPage } from '../../shared/media.js';
 import {
@@ -143,7 +144,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
       for (let path = queue.pop(); path != null; path = queue.pop()) {
         check();
         texts.set(path, await deps.read(path).catch(() => ''));
-        deps.progress(++done, total, 'Notlar okunuyor');
+        deps.progress(++done, total, L('Notlar okunuyor'));
       }
     }),
   );
@@ -303,7 +304,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
         const box = make('span', 'media-embed media-pdf');
         if (size) box.style.width = `${size.width}px`;
         const bar = make('span', 'media-pdf-bar');
-        bar.append(make('span', 'media-name', basename(path) + (page ? ` — sayfa ${page}` : '')), anchor(src, 'media-open', 'Aç'));
+        bar.append(make('span', 'media-name', page ? L`${basename(path)} — sayfa ${page}` : basename(path)), anchor(src, 'media-open', L('Aç')));
         const frame = make('iframe', 'media-pdf-frame');
         frame.setAttribute('src', src);
         frame.setAttribute('title', basename(path));
@@ -397,7 +398,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
   done = 0;
   for (const [path, out] of pages) {
     check();
-    deps.progress(done, total, `İşleniyor: ${noteName(path)}`);
+    deps.progress(done, total, L`İşleniyor: ${noteName(path)}`);
     const text = texts.get(path) ?? '';
     const ctx: Ctx = { path, out, links: new Set() };
     const root = make('div');
@@ -443,7 +444,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
       links: ctx.links,
     });
     slots.length = 0;
-    deps.progress(++done, total, `İşleniyor: ${title}`);
+    deps.progress(++done, total, L`İşleniyor: ${title}`);
   }
 
   // ----- 3. Sayfaları yaz -----
@@ -475,19 +476,19 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
   const layout = (page: { out: string; title: string; dir: string | null; main: string; toc?: string; crumbs?: string }) => {
     const base = rootPrefix(page.out);
     const link = (to: string, text: string) => `<a href="${esc(relativeHref(page.out, to))}"${to === page.out ? ' aria-current="page"' : ''}>${text}</a>`;
-    const extra = [hasTags ? link('etiketler/index.html', 'Etiketler') : '', opts.graph ? link('graf.html', 'Graf') : ''].filter(Boolean).join('');
+    const extra = [hasTags ? link('etiketler/index.html', L('Etiketler')) : '', opts.graph ? link('graf.html', L('Graf')) : ''].filter(Boolean).join('');
     const head = page.out === 'index.html' ? esc(opts.title) : `${esc(page.title)} — ${esc(opts.title)}`;
     return (
-      `<!doctype html>\n<html lang="tr"${themeAttr}>\n<head>\n<meta charset="utf-8">\n` +
+      `<!doctype html>\n<html lang="${lang()}"${themeAttr}>\n<head>\n<meta charset="utf-8">\n` +
       `<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="generator" content="Defter">\n` +
       `<title>${head}</title>\n<link rel="stylesheet" href="${base}assets/site.css">\n<script src="${base}assets/site.js"></script>\n</head>\n` +
       `<body data-root="${base}">\n<input type="checkbox" id="_nav" class="nav-check" aria-hidden="true" tabindex="-1">\n` +
-      `<header class="site-header"><label for="_nav" class="nav-toggle" title="Gezinme">☰</label>` +
+      `<header class="site-header"><label for="_nav" class="nav-toggle" title="${L('Gezinme')}">☰</label>` +
       `<a class="site-title" href="${base}index.html">${esc(opts.title)}</a>` +
       `<nav class="site-links">${extra}</nav>` +
-      (opts.search ? `<div class="site-search" role="search" hidden><input type="search" placeholder="Ara…" aria-label="Sitede ara" autocomplete="off" spellcheck="false"><div class="search-results" hidden></div></div>` : '') +
-      `<button class="theme-toggle" type="button" title="Açık / koyu tema" aria-label="Açık / koyu tema" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button></header>\n` +
-      `<div class="site-body">\n<nav class="site-nav" aria-label="Notlar">${navHtml(page.out, page.dir)}${extra ? `<ul class="nav-extra">${extra.replace(/<a /g, '<li><a ').replace(/<\/a>/g, '</a></li>')}</ul>` : ''}</nav>\n` +
+      (opts.search ? `<div class="site-search" role="search" hidden><input type="search" placeholder="${L('Ara…')}" aria-label="${L('Sitede ara')}" autocomplete="off" spellcheck="false"><div class="search-results" hidden></div></div>` : '') +
+      `<button class="theme-toggle" type="button" title="${L('Açık / koyu tema')}" aria-label="${L('Açık / koyu tema')}" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button></header>\n` +
+      `<div class="site-body">\n<nav class="site-nav" aria-label="${L('Notlar')}">${navHtml(page.out, page.dir)}${extra ? `<ul class="nav-extra">${extra.replace(/<a /g, '<li><a ').replace(/<\/a>/g, '</a></li>')}</ul>` : ''}</nav>\n` +
       `<main class="site-main">\n${page.crumbs ?? ''}${page.main}\n</main>\n${page.toc ?? ''}</div>\n</body>\n</html>\n`
     );
   };
@@ -517,13 +518,13 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
     const back = opts.backlinks ? [...new Set(backlinks.get(page.path) ?? [])].sort(byTitle) : [];
     const main =
       `<article class="markdown">${page.body}</article>` +
-      (back.length ? `\n<section class="backlinks"><h2>Geri bağlantılar</h2><ul>${back.map((p) => noteItem(page.out, p)).join('')}</ul></section>` : '');
+      (back.length ? `\n<section class="backlinks"><h2>${L('Geri bağlantılar')}</h2><ul>${back.map((p) => noteItem(page.out, p)).join('')}</ul></section>` : '');
     const toc =
       page.toc.length >= 3
-        ? `<aside class="site-toc" aria-label="Ana hat"><h2>Bu sayfada</h2><ul>${page.toc.map((h) => `<li><a class="l${h.level}" href="#${encodeURIComponent(h.id)}">${esc(h.text)}</a></li>`).join('')}</ul></aside>\n`
+        ? `<aside class="site-toc" aria-label="${L('Ana hat')}"><h2>${L('Bu sayfada')}</h2><ul>${page.toc.map((h) => `<li><a class="l${h.level}" href="#${encodeURIComponent(h.id)}">${esc(h.text)}</a></li>`).join('')}</ul></aside>\n`
         : '';
     await write(page.out, layout({ out: page.out, title: page.title, dir: dirname(page.path), main, toc, crumbs: crumbs(page.out, dirname(page.path)) }));
-    deps.progress(++done, total, 'Sayfalar yazılıyor');
+    deps.progress(++done, total, L('Sayfalar yazılıyor'));
     page.body = '';
   }
 
@@ -549,18 +550,18 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
     const notesOf = (key: string) => [...new Set(keys.filter((k) => k === key || k.startsWith(key + '/')).flatMap((k) => tagNotes.get(k) ?? []))].sort(byTitle);
     const index = 'etiketler/index.html';
     const cloud = keys.map((k) => `<li><a class="tag" href="${esc(relativeHref(index, tagOut.get(k)!))}">#${esc(tagNames.get(k)!)}</a><span class="count">${notesOf(k).length}</span></li>`);
-    await write(index, layout({ out: index, title: 'Etiketler', dir: null, main: `<article class="markdown"><h1>Etiketler</h1><ul class="tag-cloud">${cloud.join('')}</ul></article>` }));
+    await write(index, layout({ out: index, title: L('Etiketler'), dir: null, main: `<article class="markdown"><h1>${L('Etiketler')}</h1><ul class="tag-cloud">${cloud.join('')}</ul></article>` }));
     for (const key of keys) {
       const out = tagOut.get(key)!;
       const title = '#' + tagNames.get(key)!;
-      const main = `<div class="crumbs"><a href="${esc(relativeHref(out, index))}">Etiketler</a></div>\n<article class="markdown"><h1>${esc(title)}</h1></article>\n<ul class="page-list">${notesOf(key).map((p) => noteItem(out, p, true)).join('')}</ul>`;
+      const main = `<div class="crumbs"><a href="${esc(relativeHref(out, index))}">${L('Etiketler')}</a></div>\n<article class="markdown"><h1>${esc(title)}</h1></article>\n<ul class="page-list">${notesOf(key).map((p) => noteItem(out, p, true)).join('')}</ul>`;
       await write(out, layout({ out, title, dir: null, main }));
     }
   }
 
   if (opts.graph) {
-    const main = `<article class="markdown"><h1>Graf</h1></article>\n${graphSvg(rendered, pages)}\n<p class="graph-hint">Tekerlek: yakınlaştır · Sürükle: kaydır · Tıkla: notu aç</p>`;
-    await write('graf.html', layout({ out: 'graf.html', title: 'Graf', dir: null, main }));
+    const main = `<article class="markdown"><h1>${L('Graf')}</h1></article>\n${graphSvg(rendered, pages)}\n<p class="graph-hint">${L('Tekerlek: yakınlaştır · Sürükle: kaydır · Tıkla: notu aç')}</p>`;
+    await write('graf.html', layout({ out: 'graf.html', title: L('Graf'), dir: null, main }));
   }
 
   if (opts.search) {
@@ -572,12 +573,13 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
 
   // ----- 4. Stil, betik, yazı tipleri ve ekler -----
   const css =
-    `/* Defter ile oluşturuldu. */\n` +
+    `/* ${L('Defter ile oluşturuldu.')} */\n` +
     pickCss([appStyle, extrasStyle, propsStyle, mediaStyle, tableStyle, tableViewStyle, tasksStyle].join('\n')) +
     siteStyle +
     (usesMath ? '\n' + katexCss(katexStyle) + '\n' : '');
   await write('assets/site.css', css);
-  await write('assets/site.js', clientScript);
+  // i18n-ignore
+  await write('assets/site.js', clientScript.replace("'Sonuç yok'", () => `'${L('Sonuç yok')}'`));
   await write('.nojekyll', '');
   if (usesMath) {
     for (const [file, load] of Object.entries(fonts)) await write(`assets/fonts/${basename(file)}`, dataBytes(await load()));
@@ -585,7 +587,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
   let copied = 0;
   for (const [path, out] of assets) {
     check();
-    deps.progress(copied, assets.size, 'Ekler kopyalanıyor');
+    deps.progress(copied, assets.size, L('Ekler kopyalanıyor'));
     try {
       await deps.copy(path, out);
       copied++;
@@ -644,6 +646,6 @@ function graphSvg(rendered: Page[], pages: Map<string, string>): string {
   );
   return (
     `<div class="site-graph-wrap"><svg class="site-graph${nodes.length > 60 ? ' dense' : ''}" viewBox="${f(minX)} ${f(minY)} ${f(w)} ${f(h)}" ` +
-    `preserveAspectRatio="xMidYMid meet" role="img" aria-label="Notların bağlantı grafı">${lines.join('')}${dots.join('')}</svg></div>`
+    `preserveAspectRatio="xMidYMid meet" role="img" aria-label="${L('Notların bağlantı grafı')}">${lines.join('')}${dots.join('')}</svg></div>`
   );
 }

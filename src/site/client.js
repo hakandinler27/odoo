@@ -178,6 +178,7 @@
       var terms = fold(query).split(/\s+/).filter(Boolean);
       var hits = find(index, query, 20);
       sel = Math.min(sel, Math.max(0, hits.length - 1));
+      // i18n-ignore: metin dışa aktarırken arayüz diline çevrilir (build.ts).
       if (!hits.length) list.appendChild(el('div', 'search-empty', 'Sonuç yok'));
       hits.forEach(function (hit, i) {
         var a = el('a', 'search-hit' + (i === sel ? ' sel' : ''));

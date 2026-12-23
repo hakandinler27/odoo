@@ -1,5 +1,6 @@
 // "Web sitesi olarak dışa aktar": seçenek penceresi, klasör seçimi ve ilerleme. Sayfaların üretimi src/site/build.ts
 // içindedir ve ilk kullanımda yüklenir (KaTeX yazı tipleri ve stil metinleri uygulamanın açılışını ağırlaştırmasın).
+import { L } from '../shared/i18n.js';
 import { dirname, noteName } from '../shared/links.js';
 import { guessHome, publishFlag, selectNotes } from '../shared/site.js';
 import type { SiteOptions } from './site/build';
@@ -74,16 +75,16 @@ export function initSite(host: SiteHost) {
         (close) => {
           const count = h('div', { className: 'site-count' });
           const home = h('select', { className: 'site-home' });
-          const go = h('button', { className: 'go' }, 'Klasör seç ve dışa aktar…');
+          const go = h('button', { className: 'go' }, L('Klasör seç ve dışa aktar…'));
 
           const update = () => {
             notes = selectNotes(flags, { kind: choices.scope, folder: choices.folder, matches }) as string[];
             const hidden = flags.filter((f) => f.publish === false).length;
-            count.textContent = `${notes.length} not dışa aktarılacak` + (hidden ? ` · ${hidden} not “publish: false” ile gizli` : '');
+            count.textContent = L`${notes.length} not dışa aktarılacak` + (hidden ? ' · ' + L`${hidden} not “publish: false” ile gizli` : '');
             go.disabled = !notes.length;
             const wanted = choices.home && notes.includes(choices.home) ? choices.home : choices.home === '' ? '' : ((guessHome(notes) as string | null) ?? '');
             home.replaceChildren(
-              h('option', { value: '' }, '(Not listesi)'),
+              h('option', { value: '' }, L('(Not listesi)')),
               ...[...notes].sort((a, b) => a.localeCompare(b, 'tr')).map((p) => h('option', { value: p }, dirname(p) ? `${noteName(p)} — ${dirname(p)}` : noteName(p))),
             );
             home.value = wanted;
@@ -101,7 +102,7 @@ export function initSite(host: SiteHost) {
           const folder = h('select', { className: 'site-folder' }, ...dirs.map((d) => h('option', { value: d }, d)));
           folder.value = choices.folder;
           folder.onchange = () => ((choices.folder = folder.value), update());
-          const query = h('input', { className: 'site-query', type: 'search', placeholder: 'tag:yayın path:Blog "tam ifade"', spellcheck: false, value: choices.query });
+          const query = h('input', { className: 'site-query', type: 'search', placeholder: L('tag:yayın path:Blog "tam ifade"'), spellcheck: false, value: choices.query });
           query.oninput = () => ((choices.query = query.value), runQuery());
           const sync = () => {
             folder.disabled = choices.scope !== 'folder';
@@ -123,9 +124,9 @@ export function initSite(host: SiteHost) {
           const theme = h(
             'select',
             { className: 'site-theme' },
-            h('option', { value: 'system' }, 'Ziyaretçinin sistemine uy'),
-            h('option', { value: 'light' }, 'Açık'),
-            h('option', { value: 'dark' }, 'Koyu'),
+            h('option', { value: 'system' }, L('Ziyaretçinin sistemine uy')),
+            h('option', { value: 'light' }, L('Açık@@tema')),
+            h('option', { value: 'dark' }, L('Koyu@@tema')),
           );
           theme.value = choices.theme;
           theme.onchange = () => (choices.theme = theme.value as Choices['theme']);
@@ -144,7 +145,7 @@ export function initSite(host: SiteHost) {
             close();
             resolve({ choices: { ...choices, home: home.value || null }, notes });
           };
-          const cancel = h('button', {}, 'Vazgeç');
+          const cancel = h('button', {}, L('Vazgeç'));
           cancel.onclick = () => {
             close();
             resolve(null);
@@ -156,19 +157,19 @@ export function initSite(host: SiteHost) {
           return h(
             'div',
             { className: 'modal site-dialog' },
-            h('h4', {}, 'Web sitesi olarak dışa aktar'),
-            h('div', { className: 'site-section' }, 'Kapsam'),
-            scope('all', 'Bütün kasa'),
-            scope('folder', 'Bir klasör', folder),
-            scope('query', 'Aramaya uyan notlar', query),
-            scope('flag', 'Yalnız “publish: true” (ya da “yayınla: true”) özelliği olan notlar'),
+            h('h4', {}, L('Web sitesi olarak dışa aktar')),
+            h('div', { className: 'site-section' }, L('Kapsam')),
+            scope('all', L('Bütün kasa')),
+            scope('folder', L('Bir klasör'), folder),
+            scope('query', L('Aramaya uyan notlar'), query),
+            scope('flag', L('Yalnız “publish: true” (ya da “yayınla: true”) özelliği olan notlar')),
             count,
-            h('div', { className: 'site-section' }, 'Site'),
-            field('Başlık', title),
-            field('Ana sayfa', home),
-            field('Tema', theme),
-            h('div', { className: 'site-options' }, check('graph', 'Graf sayfası'), check('backlinks', 'Geri bağlantılar'), check('search', 'Arama')),
-            h('div', { className: 'site-note' }, 'Site, sunucu gerektirmeyen HTML dosyalarından oluşur; klasörü tarayıcıda açabilir ya da herhangi bir durağan barındırmaya yükleyebilirsin.'),
+            h('div', { className: 'site-section' }, L('Site')),
+            field(L('Başlık@@site'), title),
+            field(L('Ana sayfa'), home),
+            field(L('Tema'), theme),
+            h('div', { className: 'site-options' }, check('graph', L('Graf sayfası')), check('backlinks', L('Geri bağlantılar')), check('search', L('Arama'))),
+            h('div', { className: 'site-note' }, L('Site, sunucu gerektirmeyen HTML dosyalarından oluşur; klasörü tarayıcıda açabilir ya da herhangi bir durağan barındırmaya yükleyebilirsin.')),
             h('div', { className: 'actions' }, cancel, go),
           );
         },
@@ -180,18 +181,18 @@ export function initSite(host: SiteHost) {
   /** İlerleme penceresi. */
   function progressModal() {
     let cancelled = false;
-    const label = h('div', { className: 'site-progress-label' }, 'Hazırlanıyor…');
+    const label = h('div', { className: 'site-progress-label' }, L('Hazırlanıyor…'));
     const bar = h('progress', { className: 'site-progress-bar', max: 1, value: 0 });
     const text = h('div', { className: 'site-progress-text' });
-    const cancel = h('button', { className: 'site-cancel' }, 'İptal');
+    const cancel = h('button', { className: 'site-cancel' }, L('İptal'));
     const stop = () => {
       cancelled = true;
       cancel.disabled = true;
-      label.textContent = 'İptal ediliyor…';
+      label.textContent = L('İptal ediliyor…');
     };
     cancel.onclick = stop;
     const close = openModal(
-      () => h('div', { className: 'modal site-progress' }, h('h4', {}, 'Web sitesi oluşturuluyor'), label, bar, text, h('div', { className: 'actions' }, cancel)),
+      () => h('div', { className: 'modal site-progress' }, h('h4', {}, L('Web sitesi oluşturuluyor')), label, bar, text, h('div', { className: 'actions' }, cancel)),
       stop,
     );
     return {
@@ -216,19 +217,19 @@ export function initSite(host: SiteHost) {
           dataset: { act: what },
           onclick: async () => {
             const problem = await api.siteOpen(what);
-            if (problem) toast(`Açılamadı: ${problem}`, 'error');
+            if (problem) toast(L`Açılamadı: ${problem}`, 'error');
           },
         },
         label,
       );
-    el.append(act('folder', 'Klasörü aç'), act('browser', 'Tarayıcıda aç'), h('button', { className: 'site-done-close', title: 'Kapat', onclick: () => el.remove() }, '×'));
+    el.append(act('folder', L('Klasörü aç')), act('browser', L('Tarayıcıda aç')), h('button', { className: 'site-done-close', title: L('Kapat'), onclick: () => el.remove() }, '×'));
     document.getElementById('toasts')!.append(el);
     setTimeout(() => el.remove(), 20000);
   }
 
   async function open() {
     if (busy) return;
-    if (!host.vault()) return toast('Önce bir kasa aç.');
+    if (!host.vault()) return toast(L('Önce bir kasa aç.'));
     busy = true;
     try {
       for (;;) {
@@ -240,8 +241,8 @@ export function initSite(host: SiteHost) {
         if (picked.state === 'blocked' || picked.state === 'vault') {
           toast(
             picked.state === 'vault'
-              ? 'Site kasanın içine yazılamaz; kasanın dışında bir klasör seç.'
-              : 'Bu klasör boş değil ve Defter ile oluşturulmuş bir site içermiyor. Boş bir klasör seç.',
+              ? L('Site kasanın içine yazılamaz; kasanın dışında bir klasör seç.')
+              : L('Bu klasör boş değil ve Defter ile oluşturulmuş bir site içermiyor. Boş bir klasör seç.'),
             'error',
           );
           continue; // Seçenekler korunarak pencere yeniden açılır.
@@ -250,7 +251,7 @@ export function initSite(host: SiteHost) {
         return;
       }
     } catch (err) {
-      toast(`Site oluşturulamadı: ${message(err)}`, 'error');
+      toast(L`Site oluşturulamadı: ${message(err)}`, 'error');
     } finally {
       busy = false;
     }
@@ -280,14 +281,15 @@ export function initSite(host: SiteHost) {
       const done = await api.siteFinish({ complete: true });
       progress.close();
       if (result.warnings.length) {
+        // i18n-ignore
         console.warn('Site dışa aktarma uyarıları:\n' + result.warnings.join('\n'));
-        toast(`${result.warnings.length} dosyada sorun çıktı (ilk: ${result.warnings[0]})`, 'error');
+        toast(L`${result.warnings.length} dosyada sorun çıktı (ilk: ${result.warnings[0]})`, 'error');
       }
-      doneToast(`Site oluşturuldu: ${result.pages} not, ${done.files} dosya`);
+      doneToast(L`Site oluşturuldu: ${result.pages} not, ${done.files} dosya`);
     } catch (err) {
       progress.close();
       if (begun) await api.siteFinish({ complete: false }).catch(() => {});
-      if ((err as Error)?.name === 'SiteCancelled' || progress.cancelled()) toast('Dışa aktarma iptal edildi; yazılan dosyalar bir sonraki dışa aktarmada temizlenir.');
+      if ((err as Error)?.name === 'SiteCancelled' || progress.cancelled()) toast(L('Dışa aktarma iptal edildi; yazılan dosyalar bir sonraki dışa aktarmada temizlenir.'));
       else throw err;
     }
   }
@@ -295,7 +297,7 @@ export function initSite(host: SiteHost) {
   // Sol alttaki düğme (eklenti ve ayar düğmelerinin yanında).
   const anchor = document.getElementById('plugins-btn');
   if (anchor && !document.getElementById('site-btn')) {
-    const btn = h('button', { id: 'site-btn', className: 'icon-btn', title: 'Web sitesi olarak dışa aktar' });
+    const btn = h('button', { id: 'site-btn', className: 'icon-btn', title: L('Web sitesi olarak dışa aktar') });
     btn.innerHTML = GLOBE;
     btn.onclick = () => void open();
     anchor.before(btn);
@@ -303,6 +305,6 @@ export function initSite(host: SiteHost) {
 
   return {
     open,
-    commands: [{ id: 'export-site', label: 'Web sitesi olarak dışa aktar…', run: () => open() }],
+    commands: [{ id: 'export-site', label: L('Web sitesi olarak dışa aktar…'), run: () => open() }],
   };
 }

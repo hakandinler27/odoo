@@ -1,5 +1,7 @@
 // Tablo bloğunun takvim görünümü: `tarih:` (ve isteğe bağlı `bitiş:`) özelliğine göre ay ızgarası.
-import { dayEvents, dayNumber, dayParts, dayTitle, hiddenPerDay, MONTHS, monthWeeks, moveEvent, newDay, placeRow, today, WEEKDAYS, weekSegments } from '../shared/table-layouts.js';
+import { weekdayNames } from '../shared/daily.js';
+import { L } from '../shared/i18n.js';
+import { dayEvents, dayNumber, dayParts, dayTitle, hiddenPerDay, monthTitle, monthWeeks, moveEvent, newDay, placeRow, today, weekSegments } from '../shared/table-layouts.js';
 import { draggable } from './table-drag';
 import type { Change, Column, ViewContext } from './tableview';
 import type { TableRow } from './types';
@@ -15,14 +17,14 @@ export function undatedTray(ctx: ViewContext, rows: TableRow[], date: Column, dr
   const box = h('details', { className: 'tv-undated', open: ctx.state.tray });
   box.addEventListener('toggle', () => (ctx.state.tray = box.open));
   box.append(
-    h('summary', { dataset: { focus: 'tarihsiz' } }, 'Tarihsiz', h('span', { className: 'tv-group-count' }, String(rows.length))),
+    h('summary', { dataset: { focus: 'tarihsiz' } }, L('Tarihsiz'), h('span', { className: 'tv-group-count' }, String(rows.length))),
     h(
       'div',
       { className: 'tv-undated-list' },
       ...rows.map((row) => {
         const can = ctx.editable(row, date);
         const chip = h('div', { className: 'tv-event tv-row' + (can ? ' movable' : ''), tabIndex: 0, dataset: { note: row.path, focus: 'tarihsiz:' + row.path } }, ctx.fileLink(row));
-        chip.title = can ? 'Bir güne sürükle ya da T ile bugüne koy' : row.path;
+        chip.title = can ? L('Bir güne sürükle ya da T ile bugüne koy') : row.path;
         if (can) drag(chip, row);
         chip.addEventListener('keydown', (e) => {
           if (e.target !== chip || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -41,7 +43,7 @@ export function undatedTray(ctx: ViewContext, rows: TableRow[], date: Column, dr
 
 /** İpucu: ad, tarihler ve görünümdeki öteki sütunlar. */
 export const eventTitle = (ev: DayEvent, extra = '') =>
-  `${ev.row.name}\n${dayTitle(ev.start)}${ev.time ? ' ' + ev.time : ''}${ev.end > ev.start ? ' – ' + dayTitle(ev.end) : ''}${ev.swapped ? '\nBitiş tarihi başlangıçtan önce' : ''}${extra}`;
+  `${ev.row.name}\n${dayTitle(ev.start)}${ev.time ? ' ' + ev.time : ''}${ev.end > ev.start ? ' – ' + dayTitle(ev.end) : ''}${ev.swapped ? '\n' + L('Bitiş tarihi başlangıçtan önce') : ''}${extra}`;
 
 export const canMove = (ctx: ViewContext, ev: DayEvent, date: Column, end: Column | null) =>
   (!ev.hasStart || ctx.editable(ev.row, date)) && (!ev.hasEnd || (!!end && ctx.editable(ev.row, end)));
@@ -118,6 +120,7 @@ export function calendarView(ctx: ViewContext, date: Column, end: Column | null,
     state.focus = eventId(ev, ev.start + delta);
     void ctx.write(ev.row, moveEvent(ev, date, end, delta) as Change[]);
   };
+  // i18n-ignore
   const eventId = (ev: DayEvent, start = ev.start) => `kayıt:${ev.row.path}|${ev.index ?? ''}|${start}`;
 
   function eventEl(ev: DayEvent, seg: { from: number; to: number; before: boolean; after: boolean }) {
@@ -148,21 +151,22 @@ export function calendarView(ctx: ViewContext, date: Column, end: Column | null,
   }
 
   function dayEl(n: number, at: number) {
+    // i18n-ignore
     const el = h('div', { className: 'tv-day' + (inMonth(n) ? '' : ' other') + (n === now ? ' today' : '') + (at > 4 ? ' weekend' : ''), tabIndex: n === cursor ? 0 : -1, dataset: { day: String(n), focus: 'gün:' + n } });
     el.append(h('span', { className: 'tv-day-num' }, String(dayParts(n).d)));
     el.style.gridColumn = String(at + 1);
     el.setAttribute('role', 'gridcell');
     const busy = events.filter((e) => e.start <= n && e.end >= n).length;
-    el.setAttribute('aria-label', dayTitle(n) + (busy ? `, ${busy} kayıt` : ''));
+    el.setAttribute('aria-label', dayTitle(n) + (busy ? ', ' + L`${busy} kayıt` : ''));
     if (n === now) el.setAttribute('aria-current', 'date');
-    if (canCreate) el.title = 'Bu güne not ekle';
+    if (canCreate) el.title = L('Bu güne not ekle');
     el.addEventListener('click', () => create(n));
     el.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
       const go = (day: number) => {
         state.day = day;
-        state.focus = 'gün:' + day;
+        state.focus = 'gün:' + day; // i18n-ignore
         show(day);
         ctx.redraw();
       };
@@ -181,8 +185,8 @@ export function calendarView(ctx: ViewContext, date: Column, end: Column | null,
 
   const grid = h('div', { className: 'tv-cal-grid' });
   grid.setAttribute('role', 'grid');
-  grid.setAttribute('aria-label', `${MONTHS[month.m - 1]} ${month.y}`);
-  grid.append(h('div', { className: 'tv-cal-head' }, ...WEEKDAYS.map((d) => h('span', {}, d))));
+  grid.setAttribute('aria-label', monthTitle(month.y, month.m));
+  grid.append(h('div', { className: 'tv-cal-head' }, ...weekdayNames().map((d) => h('span', {}, d))));
   for (const week of weeks) {
     const segs = weekSegments(events, week) as { ev: DayEvent; lane: number; from: number; to: number; before: boolean; after: boolean }[];
     const total = Math.max(0, ...segs.map((s) => s.lane + 1));
@@ -209,8 +213,8 @@ export function calendarView(ctx: ViewContext, date: Column, end: Column | null,
       };
       return btn;
     };
-    hidden.forEach((n, i) => n && el.append(toggle(`+${n} daha`, i, 'Bu haftanın bütün kayıtlarını göster')));
-    if (open && total > LANES) el.append(toggle('Daralt', 0, 'Haftayı daralt'));
+    hidden.forEach((n, i) => n && el.append(toggle(L`+${n} daha`, i, L('Bu haftanın bütün kayıtlarını göster'))));
+    if (open && total > LANES) el.append(toggle(L('Daralt@@hafta'), 0, L('Haftayı daralt')));
     grid.append(el);
   }
 
@@ -225,10 +229,11 @@ export function calendarView(ctx: ViewContext, date: Column, end: Column | null,
     h(
       'div',
       { className: 'tv-nav' },
-      nav('‹', -1, 'Önceki ay'),
-      h('button', { type: 'button', dataset: { focus: 'bugün' }, onclick: () => ((state.month = null), (state.day = now), ctx.redraw()) }, 'Bugün'),
-      nav('›', 1, 'Sonraki ay'),
-      h('span', { className: 'tv-nav-title' }, `${MONTHS[month.m - 1]} ${month.y}`),
+      nav('‹', -1, L('Önceki ay')),
+      // i18n-ignore
+      h('button', { type: 'button', dataset: { focus: 'bugün' }, onclick: () => ((state.month = null), (state.day = now), ctx.redraw()) }, L('Bugün')),
+      nav('›', 1, L('Sonraki ay')),
+      h('span', { className: 'tv-nav-title' }, monthTitle(month.y, month.m)),
     ),
     grid,
     undatedTray(ctx, undated, date, (el, row) => dragTo(el, 1, () => 0, (n) => void ctx.write(row, placeRow(row, ctx.rows, date, n) as Change[]))),

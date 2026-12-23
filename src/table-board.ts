@@ -1,6 +1,7 @@
 // Tablo bloğunun pano (kanban) görünümü: `grupla:` özelliğine göre sütunlar. Kart taşınınca özellik o nota yazılır.
-import { boardColumns, EMPTY_LABEL, moveValue, typedValue } from '../shared/table-layouts.js';
-import { cellValue, columnType, joinList, runTable, valueType } from '../shared/table-view.js';
+import { L } from '../shared/i18n.js';
+import { boardColumns, emptyLabel, moveValue, typedValue } from '../shared/table-layouts.js';
+import { boolText, cellValue, columnType, joinList, runTable, valueType } from '../shared/table-view.js';
 import { draggable, edgeScroller } from './table-drag';
 import type { Column, ViewContext } from './tableview';
 import type { PropValue, TableRow } from './types';
@@ -18,7 +19,7 @@ export function boardView(ctx: ViewContext, group: Column, shown: TableRow[]): H
     const has = new Set(c.rows);
     c.rows = shown.filter((r) => has.has(r));
   }
-  const title = (c: BoardColumn) => (c.key == null ? EMPTY_LABEL : c.label);
+  const title = (c: BoardColumn) => c.label;
   const fields = ctx.columns.filter((c) => c.id !== 'file' && !(c.id === group.id && c.key === group.key));
 
   function move(row: TableRow, from: BoardColumn, to: BoardColumn) {
@@ -29,35 +30,35 @@ export function boardView(ctx: ViewContext, group: Column, shown: TableRow[]): H
   }
   async function pick(row: TableRow, from: BoardColumn) {
     const res = await quickPick(
-      `“${row.name}” nereye taşınsın?`,
-      columns.filter((c) => c !== from).map((c) => ({ label: title(c), detail: `${c.rows.length} not`, value: String(columns.indexOf(c)) })),
+      L`“${row.name}” nereye taşınsın?`,
+      columns.filter((c) => c !== from).map((c) => ({ label: title(c), detail: L`${c.rows.length} not`, value: String(columns.indexOf(c)) })),
       { create: false },
     );
     if (res && 'value' in res) move(row, from, columns[Number(res.value)]);
   }
 
   // ----- Sütun düzeni (blok kaynağındaki `gruplar:` satırı) -----
-  const name = (c: BoardColumn) => (c.key == null ? EMPTY_LABEL : typeof c.key === 'boolean' ? c.label : String(c.key));
+  const name = (c: BoardColumn) => (c.key == null ? emptyLabel(ctx.lang) : typeof c.key === 'boolean' ? boolText(c.key, ctx.lang) : String(c.key));
   /** Sıra yazılırken "Değer yok" ancak yeri değiştirildiyse satıra girer. */
   const saveOrder = (order: BoardColumn[]) => {
     const names = order.filter((c, i) => c.key != null || c.listed || i < order.length - 1).map(name);
-    ctx.save({ grupla: group.key, gruplar: joinList(names) });
+    ctx.save({ group: group.key, groups: joinList(names) });
   };
   async function columnMenu(c: BoardColumn) {
     const i = columns.indexOf(c);
     const items = [
-      i > 0 && { label: 'Sola taşı', detail: '', value: 'left' },
-      i < columns.length - 1 && { label: 'Sağa taşı', detail: '', value: 'right' },
-      c.listed && !c.rows.length && type !== 'checkbox' && { label: 'Boş sütunu kaldır', detail: '', value: 'remove' },
+      i > 0 && { label: L('Sola taşı'), detail: '', value: 'left' },
+      i < columns.length - 1 && { label: L('Sağa taşı'), detail: '', value: 'right' },
+      c.listed && !c.rows.length && type !== 'checkbox' && { label: L('Boş sütunu kaldır'), detail: '', value: 'remove' },
     ].filter((x) => !!x);
-    const res = await quickPick(`“${title(c)}” sütunu`, items, { create: false });
+    const res = await quickPick(L`“${title(c)}” sütunu`, items, { create: false });
     if (!res || !('value' in res)) return;
     const order = columns.filter((x) => x !== c);
     if (res.value !== 'remove') order.splice(i + (res.value === 'left' ? -1 : 1), 0, c);
     saveOrder(order);
   }
   async function addColumn() {
-    const text = await promptText('Yeni pano sütunu', '', (v) => (columns.some((c) => c.label.toLocaleLowerCase('tr') === v.toLocaleLowerCase('tr')) ? 'Bu sütun zaten var' : null));
+    const text = await promptText(L('Yeni pano sütunu'), '', (v) => (columns.some((c) => c.label.toLocaleLowerCase('tr') === v.toLocaleLowerCase('tr')) ? L('Bu sütun zaten var') : null));
     if (!text) return;
     const last = columns.at(-1);
     const fresh = { key: typedValue(text, type), label: text, rows: [], listed: true } as BoardColumn;
@@ -79,8 +80,8 @@ export function boardView(ctx: ViewContext, group: Column, shown: TableRow[]): H
     );
     el.setAttribute('role', 'listitem');
     if (can) {
-      const btn = h('button', { className: 'tv-move', type: 'button', title: 'Başka sütuna taşı (Shift+← / →)', onclick: () => void pick(row, c) }, '⇄');
-      btn.setAttribute('aria-label', `“${row.name}” notunu başka sütuna taşı`);
+      const btn = h('button', { className: 'tv-move', type: 'button', title: L('Başka sütuna taşı (Shift+← / →)'), onclick: () => void pick(row, c) }, '⇄');
+      btn.setAttribute('aria-label', L`“${row.name}” notunu başka sütuna taşı`);
       el.append(btn);
       dragCard(el, row, c);
     }
@@ -147,7 +148,8 @@ export function boardView(ctx: ViewContext, group: Column, shown: TableRow[]): H
       const list = h('div', { className: 'tv-col-list', dataset: { keep: 'col:' + c.label } }, ...c.rows.map((row) => card(row, c)));
       list.setAttribute('role', 'list');
       list.setAttribute('aria-label', title(c));
-      const more = canSave && h('button', { className: 'tv-col-menu', type: 'button', title: 'Sütun sırası', dataset: { focus: 'sütun:' + c.label }, onclick: () => void columnMenu(c) }, '⋯');
+      // i18n-ignore
+      const more = canSave && h('button', { className: 'tv-col-menu', type: 'button', title: L('Sütun sırası'), dataset: { focus: 'sütun:' + c.label }, onclick: () => void columnMenu(c) }, '⋯');
       const add =
         writable &&
         h(
@@ -158,7 +160,7 @@ export function boardView(ctx: ViewContext, group: Column, shown: TableRow[]): H
             dataset: { focus: 'ekle:' + c.label },
             onclick: () => void ctx.create([{ col: group, value: c.key == null ? null : type === 'list' ? [c.key] : c.key }], title(c)),
           },
-          '+ Yeni not',
+          L('+ Yeni not'),
         );
       const col = h(
         'section',
@@ -169,7 +171,8 @@ export function boardView(ctx: ViewContext, group: Column, shown: TableRow[]): H
       );
       return col;
     }),
-    canSave && type !== 'checkbox' && h('button', { className: 'tv-add tv-col-add', type: 'button', dataset: { focus: 'sütun+' }, onclick: () => void addColumn() }, '+ Sütun'),
+    // i18n-ignore
+    canSave && type !== 'checkbox' && h('button', { className: 'tv-add tv-col-add', type: 'button', dataset: { focus: 'sütun+' }, onclick: () => void addColumn() }, L('+ Sütun')),
   );
   return board;
 }

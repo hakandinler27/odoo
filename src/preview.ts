@@ -4,6 +4,7 @@ import footnote from 'markdown-it-footnote';
 import { HIGHLIGHT_RE, stripComments } from '../shared/extras.js';
 import { BLOCK_ID_RE, isNotePath, splitFrontmatter, splitLink } from '../shared/links.js';
 import { isStreamedPath } from '../shared/media.js';
+import { isTableLang } from '../shared/table-view.js';
 import { isTaskLang, taskChip, taskFields } from '../shared/tasks.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
 import { propsHtml } from './props';
@@ -211,7 +212,7 @@ export function createRenderer(resolve: Resolve, hasCodeBlock: (lang: string) =>
     const source = esc(tokens[idx].content.replace(/\n$/, ''));
     if (lang === 'mermaid') return `<div class="diagram" data-diagram="${source}"></div>\n`;
     // ```tablo: notların tablo görünümü (src/tableview.ts doldurur).
-    if (lang === 'tablo') return `<div class="tableview" data-tablo="${source}"></div>\n`;
+    if (isTableLang(lang)) return `<div class="tableview" data-tablo="${source}"></div>\n`;
     // ```görevler: süzülmüş görev listesi (src/tasks.ts doldurur).
     if (isTaskLang(lang)) return `<div class="tasklist" data-gorevler="${source}"></div>\n`;
     if (lang && hasCodeBlock(lang)) return `<div class="plugin-block" data-lang="${esc(lang)}" data-source="${source}"></div>\n`;

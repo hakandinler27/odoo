@@ -2,6 +2,7 @@
 // Ayrıştırma, tekrar kuralları, gruplama ve süzme shared/tasks.js içindedir. Görevler ana süreçteki indeksten bir kez
 // alınır; kasa değişince yalnız değişen notlarınki yenilenir.
 import { dirname, fold, isNotePath, noteName } from '../shared/links.js';
+import { L } from '../shared/i18n.js';
 import {
   addDays,
   dueReminders,
@@ -9,6 +10,7 @@ import {
   filterTasks,
   findTaskLine,
   groupTasks,
+  isTasksQuery,
   parseTasks,
   parseTaskSpec,
   plainTaskText,
@@ -131,7 +133,7 @@ function fetchTasks(paths: string[] | null) {
  */
 function editTask(t: Task, edit: (line: string) => string[] | null): Promise<boolean> {
   const run = async () => {
-    const stale = () => (toast('Not bu arada değişmiş; görev bulunamadı.', 'error'), void fetchTasks([t.path]), false);
+    const stale = () => (toast(L('Not bu arada değişmiş; görev bulunamadı.'), 'error'), void fetchTasks([t.path]), false);
     const apply = (text: string) => editTaskLine(text, t.line, t.raw, edit);
     try {
       const disk = host.editor(t.path) ? null : await window.api.readNote(t.path);
@@ -144,7 +146,7 @@ function editTask(t: Task, edit: (line: string) => string[] | null): Promise<boo
       changed();
       return true;
     } catch (err) {
-      toast(`Görev yazılamadı: ${message(err)}`, 'error');
+      toast(L`Görev yazılamadı: ${message(err)}`, 'error');
       return false;
     }
   };
@@ -185,8 +187,8 @@ function taskText(t: Task) {
 }
 
 function row(t: Task, today: string, showNote: boolean) {
-  const box = h('input', { type: 'checkbox', checked: t.done, tabIndex: -1, title: t.done ? 'Yeniden aç' : 'Tamamla', ariaLabel: plainTaskText(t.text) });
-  const pencil = h('button', { className: 'tk-edit', type: 'button', tabIndex: -1, title: 'Düzenle (E)', ariaLabel: 'Görevi düzenle' }, '✎');
+  const box = h('input', { type: 'checkbox', checked: t.done, tabIndex: -1, title: L(t.done ? 'Yeniden aç' : 'Tamamla'), ariaLabel: plainTaskText(t.text) });
+  const pencil = h('button', { className: 'tk-edit', type: 'button', tabIndex: -1, title: L('Düzenle (E)'), ariaLabel: L('Görevi düzenle') }, '✎');
   const el = h(
     'div',
     { className: 'tk-row' + (t.done ? ' done' : ''), tabIndex: -1, title: `${t.path}:${t.line + 1}` },
@@ -206,19 +208,19 @@ function row(t: Task, today: string, showNote: boolean) {
 function rowMenu(e: MouseEvent, t: Task) {
   const today = todayStr();
   contextMenu(e, [
-    { label: 'Nota git', run: () => void openTask(t) },
-    { label: 'Yeni sekmede aç', run: () => void openTask(t, true) },
+    { label: L('Nota git'), run: () => void openTask(t) },
+    { label: L('Yeni sekmede aç'), run: () => void openTask(t, true) },
     null,
-    { label: t.done ? 'Yeniden aç' : 'Tamamla', run: () => void toggle(t) },
-    { label: 'Düzenle…', run: () => void edit(t) },
+    { label: L(t.done ? 'Yeniden aç' : 'Tamamla'), run: () => void toggle(t) },
+    { label: L('Düzenle…'), run: () => void edit(t) },
     ...(t.done
       ? []
       : [
           null,
-          { label: 'Son tarih: bugün', run: () => void setDue(t, today) },
-          { label: 'Son tarih: yarın', run: () => void setDue(t, addDays(today, 1)) },
-          { label: 'Son tarih: bir hafta sonra', run: () => void setDue(t, addDays(today, 7)) },
-          t.due ? { label: 'Son tarihi kaldır', run: () => void setDue(t, null) } : null,
+          { label: L('Son tarih: bugün'), run: () => void setDue(t, today) },
+          { label: L('Son tarih: yarın'), run: () => void setDue(t, addDays(today, 1)) },
+          { label: L('Son tarih: bir hafta sonra'), run: () => void setDue(t, addDays(today, 7)) },
+          t.due ? { label: L('Son tarihi kaldır'), run: () => void setDue(t, null) } : null,
         ]),
   ]);
 }
@@ -286,9 +288,9 @@ function createPane(pane: HTMLElement) {
   };
   const closed = new Set<string>(load('tasksCollapsed', ['done']));
   const limits = new Map<string, number>();
-  const search = h('input', { id: 'task-search', type: 'search', placeholder: 'Görev süz: kelime, #etiket, -hariç…', spellcheck: false, ariaLabel: 'Görevleri süz' });
-  const tag = h('select', { id: 'task-tag', ariaLabel: 'Etikete göre süz' });
-  const folder = h('select', { id: 'task-folder', ariaLabel: 'Klasöre göre süz' });
+  const search = h('input', { id: 'task-search', type: 'search', placeholder: L('Görev süz: kelime, #etiket, -hariç…'), spellcheck: false, ariaLabel: L('Görevleri süz') });
+  const tag = h('select', { id: 'task-tag', ariaLabel: L('Etikete göre süz') });
+  const folder = h('select', { id: 'task-folder', ariaLabel: L('Klasöre göre süz') });
   const list = h('div', { id: 'task-list' });
   pane.replaceChildren(h('div', { className: 'tk-tools' }, search, h('div', { className: 'tk-selects' }, tag, folder)), list);
   bindRows(list);
@@ -322,8 +324,8 @@ function createPane(pane: HTMLElement) {
       for (let d = dirname(t.path); d && !folders.has(d); d = dirname(d)) folders.add(d);
     }
     const sorted = (it: Iterable<string>) => [...it].sort((a, b) => a.localeCompare(b, 'tr'));
-    options(tag, 'Tüm etiketler', sorted(tags.values()), filter.tag, (v) => '#' + v);
-    options(folder, 'Tüm klasörler', sorted(folders), filter.folder, (v) => v);
+    options(tag, L('Tüm etiketler'), sorted(tags.values()), filter.tag, (v) => '#' + v);
+    options(folder, L('Tüm klasörler'), sorted(folders), filter.folder, (v) => v);
 
     const groups = groupTasks(filterTasks(tasks, filter), today) as { id: string; label: string; tasks: Task[] }[];
     const top = pane.scrollTop;
@@ -348,14 +350,14 @@ function createPane(pane: HTMLElement) {
               { className: 'tk-group' + (open ? ' open' : ''), dataset: { group: g.id } },
               head,
               ...(open ? g.tasks.slice(0, limit).map((t) => row(t, today, true)) : []),
-              open && more > 0 && h('button', { className: 'tk-more', type: 'button', onclick: () => (limits.set(g.id, limit + PAGE * 3), draw()) }, `${more} görev daha göster`),
+              open && more > 0 && h('button', { className: 'tk-more', type: 'button', onclick: () => (limits.set(g.id, limit + PAGE * 3), draw()) }, L`${more} görev daha göster`),
             );
           })
         : [
             h(
               'div',
               { className: 'tree-empty' },
-              !loaded ? 'Yükleniyor…' : tasks.length ? 'Süzgece uyan görev yok.' : 'Kasada görev yok. Bir nota “- [ ] iş 📅 2026-12-31” gibi bir satır yazınca burada görünür.',
+              L(!loaded ? 'Yükleniyor…' : tasks.length ? 'Süzgece uyan görev yok.' : 'Kasada görev yok. Bir nota “- [ ] iş 📅 2026-12-31” gibi bir satır yazınca burada görünür.'),
             ),
           ],
     );
@@ -378,6 +380,10 @@ function createPane(pane: HTMLElement) {
 
 /** Bloğu `el` içine çizer; görevler değiştikçe kendini yeniler. */
 function renderBlock(el: HTMLElement, source: string, from: string): Promise<unknown> {
+  if (isTasksQuery(source)) {
+    el.replaceChildren(h('pre', {}, h('code', {}, source)));
+    return Promise.resolve();
+  }
   el.classList.add('tasklist');
   // Tıklamalar dış işleyicilere (canlı önizlemede "kaynağı aç") gitmesin; yalnız ✎ bloğu ham hâline döndürür.
   el.addEventListener('mousedown', (e) => {
@@ -386,7 +392,7 @@ function renderBlock(el: HTMLElement, source: string, from: string): Promise<unk
     if (!(e.target as HTMLElement).closest('input')) e.preventDefault();
   });
   el.addEventListener('click', (e) => !(e.target as HTMLElement).closest('.tk-source') && e.stopPropagation());
-  const sourceBtn = () => h('button', { className: 'tk-source', type: 'button', title: 'Kaynağı düzenle' }, '✎');
+  const sourceBtn = () => h('button', { className: 'tk-source', type: 'button', title: L('Kaynağı düzenle') }, '✎');
   const { spec, errors } = parseTaskSpec(source);
   if (errors.length) {
     el.replaceChildren(
@@ -395,7 +401,7 @@ function renderBlock(el: HTMLElement, source: string, from: string): Promise<unk
         'div',
         { className: 'tk-error' },
         ...errors.map((e: string) => h('div', {}, e)),
-        h('div', { className: 'tk-help' }, 'Geçerli anahtarlar:'),
+        h('div', { className: 'tk-help' }, L('Geçerli anahtarlar:')),
         h('ul', {}, ...TASK_KEYS.map((k: { key: string; hint: string }) => h('li', {}, h('code', {}, k.key + ':'), ' ' + k.hint))),
       ),
     );
@@ -409,7 +415,7 @@ function renderBlock(el: HTMLElement, source: string, from: string): Promise<unk
   const draw = () => {
     const today = todayStr();
     const res = runTaskSpec(spec, allTasks(), { from, today }) as { groups: { id: string; label: string; tasks: Task[] }[]; total: number; shown: number };
-    title.replaceChildren(...[spec.title && h('span', {}, spec.title), h('span', { className: 'tk-total' }, res.shown < res.total ? `${res.shown} / ${res.total} görev` : `${res.total} görev`)].filter((x) => x !== ''));
+    title.replaceChildren(...[spec.title && h('span', {}, spec.title), h('span', { className: 'tk-total' }, res.shown < res.total ? L`${res.shown} / ${res.total} görev` : L`${res.total} görev`)].filter((x) => x !== ''));
     let left = limit;
     replaceRows(
       list,
@@ -420,9 +426,9 @@ function renderBlock(el: HTMLElement, source: string, from: string): Promise<unk
             if (!shown.length) return [];
             return h('section', { className: 'tk-group open', dataset: { group: g.id } }, g.label ? h('div', { className: 'tk-head' }, ...groupHead(g.label, g.tasks.length)) : null, ...shown.map((t) => row(t, today, spec.group !== 'note')));
           })
-        : [h('div', { className: 'tk-empty' }, loaded ? 'Eşleşen görev yok.' : 'Yükleniyor…')],
+        : [h('div', { className: 'tk-empty' }, L(loaded ? 'Eşleşen görev yok.' : 'Yükleniyor…'))],
     );
-    if (res.shown > limit) list.append(h('button', { className: 'tk-more', type: 'button', onclick: () => ((limit += PAGE * 5), draw()) }, `${res.shown - limit} görev daha göster`));
+    if (res.shown > limit) list.append(h('button', { className: 'tk-more', type: 'button', onclick: () => ((limit += PAGE * 5), draw()) }, L`${res.shown - limit} görev daha göster`));
   };
   draw();
   blocks.add({ el, seen: el.isConnected, draw });
@@ -451,7 +457,7 @@ function reminderCard(title: string, body: string, open: () => unknown, done?: (
     { className: 'toast reminder' },
     h('div', { className: 'reminder-title' }, '⏰ ' + title),
     h('div', { className: 'reminder-body' }, body),
-    h('div', { className: 'reminder-actions' }, act('Aç', open), done ? act('Tamamla', done) : null, act('Kapat', null)),
+    h('div', { className: 'reminder-actions' }, act(L('Aç'), open), done ? act(L('Tamamla'), done) : null, act(L('Kapat'), null)),
   );
   card.setAttribute('role', 'alert');
   document.getElementById('toasts')!.append(card);
@@ -476,8 +482,8 @@ function checkReminders(now = Date.now()) {
   const where = (t: Task) => `${noteName(t.path)} · ${t.reminder!.slice(11)}`;
   if (due.length > 3) {
     const body = due.slice(0, 4).map((t) => plainTaskText(t.text)).join(', ') + (due.length > 4 ? '…' : '');
-    notify(`${due.length} hatırlatma`, body, due[0]);
-    return reminderCard(`${due.length} hatırlatma`, body, () => host.show());
+    notify(L`${due.length} hatırlatma`, body, due[0]);
+    return reminderCard(L`${due.length} hatırlatma`, body, () => host.show());
   }
   for (const t of due) {
     notify(plainTaskText(t.text), where(t), t);

@@ -1,7 +1,9 @@
 // Kasa genelindeki görevler: `- [ ] iş 📅 2026-12-24 ⏫ 🔁 every week` satırlarının ayrıştırılması, tekrar kuralları,
 // tamamlama, gruplama ve süzme. Yan etkisizdir; ana süreç (indeks), arayüz ve site dışa aktarma ortak kullanır.
 // Yazım Obsidian Tasks eklentisinin emoji biçimiyle uyumludur; ⏰ (hatırlatma) Defter'in kendi ekidir.
+import { perLang, shortMonths, weekdayNames } from './daily.js';
 import { commentRanges } from './extras.js';
+import { L, lang } from './i18n.js';
 import { basename, fold, noteName, splitFrontmatter } from './links.js';
 import { parseQuery } from './search.js';
 
@@ -16,12 +18,19 @@ const PRIORITY_SIGNS = { '🔺': 5, '⏫': 4, '🔼': 3, '🔽': 1, '⏬': 0 };
 /** Önceliksiz görev "orta"nın altında, "düşük"ün üstünde sıralanır (Obsidian Tasks ile aynı). */
 export const NO_PRIORITY = 2;
 /** Öncelik değeri, işareti ve adı; yüksekten düşüğe. */
+const priority = (value, sign, label) => ({
+  value,
+  sign,
+  get label() {
+    return label();
+  },
+});
 export const PRIORITIES = [
-  { value: 5, sign: '🔺', label: 'En yüksek' },
-  { value: 4, sign: '⏫', label: 'Yüksek' },
-  { value: 3, sign: '🔼', label: 'Orta' },
-  { value: 1, sign: '🔽', label: 'Düşük' },
-  { value: 0, sign: '⏬', label: 'En düşük' },
+  priority(5, '🔺', () => L('En yüksek@@öncelik')),
+  priority(4, '⏫', () => L('Yüksek@@öncelik')),
+  priority(3, '🔼', () => L('Orta@@öncelik')),
+  priority(1, '🔽', () => L('Düşük@@öncelik')),
+  priority(0, '⏬', () => L('En düşük@@öncelik')),
 ];
 
 const FIELD_RE =
@@ -44,21 +53,20 @@ const weekdayOf = (day) => (((day + 4) % 7) + 7) % 7;
 /** Yerel saate göre bugün. */
 export const todayStr = (d = new Date()) => `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-const DAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const dayName = (day) => weekdayNames()[(weekdayOf(day) + 6) % 7];
 /** "24 Ara" (başka yıldaysa ya da `year` verilirse "24 Ara 2027"). */
 export function shortDate(date, today = todayStr(), year = false) {
-  return `${+date.slice(8, 10)} ${MONTHS[+date.slice(5, 7) - 1]}${year || date.slice(0, 4) !== today.slice(0, 4) ? ' ' + date.slice(0, 4) : ''}`;
+  return `${+date.slice(8, 10)} ${shortMonths()[+date.slice(5, 7) - 1]}${year || date.slice(0, 4) !== today.slice(0, 4) ? ' ' + date.slice(0, 4) : ''}`;
 }
 /** Bugün / Yarın / Dün / "Cum" (önümüzdeki hafta içinde) / kısa tarih. */
 export function relativeDate(date, today = todayStr()) {
   const diff = toDay(date) - toDay(today);
-  if (diff === 0) return 'Bugün';
-  if (diff === 1) return 'Yarın';
-  if (diff === -1) return 'Dün';
-  return diff > 1 && diff < 7 ? `${DAYS[weekdayOf(toDay(date))]}, ${shortDate(date, today)}` : shortDate(date, today);
+  if (diff === 0) return L('Bugün');
+  if (diff === 1) return L('Yarın');
+  if (diff === -1) return L('Dün');
+  return diff > 1 && diff < 7 ? `${dayName(toDay(date))}, ${shortDate(date, today)}` : shortDate(date, today);
 }
-export const longDate = (date) => `${shortDate(date, date, true)} ${DAYS[weekdayOf(toDay(date))]}`;
+export const longDate = (date) => L`${shortDate(date, date, true)} ${dayName(toDay(date))}@@tarih`;
 
 // ---------- Tekrar kuralları ----------
 
@@ -436,14 +444,14 @@ export function editTaskLine(content, line, raw, edit) {
 
 // ---------- Gruplama, sıralama ----------
 
-/** @type {[string, string][]} */
-export const TASK_GROUPS = [
-  ['overdue', 'Gecikmiş'],
-  ['today', 'Bugün'],
-  ['upcoming', 'Yaklaşan'],
-  ['undated', 'Tarihsiz'],
-  ['done', 'Tamamlanan'],
-];
+/** Grupların kimliği ve başlığı, gösterildikleri sırayla. @type {() => [string, string][]} */
+const taskGroups = perLang(() => [
+  ['overdue', L('Gecikmiş')],
+  ['today', L('Bugün')],
+  ['upcoming', L('Yaklaşan')],
+  ['undated', L('Tarihsiz')],
+  ['done', L('Tamamlanan')],
+]);
 
 /** Görevin takvimdeki günü: son tarih, yoksa planlanan gün, yoksa hatırlatma günü. */
 export const taskDay = (t) => t.due ?? t.scheduled ?? t.reminder?.slice(0, 10) ?? null;
@@ -475,10 +483,10 @@ export function sortTasks(tasks, by = 'date') {
 
 /** Durum gruplarına ayırır (boş gruplar atlanır). Tamamlananlar en son bitenden başlar. */
 export function groupTasks(tasks, today, by = 'date') {
-  const groups = new Map(TASK_GROUPS.map(([id]) => [id, []]));
+  const groups = new Map(taskGroups().map(([id]) => [id, []]));
   for (const t of tasks) groups.get(taskGroup(t, today)).push(t);
   const recent = (a, b) => (a.doneDate ?? '') < (b.doneDate ?? '') ? 1 : (a.doneDate ?? '') > (b.doneDate ?? '') ? -1 : byPlace(a, b);
-  return TASK_GROUPS.map(([id, label]) => ({ id, label, tasks: id === 'done' ? groups.get(id).sort(recent) : sortTasks(groups.get(id), by) })).filter(
+  return taskGroups().map(([id, label]) => ({ id, label, tasks: id === 'done' ? groups.get(id).sort(recent) : sortTasks(groups.get(id), by) })).filter(
     (g) => g.tasks.length,
   );
 }
@@ -519,60 +527,101 @@ export function filterTasks(tasks, { query = '', tag = '', folder = '' }) {
 // ---------- ```görevler bloğu ----------
 
 /** Kod bloğunun dili (küçük harfe çevrilmiş) görev listesi mi? */
-export const isTaskLang = (lang) => lang === 'görevler' || lang === 'gorevler';
+export const isTaskLang = (name) => name === 'görevler' || name === 'gorevler' || name === 'tasks'; // i18n-ignore
 
+const help = (tr, en, hint) => ({
+  get key() {
+    return lang() === 'en' ? en : tr;
+  },
+  get hint() {
+    return hint();
+  },
+});
+/** Hata kutusunda gösterilen geçerli anahtarlar (blokta iki dildeki adları da geçerlidir). */
 export const TASK_KEYS = [
-  { key: 'başlık', hint: 'listenin üstünde yazacak metin' },
-  { key: 'ara', hint: 'arama sözdizimi: kelime, #etiket, path:klasör, -hariç, a OR b' },
-  { key: 'klasör', hint: 'yalnız bu klasördeki notlar (“bu not”: yalnız bu not)' },
-  { key: 'etiket', hint: 'görevin satırındaki etiketler; virgülle birden çok (herhangi biri)' },
-  { key: 'durum', hint: 'açık (varsayılan), bitti, hepsi' },
-  { key: 'tarih', hint: 'gecikmiş, bugün, yaklaşan, tarihsiz, bu hafta, 7 gün (virgülle birden çok)' },
-  { key: 'öncelik', hint: 'en az bu öncelik: yüksek, orta, düşük' },
-  { key: 'grupla', hint: 'tarih (varsayılan), not, yok' },
-  { key: 'sırala', hint: 'tarih (varsayılan), öncelik, not' },
-  { key: 'limit', hint: 'en çok bu kadar görev' },
+  help('başlık', 'title', () => L('listenin üstünde yazacak metin')), // i18n-ignore
+  help('ara', 'search', () => L('arama sözdizimi: kelime, #etiket, path:klasör, -hariç, a OR b')),
+  help('klasör', 'folder', () => L('yalnız bu klasördeki notlar (“bu not”: yalnız bu not)')), // i18n-ignore
+  help('etiket', 'tag', () => L('görevin satırındaki etiketler; virgülle birden çok (herhangi biri)')),
+  help('durum', 'status', () => L('açık (varsayılan), bitti, hepsi')),
+  help('tarih', 'date', () => L('gecikmiş, bugün, yaklaşan, tarihsiz, bu hafta, 7 gün (virgülle birden çok)')),
+  help('öncelik', 'priority', () => L('en az bu öncelik: yüksek, orta, düşük')), // i18n-ignore
+  help('grupla', 'group', () => L('tarih (varsayılan), not, yok')),
+  help('sırala', 'sort', () => L('tarih (varsayılan), öncelik, not')), // i18n-ignore
+  help('limit', 'limit', () => L('en çok bu kadar görev')),
 ];
+// i18n-ignore
 export const TASK_STARTER = '```görevler\ntarih: gecikmiş, bugün, 7 gün\n```';
+/** Komut paletinin eklediği blok, arayüz dilinde. */
+export const taskStarter = () => (lang() === 'en' ? '```tasks\ndate: overdue, today, 7 days\n```' : TASK_STARTER);
+
+/** Anahtarların iki dildeki adları (Türkçe harfsiz) ve değerleri. */
+const TASK_SPEC_KEYS = {
+  baslik: 'title', title: 'title',
+  ara: 'query', kaynak: 'query', filtre: 'query', search: 'query', query: 'query', source: 'query', filter: 'query',
+  klasor: 'folder', folder: 'folder',
+  etiket: 'tags', etiketler: 'tags', tag: 'tags', tags: 'tags',
+  durum: 'status', status: 'status',
+  tarih: 'dates', date: 'dates',
+  oncelik: 'priority', priority: 'priority',
+  grupla: 'group', group: 'group', 'group by': 'group',
+  sirala: 'sort', sort: 'sort', 'sort by': 'sort',
+  limit: 'limit',
+};
+const TASK_STATUS = { acik: 'open', bitti: 'done', tamamlanan: 'done', hepsi: 'all', open: 'open', done: 'done', completed: 'done', all: 'all' };
+const TASK_DATES = {
+  gecikmis: 'overdue', bugun: 'today', yaklasan: 'upcoming', tarihsiz: 'undated', 'bu hafta': 'week',
+  overdue: 'overdue', today: 'today', upcoming: 'upcoming', undated: 'undated', 'no date': 'undated', 'this week': 'week',
+};
+const TASK_PRIORITY = { 'en yuksek': 5, yuksek: 4, orta: 3, dusuk: 1, 'en dusuk': 0, highest: 5, high: 4, medium: 3, low: 1, lowest: 0 };
+const TASK_GROUP = { tarih: 'date', not: 'note', dosya: 'note', yok: 'none', date: 'date', note: 'note', file: 'note', none: 'none' };
+const TASK_SORT = { tarih: 'date', oncelik: 'priority', not: 'note', date: 'date', priority: 'priority', note: 'note', file: 'note' };
+
+const FOREIGN_RE = /^(not |done|due|scheduled|starts?|happens|created|cancelled|path|root|heading|description|tags?|status|priority|recurrence|id|is|has|no|exclude|folder|filename|random|group by|sort by|limit|hide|show|short|full|filter by|explain|ignore|preset)\b(?!\s*:)|^\(/i;
+/** Obsidian Tasks eklentisinin sorgusu (`not done`, `due before tomorrow`) mu? Bu bloklar düz kod olarak kalır. */
+export function isTasksQuery(source) {
+  const lines = source.split('\n').map((l) => l.trim()).filter((l) => l && !/^(#|\/\/)/.test(l));
+  return lines.some((l) => FOREIGN_RE.test(l)) && !lines.some((l) => Object.hasOwn(TASK_SPEC_KEYS, ascii(/^([^:]*):/.exec(l)?.[1] ?? '-')));
+}
 
 /**
- * @param {string} source blok içeriği (`anahtar: değer` satırları)
+ * @param {string} source blok içeriği (`anahtar: değer` satırları; anahtar ve değerler Türkçe ya da İngilizce)
  * @returns {{spec: {title: string, query: string, folder: string, here: boolean, tags: string[], status: string, dates: string[], priority: number | null, group: string, sort: string, limit: number}, errors: string[]}}
  */
 export function parseTaskSpec(source) {
   const spec = { title: '', query: '', folder: '', here: false, tags: [], status: 'open', dates: [], priority: null, group: 'date', sort: 'date', limit: 0 };
   const errors = [];
   const pick = (key, value, options) => {
-    const hit = options[ascii(value)];
-    if (hit == null) errors.push(`“${key}: ${value}” anlaşılamadı.`);
-    return hit;
+    const name = ascii(value);
+    if (Object.hasOwn(options, name)) return options[name];
+    errors.push(L`“${key}: ${value}” anlaşılamadı.`);
   };
   for (const row of source.split('\n')) {
     if (!row.trim() || /^\s*(#|\/\/)/.test(row)) continue;
     const m = /^\s*([^:]+?)\s*:\s*(.*?)\s*$/.exec(row);
-    const key = m ? ascii(m[1]) : '';
-    if (!m) errors.push(`“${row.trim()}” satırında “anahtar: değer” bekleniyordu.`);
+    const key = m && Object.hasOwn(TASK_SPEC_KEYS, ascii(m[1])) ? TASK_SPEC_KEYS[ascii(m[1])] : '';
+    if (!m) errors.push(L`“${row.trim()}” satırında “anahtar: değer” bekleniyordu.`);
     else if (!m[2]) continue;
-    else if (key === 'baslik') spec.title = m[2];
-    else if (key === 'ara' || key === 'kaynak' || key === 'filtre') spec.query = m[2];
-    else if (key === 'klasor') {
-      if (ascii(m[2]) === 'bu not') spec.here = true;
+    else if (key === 'title') spec.title = m[2];
+    else if (key === 'query') spec.query = m[2];
+    else if (key === 'folder') {
+      if (/^(bu not|this note)$/.test(ascii(m[2]))) spec.here = true;
       else spec.folder = m[2].replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-    } else if (key === 'etiket' || key === 'etiketler') spec.tags = m[2].split(',').map((t) => fold(t.trim().replace(/^#/, ''))).filter(Boolean);
-    else if (key === 'durum') spec.status = pick(m[1], m[2], { acik: 'open', bitti: 'done', tamamlanan: 'done', hepsi: 'all' }) ?? 'open';
-    else if (key === 'tarih') {
+    } else if (key === 'tags') spec.tags = m[2].split(',').map((t) => fold(t.trim().replace(/^#/, ''))).filter(Boolean);
+    else if (key === 'status') spec.status = pick(m[1], m[2], TASK_STATUS) ?? 'open';
+    else if (key === 'dates') {
       for (const part of m[2].split(',').map((p) => p.trim()).filter(Boolean)) {
-        const days = /^(\d{1,4}) gun$/.exec(ascii(part));
-        const hit = days ? 'd' + days[1] : pick(m[1], part, { gecikmis: 'overdue', bugun: 'today', yaklasan: 'upcoming', tarihsiz: 'undated', 'bu hafta': 'week' });
+        const days = /^(\d{1,4}) (?:gun|days?)$/.exec(ascii(part));
+        const hit = days ? 'd' + days[1] : pick(m[1], part, TASK_DATES);
         if (hit) spec.dates.push(hit);
       }
-    } else if (key === 'oncelik') spec.priority = pick(m[1], m[2], { 'en yuksek': 5, yuksek: 4, orta: 3, dusuk: 1, 'en dusuk': 0 }) ?? null;
-    else if (key === 'grupla') spec.group = pick(m[1], m[2], { tarih: 'date', not: 'note', dosya: 'note', yok: 'none' }) ?? 'date';
-    else if (key === 'sirala') spec.sort = pick(m[1], m[2], { tarih: 'date', oncelik: 'priority', not: 'note' }) ?? 'date';
+    } else if (key === 'priority') spec.priority = pick(m[1], m[2], TASK_PRIORITY) ?? null;
+    else if (key === 'group') spec.group = pick(m[1], m[2], TASK_GROUP) ?? 'date';
+    else if (key === 'sort') spec.sort = pick(m[1], m[2], TASK_SORT) ?? 'date';
     else if (key === 'limit') {
       spec.limit = Number(m[2]);
-      if (!Number.isInteger(spec.limit) || spec.limit < 1) errors.push(`“limit: ${m[2]}” pozitif bir tam sayı olmalı.`);
-    } else errors.push(`“${m[1]}” diye bir anahtar yok.`);
+      if (!Number.isInteger(spec.limit) || spec.limit < 1) errors.push(L`“limit: ${m[2]}” pozitif bir tam sayı olmalı.`);
+    } else errors.push(L`“${m[1]}” diye bir anahtar yok.`);
   }
   return { spec, errors };
 }
@@ -618,7 +667,10 @@ export function runTaskSpec(spec, tasks, { from = '', today = todayStr() } = {})
 
 // ---------- Rozetler ----------
 
-const CHIP_NAMES = { due: 'Son tarih', scheduled: 'Planlanan', start: 'Başlangıç', created: 'Oluşturulma', done: 'Tamamlandı', cancelled: 'İptal', reminder: 'Hatırlatma', recurrence: 'Tekrar', priority: 'Öncelik' };
+const chipNames = perLang(() => ({
+  due: L('Son tarih'), scheduled: L('Planlanan'), start: L('Başlangıç@@görev'), created: L('Oluşturulma'), done: L('Tamamlandı@@görev'),
+  cancelled: L('İptal@@görev'), reminder: L('Hatırlatma'), recurrence: L('Tekrar@@görev'), priority: L('Öncelik'),
+}));
 const CHIP_SIGNS = { due: '📅', scheduled: '⏳', start: '🛫', created: '➕', done: '✅', cancelled: '❌', reminder: '⏰', recurrence: '🔁' };
 
 /**
@@ -629,7 +681,7 @@ const CHIP_SIGNS = { due: '📅', scheduled: '⏳', start: '🛫', created: '➕
  * @returns {{cls: string, sign: string, text: string, title: string}}
  */
 export function taskChip(f, { today = todayStr(), done = false, relative = false, fixed = false } = {}) {
-  const name = CHIP_NAMES[f.kind];
+  const name = chipNames()[f.kind];
   let cls = 'task-chip tc-' + f.kind;
   if (f.kind === 'priority') {
     const p = PRIORITIES.find((x) => x.value === f.level);
@@ -637,14 +689,14 @@ export function taskChip(f, { today = todayStr(), done = false, relative = false
   }
   if (f.kind === 'recurrence') {
     const valid = f.valid ?? !!parseRecurrence(f.value);
-    return { cls: valid ? cls : cls + ' tc-bad', sign: '🔁', text: f.value, title: valid ? `${name}: ${f.value}` : `Tekrar kuralı anlaşılamadı: “${f.value}”. Tamamlanınca yenisi eklenmez.` };
+    return { cls: valid ? cls : cls + ' tc-bad', sign: '🔁', text: f.value, title: valid ? `${name}: ${f.value}` : L`Tekrar kuralı anlaşılamadı: “${f.value}”. Tamamlanınca yenisi eklenmez.` };
   }
   const date = f.value.slice(0, 10);
   const time = f.value.slice(10);
   if (!done && !fixed && f.kind === 'due') cls += date < today ? ' tc-overdue' : date === today ? ' tc-today' : '';
   const shown = relative ? relativeDate(date, today) : shortDate(date, today, fixed);
   const near = relativeDate(date, today);
-  const hint = !fixed && /^(Bugün|Yarın|Dün)$/.test(near) ? ` (${near.toLocaleLowerCase('tr')})` : '';
+  const hint = !fixed && Math.abs(toDay(date) - toDay(today)) <= 1 ? ` (${near.toLocaleLowerCase('tr')})` : '';
   return { cls, sign: CHIP_SIGNS[f.kind], text: shown + time, title: `${name}: ${longDate(date)}${time}${hint}` };
 }
 

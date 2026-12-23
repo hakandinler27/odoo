@@ -2,17 +2,17 @@
 // bozmadan okuma/kaydırma, takvim ve zaman yerleşimi, pano sütunları ve taşıma, kapak görseli,
 // yeni notun içeriği ve blok kaynağını (yalnız ilgili satırı) düzenleme.
 // Günler, saat dilimi ve yaz saatinden etkilenmeyen tam sayılarla (1970-01-01'den beri geçen gün) hesaplanır.
+import { monthNames, shortMonths, weekdayNames } from './daily.js';
+import { L, lang } from './i18n.js';
 import { dirname, fold, splitLink } from './links.js';
 import { parseQuery } from './search.js';
-import { cellValue, columnType, displayText, joinList, parseDate, parseSpec, resolveColumn, setProperty, specKey } from './table-view.js';
+import { cellValue, columnType, displayText, isTableLang, joinList, namesGroup, parseBool, parseDate, parseSpec, resolveColumn, setProperty, specKey } from './table-view.js';
 
 /** @typedef {ReturnType<typeof resolveColumn>} Column */
 /** @typedef {ReturnType<typeof parseSpec>['spec']} Spec */
 
 // ---------- Günler ----------
 
-export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-export const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const two = (n) => String(n).padStart(2, '0');
 
 /** @param {number} m 1-12 (taşabilir: 13 = gelecek ocak) */
@@ -23,16 +23,21 @@ export function dayParts(n) {
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), wd: (t.getUTCDay() + 6) % 7 };
 }
 export const today = (now = new Date()) => dayNumber(now.getFullYear(), now.getMonth() + 1, now.getDate());
-/** `31.01.2026` */
+/** `31.01.2026` (İngilizcede `31 Jan 2026`) */
 export function dayText(n) {
   const { y, m, d } = dayParts(n);
+  if (lang() === 'en') return `${d} ${shortMonths()[m - 1]} ${y}`;
   return `${two(d)}.${two(m)}.${y}`;
 }
 /** `31 Ocak 2026 Cmt` (ekran okuyucu ve ipuçları) */
 export function dayTitle(n) {
   const { y, m, d, wd } = dayParts(n);
-  return `${d} ${MONTHS[m - 1]} ${y} ${WEEKDAYS[wd]}`;
+  return L`${d} ${monthNames()[m - 1]} ${y} ${weekdayNames()[wd]}@@tarih`;
 }
+/** `31 Oca` */
+export const dayShort = (n) => `${dayParts(n).d} ${shortMonths()[dayParts(n).m - 1]}`;
+/** `Ocak 2026` */
+export const monthTitle = (y, m) => `${monthNames()[m - 1]} ${y}`;
 
 const isoDay = (n) => {
   const { y, m, d } = dayParts(n);
@@ -234,6 +239,7 @@ export function eventMonths(events, now, max) {
 // ---------- Zaman çizelgesi ----------
 
 /** Bir günün piksel genişliği ve bir seferde çizilen en çok gün sayısı. */
+// i18n-ignore
 export const ZOOM = { gün: { px: 34, max: 400 }, hafta: { px: 12, max: 1400 }, ay: { px: 4, max: 4000 } };
 
 /**
@@ -276,9 +282,10 @@ export function timelineTicks(from, to, zoom) {
     for (let { y } = dayParts(from); dayNumber(y, 1, 1) <= to; y++) out.push(cut(dayNumber(y, 1, 1), dayNumber(y + 1, 1, 1), String(y)));
     return out;
   };
+  // i18n-ignore
   if (zoom === 'yıl') return { top: [], bottom: years() };
-  if (zoom === 'ay') return { top: years(), bottom: months((m) => MONTHS[m - 1].slice(0, 3)) };
-  const top = months((m, y) => `${MONTHS[m - 1]} ${y}`);
+  if (zoom === 'ay') return { top: years(), bottom: months((m) => shortMonths()[m - 1]) };
+  const top = months((m, y) => monthTitle(y, m));
   const bottom = [];
   if (zoom === 'hafta') for (let w = from - dayParts(from).wd; w <= to; w += 7) bottom.push(cut(w, w + 7, String(dayParts(w).d)));
   else for (let n = from; n <= to; n++) bottom.push(cut(n, n + 1, String(dayParts(n).d), { weekend: dayParts(n).wd > 4 }));
@@ -286,16 +293,21 @@ export function timelineTicks(from, to, zoom) {
 }
 
 /** Durağan çıktıda aralığın sayfaya sığacağı ölçek. */
+// i18n-ignore
 export const fitZoom = (days) => (days <= 45 ? 'gün' : days <= 200 ? 'hafta' : days <= 1100 ? 'ay' : 'yıl');
 
 // ---------- Pano ----------
 
-export const EMPTY_LABEL = 'Değer yok';
+// i18n-ignore
+const EMPTY = { tr: 'Değer yok', en: 'No value' };
+/** Değeri olmayanların grubu; `gruplar:` satırına bloğun dilinde yazılır, iki dilde de okunur. */
+export const emptyLabel = (to = lang()) => EMPTY[to];
+const isEmptyLabel = (name) => Object.values(EMPTY).some((e) => fold(e) === fold(name));
 const labelId = (key) => fold(displayText(key));
 
 /** Yazılan metni sütun türüne göre değere çevirir (`gruplar:` öğeleri ve yeni pano sütunu). */
 export function typedValue(text, type) {
-  if (type === 'checkbox') return /^(evet|true|do[gğ]ru)$/i.test(text) ? true : /^(hay[ıi]r|false|yanl[ıi][sş])$/i.test(text) ? false : text;
+  if (type === 'checkbox') return parseBool(text) ?? text;
   if (type === 'number' && /^-?\d+(?:[.,]\d+)?$/.test(text)) return Number(text.replace(',', '.'));
   return text;
 }
@@ -312,12 +324,12 @@ export function boardColumns(groups, names, type) {
   const out = new Map();
   const add = (key, listed) => {
     const id = key == null ? '\0' : labelId(key);
-    if (!out.has(id)) out.set(id, { key, label: key == null ? EMPTY_LABEL : displayText(key), rows: [], listed });
+    if (!out.has(id)) out.set(id, { key, label: key == null ? emptyLabel() : displayText(key), rows: [], listed });
     return out.get(id);
   };
   for (const name of names) {
-    if (fold(name) === fold(EMPTY_LABEL)) add(null, true);
-    else add(groups.find((g) => g.key != null && (fold(g.label) === fold(name) || fold(String(g.key)) === fold(name)))?.key ?? typedValue(name, type), true);
+    if (isEmptyLabel(name)) add(null, true);
+    else add(groups.find((g) => g.key != null && namesGroup(name, g))?.key ?? typedValue(name, type), true);
   }
   if (type === 'checkbox') for (const v of [false, true]) add(v, false);
   for (const g of groups) {
@@ -494,7 +506,7 @@ export function tableBlocks(text) {
     const m = /^((?:[ \t]*>)*[ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);
     if (!open) {
       if (m && !(m[2][0] === '`' && m[3].includes('`'))) {
-        open = { fence: m[2], prefix: m[1], tablo: /^\s*tablo(\s|$)/i.test(m[3]), at: pos, start: pos + raw.length + 1, lines: [] };
+        open = { fence: m[2], prefix: m[1], tablo: isTableLang(m[3].trim().split(/\s+/)[0].toLowerCase()), at: pos, start: pos + raw.length + 1, lines: [] };
       }
     } else if (m && m[2][0] === open.fence[0] && m[2].length >= open.fence.length && !m[3].trim()) {
       if (open.tablo) {
@@ -529,12 +541,40 @@ export function replaceTableBlock(text, which, next) {
 
 // ---------- Başlangıç blokları ----------
 
-const starter = (...lines) => ['```tablo', ...lines, '```'].join('\n');
-/** Komut paletindeki “Tablo görünümü ekle” seçenekleri (tablo: table-view.js STARTER). */
+/** Aynı başlangıç bloğunun iki dildeki yazımı; satırlar aynı sırada. */
+const starter = (tr, en) => () => (lang() === 'en' ? ['```table-view', ...en, '```'] : ['```tablo', ...tr, '```']).join('\n');
+const option = (view, label, detail, text) => ({
+  view,
+  get label() {
+    return label();
+  },
+  get detail() {
+    return detail();
+  },
+  get text() {
+    return text();
+  },
+});
+/** Komut paletindeki “Tablo görünümü ekle” seçenekleri (tablo: table-view.js tableStarter). */
 export const VIEW_STARTERS = [
-  { view: 'liste', label: 'Liste', detail: 'satır satır notlar', text: starter('kaynak: ', 'sütunlar: dosya, etiketler, değişiklik', 'sırala: değişiklik azalan', 'görünüm: liste', 'limit: 50') },
-  { view: 'kart', label: 'Kartlar', detail: 'kapak görselli kartlar', text: starter('kaynak: ', 'sütunlar: dosya, etiketler, değişiklik', 'sırala: değişiklik azalan', 'görünüm: kart', 'kapak: kapak', 'limit: 50') },
-  { view: 'pano', label: 'Pano (kanban)', detail: 'bir özelliğe göre sütunlar', text: starter('kaynak: ', 'sütunlar: dosya, etiketler', 'görünüm: pano', 'grupla: durum', 'gruplar: yapılacak, sürüyor, bitti', 'filtre: durum var') },
-  { view: 'takvim', label: 'Takvim', detail: 'tarih özelliğine göre ay', text: starter('kaynak: ', 'sütunlar: dosya', 'görünüm: takvim', 'tarih: tarih', 'bitiş: bitiş') },
-  { view: 'zaman', label: 'Zaman çizelgesi', detail: 'başlangıç ve bitiş tarihleri (Gantt)', text: starter('kaynak: ', 'sütunlar: dosya', 'görünüm: zaman', 'tarih: tarih', 'bitiş: bitiş', 'ölçek: hafta') },
+  option('liste', () => L('Liste'), () => L('satır satır notlar'), starter(
+    ['kaynak: ', 'sütunlar: dosya, etiketler, değişiklik', 'sırala: değişiklik azalan', 'görünüm: liste', 'limit: 50'], // i18n-ignore
+    ['source: ', 'columns: file, tags, modified', 'sort: modified descending', 'view: list', 'limit: 50'],
+  )),
+  option('kart', () => L('Kartlar@@görünüm'), () => L('kapak görselli kartlar'), starter(
+    ['kaynak: ', 'sütunlar: dosya, etiketler, değişiklik', 'sırala: değişiklik azalan', 'görünüm: kart', 'kapak: kapak', 'limit: 50'], // i18n-ignore
+    ['source: ', 'columns: file, tags, modified', 'sort: modified descending', 'view: cards', 'cover: cover', 'limit: 50'],
+  )),
+  option('pano', () => L('Pano (kanban)'), () => L('bir özelliğe göre sütunlar'), starter(
+    ['kaynak: ', 'sütunlar: dosya, etiketler', 'görünüm: pano', 'grupla: durum', 'gruplar: yapılacak, sürüyor, bitti', 'filtre: durum var'], // i18n-ignore
+    ['source: ', 'columns: file, tags', 'view: board', 'group: status', 'groups: to do, in progress, done', 'filter: status exists'],
+  )),
+  option('takvim', () => L('Takvim'), () => L('tarih özelliğine göre ay'), starter(
+    ['kaynak: ', 'sütunlar: dosya', 'görünüm: takvim', 'tarih: tarih', 'bitiş: bitiş'], // i18n-ignore
+    ['source: ', 'columns: file', 'view: calendar', 'date: date', 'end: end'],
+  )),
+  option('zaman', () => L('Zaman çizelgesi'), () => L('başlangıç ve bitiş tarihleri (Gantt)'), starter(
+    ['kaynak: ', 'sütunlar: dosya', 'görünüm: zaman', 'tarih: tarih', 'bitiş: bitiş', 'ölçek: hafta'], // i18n-ignore
+    ['source: ', 'columns: file', 'view: timeline', 'date: date', 'end: end', 'zoom: week'],
+  )),
 ];

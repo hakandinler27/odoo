@@ -1,7 +1,9 @@
 // ```tablo bloklarının durağan (salt okunur) çıktısı. Satır seçimi, filtre, sıralama ve gruplama uygulamadakiyle
 // aynı mantığı kullanır (shared/table-view.js); çıktıdaki sınıflar da aynıdır, böylece stiller ortak kalır.
-import { boardColumns, coverTarget, dayEvents, dayParts, dayText, EMPTY_LABEL, eventMonths, fitZoom, MONTHS, monthWeeks, timelineRange, timelineTicks, today, viewColumns, WEEKDAYS, weekSegments } from '../../shared/table-layouts.js';
-import { cellValue, columnType, formatDate, parseSpec, runTable, summarize, SUMMARY_LABELS, valueType, type resolveColumn } from '../../shared/table-view.js';
+import { weekdayNames } from '../../shared/daily.js';
+import { L, lang, locale } from '../../shared/i18n.js';
+import { boardColumns, coverTarget, dayEvents, dayParts, dayText, emptyLabel, eventMonths, fitZoom, monthTitle, monthWeeks, timelineRange, timelineTicks, today, viewColumns, weekSegments } from '../../shared/table-layouts.js';
+import { cellValue, columnType, formatDate, keyName, parseSpec, runTable, specLang, summarize, summaryLabels, valueType, type resolveColumn } from '../../shared/table-view.js';
 import { escapeHtml as esc } from '../../shared/site.js';
 import type { DayEvent } from '../table-calendar';
 import type { PropValue, TableRow } from '../types';
@@ -24,14 +26,14 @@ export interface TableSite {
 /** Durağan takvimde çizilen en çok ay; kalan kayıtlar altında listelenir. */
 const MAX_MONTHS = 12;
 
-const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
+const number = new Intl.NumberFormat(locale(), { maximumFractionDigits: 6 });
 const WIKI_RE = /^\[\[([^\[\]]+)\]\]$/;
 
 export async function tableHtml(source: string, site: TableSite): Promise<string> {
   const { spec, errors } = parseSpec(source);
   if (errors.length) {
     return (
-      `<div class="tv-error"><div class="tv-error-title">Tablo tanımı okunamadı</div>` +
+      `<div class="tv-error"><div class="tv-error-title">${L('Tablo tanımı okunamadı')}</div>` +
       `<ul class="tv-error-list">${errors.map((e: string) => `<li>${esc(e)}</li>`).join('')}</ul></div>`
     );
   }
@@ -44,7 +46,7 @@ export async function tableHtml(source: string, site: TableSite): Promise<string
   const auto = viewColumns(spec, spec.view, rows) as { group: Column | null; date: Column | null; end: Column | null };
   const res = runTable(board ? { ...spec, group: null } : spec, rows);
   const groups = res.groups as Group[];
-  if (!res.shown && !(board && spec.groups.length && auto.group)) return `<div class="tv-empty">Eşleşen not yok.</div>`;
+  if (!res.shown && !(board && spec.groups.length && auto.group)) return `<div class="tv-empty">${L('Eşleşen not yok.')}</div>`;
   const types = new Map<Column, ColType>(columns.map((c) => [c, columnType(rows, c)]));
 
   const text = (value: string | number | boolean, from: string) => {
@@ -67,7 +69,7 @@ export async function tableHtml(source: string, site: TableSite): Promise<string
   const cell = (tag: string, row: TableRow, col: Column) =>
     `<${tag} class="tv-cell${types.get(col) === 'number' ? ' tv-num' : ''}">${content(row, col)}</${tag}>`;
   const groupHead = (g: Group) =>
-    `<span class="tv-group-label">${esc(g.key == null ? 'Değer yok' : g.label)}</span><span class="tv-group-count">${g.rows.length}</span>`;
+    `<span class="tv-group-label">${esc(g.key == null ? emptyLabel() : g.label)}</span><span class="tv-group-count">${g.rows.length}</span>`;
   const rest = columns.filter((c) => c.id !== 'file');
   const cover = (row: TableRow) => {
     const target = spec.cover && coverTarget(cellValue(row, spec.cover));
@@ -77,18 +79,18 @@ export async function tableHtml(source: string, site: TableSite): Promise<string
   const card = (row: TableRow, fields: Column[]) =>
     `<div class="tv-card tv-row">${cover(row)}<div class="tv-card-title">${site.noteLink(row.path, row.name, 'tv-file')}</div>` +
     `${fields.map((c) => `<div class="tv-field"><span class="tv-label">${esc(c.label)}</span>${cell('div', row, c)}</div>`).join('')}</div>`;
-  const missing = (key: string) => `<div class="tv-empty">Bu görünüm için “${key}:” satırı gerekir.</div>`;
+  const missing = (key: 'group' | 'date') => `<div class="tv-empty">${L`Bu görünüm için “${keyName(key, specLang(source, lang()))}:” satırı gerekir.`}</div>`;
 
   if (board) {
     const by = auto.group;
-    if (!by) return missing('grupla');
+    if (!by) return missing('group');
     const cols = boardColumns(runTable({ ...spec, group: by, limit: 0 } as any, rows).groups, spec.groups, columnType(rows, by)) as Group[];
     const fields = rest.filter((c) => !(c.id === by.id && c.key === by.key));
     const filled = (row: TableRow) => fields.filter((c) => content(row, c));
     return `<div class="tv-board tv-static">${cols
       .map((c) => {
         const mine = groups[0].rows.filter((row) => c.rows.includes(row));
-        const head = groupHead({ ...c, label: c.key == null ? EMPTY_LABEL : c.label, rows: mine });
+        const head = groupHead({ ...c, rows: mine });
         return `<section class="tv-col"><header class="tv-col-head">${head}</header><div class="tv-col-list">${mine.map((row) => card(row, filled(row))).join('')}</div></section>`;
       })
       .join('')}</div>`;
@@ -96,13 +98,13 @@ export async function tableHtml(source: string, site: TableSite): Promise<string
 
   if (spec.view === 'takvim' || spec.view === 'zaman') {
     const { date, end } = auto;
-    if (!date) return missing('tarih');
+    if (!date) return missing('date');
     const all = [...new Set(groups.flatMap((g) => g.rows))];
     const { events, undated } = dayEvents(all, date, end) as { events: DayEvent[]; undated: TableRow[] };
     const link = (row: TableRow) => site.noteLink(row.path, row.name, 'tv-file');
     const span = (e: DayEvent) => dayText(e.start) + (e.end > e.start ? ' – ' + dayText(e.end) : '');
-    const loose = undated.length ? `<div class="tv-undated"><b>Tarihsiz</b> ${undated.map(link).join(', ')}</div>` : '';
-    if (!events.length) return `<div class="tv-empty">Tarihi olan not yok.</div>${loose}`;
+    const loose = undated.length ? `<div class="tv-undated"><b>${L('Tarihsiz')}</b> ${undated.map(link).join(', ')}</div>` : '';
+    if (!events.length) return `<div class="tv-empty">${L('Tarihi olan not yok.')}</div>${loose}`;
     if (spec.view === 'takvim') return calendar(events) + loose;
     return timeline(events) + loose;
 
@@ -125,10 +127,10 @@ export async function tableHtml(source: string, site: TableSite): Promise<string
           }).join('');
           return `<div class="tv-week" style="--lanes:${lanes}">${days}${items}</div>`;
         }).join('');
-        return `<div class="tv-cal"><div class="tv-nav-title">${MONTHS[m - 1]} ${y}</div><div class="tv-cal-grid"><div class="tv-cal-head">${WEEKDAYS.map((d) => `<span>${d}</span>`).join('')}</div>${weeks}</div></div>`;
+        return `<div class="tv-cal"><div class="tv-nav-title">${monthTitle(y, m)}</div><div class="tv-cal-grid"><div class="tv-cal-head">${weekdayNames().map((d) => `<span>${d}</span>`).join('')}</div>${weeks}</div></div>`;
       }).join('');
       const others = list.filter((e) => !drawn.has(e)).sort((a, b) => a.start - b.start);
-      const tail = others.length ? `<div class="tv-undated"><b>Diğer tarihler</b> ${others.map((e) => `${span(e)}: ${link(e.row)}`).join(', ')}</div>` : '';
+      const tail = others.length ? `<div class="tv-undated"><b>${L('Diğer tarihler')}</b> ${others.map((e) => `${span(e)}: ${link(e.row)}`).join(', ')}</div>` : '';
       return `<div class="tv-static">${html}</div>${tail}`;
     }
 
@@ -138,6 +140,7 @@ export async function tableHtml(source: string, site: TableSite): Promise<string
       const pad = Math.max(1, Math.round(days * 0.03));
       const { from, to } = timelineRange(list, { pad, min: 14, max: Infinity, center: 0 }) as { from: number; to: number };
       const total = to - from + 1;
+      // i18n-ignore
       const zoom = fitZoom(total) as 'gün' | 'hafta' | 'ay' | 'yıl';
       const ticks = timelineTicks(from, to, zoom) as { top: { from: number; to: number; label: string }[]; bottom: { from: number; to: number; label: string }[] };
       const pos = (a: number, b: number) => `left:${(((a - from) / total) * 100).toFixed(3)}%;width:${(((b - a + 1) / total) * 100).toFixed(3)}%`;
@@ -179,10 +182,10 @@ export async function tableHtml(source: string, site: TableSite): Promise<string
       .join('');
     const unique = [...new Set(groups.flatMap((g) => g.rows))];
     const sums = columns.map((col) => {
-      const items = (spec.summary as { col: Column; fn: keyof typeof SUMMARY_LABELS }[]).filter((s) => s.col === col).map((s) => {
+      const items = (spec.summary as { col: Column; fn: keyof ReturnType<typeof summaryLabels> }[]).filter((s) => s.col === col).map((s) => {
         const value = summarize(unique, col, s.fn);
         const shown = value == null ? '—' : s.fn === 'count' || (typeof value === 'number' && types.get(col) !== 'datetime') ? number.format(value as number) : formatDate(value, false);
-        return `<div><span class="tv-label">${SUMMARY_LABELS[s.fn]}</span> <b>${esc(shown)}</b></div>`;
+        return `<div><span class="tv-label">${summaryLabels()[s.fn]}</span> <b>${esc(shown)}</b></div>`;
       });
       return `<td${types.get(col) === 'number' ? ' class="tv-num"' : ''}>${items.join('')}</td>`;
     });

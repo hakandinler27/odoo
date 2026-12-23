@@ -54,11 +54,11 @@ import { initReplace } from './replace';
 import { fillDiagrams } from './rich';
 import { fillTables, initTableView, TABLE_STARTERS, tableBlock } from './tableview';
 import { replaceTableBlock } from '../shared/table-layouts.js';
-import { setProperty } from '../shared/table-view.js';
+import { isTableLang, setProperty } from '../shared/table-view.js';
 import { createCalendar } from './calendar';
 import { taskDialog, toggleTaskAt } from './task-edit';
 import { fillTasks, initTasks, tasksBlock, tasksOn } from './tasks';
-import { isTaskable, isTaskLang, TASK_STARTER, toTaskLine } from '../shared/tasks.js';
+import { isTaskable, isTaskLang, taskStarter, toTaskLine } from '../shared/tasks.js';
 import { createMentionsSection, createTagPane, renderMentions } from './tags';
 import { createBookmarks } from './bookmarks';
 import { createCards } from './cards';
@@ -235,7 +235,7 @@ function hostFor(pane: Pane, onChange: () => void): Parameters<typeof createEdit
     fillEmbed: (el, raw) => fillEmbed(el, raw, path(), path() ? [path()] : []),
     embedVersion: () => snapVersion,
     renderInline: (source) => render.inline(source, path()),
-    codeBlock: (lang) => (lang === 'tablo' ? tableBlock(path()) : isTaskLang(lang) ? tasksBlock(path()) : plugins.codeBlock(lang, path())),
+    codeBlock: (lang) => (isTableLang(lang) ? tableBlock(path()) : isTaskLang(lang) ? tasksBlock(path()) : plugins.codeBlock(lang, path())),
     onRenderedClick: (e) => onRenderedClick(e),
     linkFor: (p) => `[[${linkName(p)}]]`,
     now: () => ({ date: today(), time: clock() }),
@@ -1370,7 +1370,7 @@ function lockedOf(pane: Pane): LockedView {
       if (!name) return pane.locked?.goto(heading);
       base.openLink(target, inNewTab, inSide);
     },
-    codeBlock: (lang) => (lang === 'tablo' ? tableBlock(sealedPath()) : null),
+    codeBlock: (lang) => (isTableLang(lang) ? tableBlock(sealedPath()) : null),
     async attach() {
       toast(L('Şifreli nota dosya eklenmez: ekler şifrelenmeden kaydedilirdi.'), 'error');
       return '';
@@ -2102,7 +2102,7 @@ const taskCommands = [
   { id: 'tasks', label: L('Görevler panelini aç'), run: () => showTasks() },
   { id: 'task-edit', label: L('Görevi düzenle: tarih, öncelik, tekrar… (imleçteki satır)'), run: editTaskAtCursor },
   { id: 'task-toggle', label: L('Görevi tamamla / yeniden aç (imleçteki satır)'), run: toggleTaskAtCursor },
-  { id: 'insert-tasks', label: L('Görev listesi ekle'), run: () => (activePane().path ? activePane().editor.insert(TASK_STARTER + '\n') : toast(L('Önce bir not aç.'))) },
+  { id: 'insert-tasks', label: L('Görev listesi ekle'), run: () => (activePane().path ? activePane().editor.insert(taskStarter() + '\n') : toast(L('Önce bir not aç.'))) },
   { id: 'daily-prev', label: L('Önceki günlük not'), run: () => stepDaily(-1) },
   { id: 'daily-next', label: L('Sonraki günlük not'), run: () => stepDaily(1) },
   { id: 'calendar', label: L('Takvime git'), run: () => (store.get('hideRight', false) && toggleRight(), revealPanel('right'), calendar.focus()) },
