@@ -5,7 +5,6 @@ import { dirname, fold, isNotePath, noteName } from '../shared/links.js';
 import { L } from '../shared/i18n.js';
 import {
   addDays,
-  dueReminders,
   editTaskLine,
   filterTasks,
   findTaskLine,
@@ -24,6 +23,7 @@ import {
 } from '../shared/tasks.js';
 import { icon } from './icons';
 import { prefs } from './settings';
+import { initReminders } from './reminders';
 import './styles/tasks.css';
 import { chipDom, taskDialog } from './task-edit';
 import type { Task } from './types';
@@ -58,6 +58,8 @@ let edits: Promise<unknown> = Promise.resolve();
 /** Ekrandaki ```görevler blokları; `seen`: belgeye eklenmişti (sonradan kaldırıldıysa listeden düşer). */
 const blocks = new Set<{ el: HTMLElement; seen: boolean; draw(): void }>();
 let drawPane = () => {};
+let reminders: ReturnType<typeof initReminders>;
+let lastDay = todayStr();
 
 const message = (err: unknown) => String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -92,6 +94,7 @@ function changed() {
     } else if (b.seen) blocks.delete(b);
   }
   host.changed();
+  if (loaded) reminders.changed();
 }
 
 /** Görevleri indeksten alır (paths: yalnız bu yollar). İstekler sıraya girer ki eski yanıt yenisini ezmesin. */
@@ -122,7 +125,7 @@ function fetchTasks(paths: string[] | null) {
     const same = loaded && old.size === rows.length && rows.every(({ path }) => JSON.stringify(old.get(path)) === JSON.stringify(store.get(path)));
     loaded = true;
     if (!same) changed();
-    checkReminders();
+    else reminders.changed();
   });
   return queue;
 }
@@ -447,50 +450,6 @@ export const fillTasks = (root: HTMLElement, from: string): Promise<unknown> =>
     }),
   );
 
-// ---------- Hatırlatmalar ----------
-
-/** Uygulama içi hatırlatma kartı: kapatılana kadar durur. */
-function reminderCard(title: string, body: string, open: () => unknown, done?: () => unknown) {
-  const act = (label: string, run: (() => unknown) | null) => h('button', { type: 'button', onclick: () => (card.remove(), void run?.()) }, label);
-  const card: HTMLElement = h(
-    'div',
-    { className: 'toast reminder' },
-    h('div', { className: 'reminder-title' }, '⏰ ' + title),
-    h('div', { className: 'reminder-body' }, body),
-    h('div', { className: 'reminder-actions' }, act(L('Aç'), open), done ? act(L('Tamamla'), done) : null, act(L('Kapat'), null)),
-  );
-  card.setAttribute('role', 'alert');
-  document.getElementById('toasts')!.append(card);
-}
-
-let lastDay = todayStr();
-
-/** Zamanı gelen hatırlatmaları bildirir. Son denetim anı kasa başına saklanır; aynı hatırlatma yinelenmez. */
-function checkReminders(now = Date.now()) {
-  const root = host.vaultRoot();
-  if (host.popout || !root || !loaded) return;
-  const key = 'reminders:' + root;
-  const last = Number(localStorage.getItem(key)) || now;
-  localStorage.setItem(key, String(now)); // Bildirmeden önce yazılır; bildirim sırasında kapanırsa da yinelenmesin.
-  if (!prefs().reminders) return;
-  const due = dueReminders(allTasks(), last, now) as Task[];
-  if (!due.length) return;
-  // Mobil arka uçta masaüstü bildirimi yoktur; kart yine gösterilir.
-  const notify = (title: string, body: string, t: Task) => {
-    if ('notifyTask' in window.api) void window.api.notifyTask({ title, body, path: t.path, line: t.line, raw: t.raw }).catch(() => {});
-  };
-  const where = (t: Task) => `${noteName(t.path)} · ${t.reminder!.slice(11)}`;
-  if (due.length > 3) {
-    const body = due.slice(0, 4).map((t) => plainTaskText(t.text)).join(', ') + (due.length > 4 ? '…' : '');
-    notify(L`${due.length} hatırlatma`, body, due[0]);
-    return reminderCard(L`${due.length} hatırlatma`, body, () => host.show());
-  }
-  for (const t of due) {
-    notify(plainTaskText(t.text), where(t), t);
-    reminderCard(plainTaskText(t.text), where(t), () => openTask(t), () => toggle(t));
-  }
-}
-
 function tick() {
   const day = todayStr();
   if (day !== lastDay) {
@@ -498,7 +457,7 @@ function tick() {
     changed(); // "Bugün" ve "gecikmiş" grupları yeni güne göre.
     host.dayChanged();
   }
-  checkReminders();
+  reminders.check();
 }
 
 // ---------- Kurulum ----------
@@ -507,7 +466,16 @@ export function initTasks(pane: HTMLElement, tasksHost: TasksHost) {
   host = tasksHost;
   const view = createPane(pane);
   window.api.onVaultChanged((paths) => void fetchTasks(paths.includes('') ? null : paths));
-  window.api.onOpenTask((t) => void openTask(t));
+  window.api.onOpenTask((t) => (reminders.opened(t), void openTask(t)));
+  reminders = initReminders({
+    popout: host.popout,
+    vaultRoot: () => (loaded ? host.vaultRoot() : null),
+    tasks: allTasks,
+    open: openTask,
+    complete: toggle,
+    edit: (t, patch) => editTask(t, (line) => [updateTaskLine(line, patch)]),
+    show: host.show,
+  });
   setInterval(tick, 15000);
   return {
     /** Kasa açıldı ya da değişti. */
@@ -516,13 +484,13 @@ export function initTasks(pane: HTMLElement, tasksHost: TasksHost) {
       store.clear();
       loaded = false;
       changed();
-      document.querySelectorAll('.toast.reminder').forEach((el) => el.remove());
+      reminders.vaultOpened();
       return fetchTasks(null);
     },
     /** Panel öne geldi. */
     shown: view.shown,
     /** Ayarlar değişti (şablon klasörü listeyi etkiler). */
-    prefsChanged: () => changed(),
+    prefsChanged: () => (reminders.configure(), changed()),
     /** Panelde ya da blokta bekleyen yazmalar bitsin (kasa değişmeden önce). */
     settled: () => edits,
   };

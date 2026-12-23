@@ -6,7 +6,8 @@ import { createSamplePlugin, listPlugins, PLUGIN_DIR, readPluginFile } from '../
 import { listSnippets, SNIPPET_DIR } from '../../shared/core/snippets.js';
 import { TRASH_DIR, VaultCore } from '../../shared/core/vault.js';
 import { exportVault, importVault } from '../../shared/core/zip.js';
-import { L } from '../../shared/i18n.js';
+import { L, lang } from '../../shared/i18n.js';
+import { createDeviceReminders } from '../../shared/reminders.js';
 import type { Api, DataFile, ReplaceNote, TableRow, VaultInfo } from '../types';
 import { confirmDialog, h, openModal, promptText, toast } from '../ui';
 import { setUrlMappers } from '../vault-url';
@@ -316,6 +317,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     },
     async closeWindow() {},
     ...mobileImporter(need, rescan),
+    deviceReminders: platform.notifications && createDeviceReminders(platform.notifications, { storage: localStorage, language: lang }),
     onVaultChanged(cb) {
       changeListeners.add(cb);
       return () => changeListeners.delete(cb);

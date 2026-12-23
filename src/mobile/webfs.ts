@@ -107,6 +107,8 @@ async function openVault(name: string): Promise<OpenedVault> {
 export function webPlatform(): Platform {
   return {
     native: false,
+    // Tarayıcıda kapalıyken de gelen bildirim yoktur; uçtan uca sınama (mobile/test) buraya sahtesini koyar.
+    notifications: (window as { defterTestNotifications?: Platform['notifications'] }).defterTestNotifications,
     storageNote: L('Notlar bu tarayıcının yerel deposunda (IndexedDB) durur; tarayıcı verileri silinirse kaybolur. Yedek için kasayı zip olarak dışa aktar.'),
     async listVaults() {
       const rows = (await req((await db()).transaction(VAULTS).objectStore(VAULTS).getAll())) as { name: string }[];

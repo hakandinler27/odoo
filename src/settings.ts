@@ -15,6 +15,7 @@ import {
 } from '../shared/hotkeys.js';
 import { syncSection } from './gitsync';
 import { icon } from './icons';
+import { reminderSettings } from './reminders';
 import './styles/settings.css';
 import type { SnippetInfo } from './types';
 import { h, openModal, toast } from './ui';
@@ -54,6 +55,9 @@ export interface Prefs {
   dailyFormat: string;
   /** Görev hatırlatmaları (⏰) bildirilsin mi. */
   reminders: boolean;
+  /** Masaüstü: pencere kapanınca hatırlatmalar için arka planda çalışsın; oturum açılınca gizli başlasın. */
+  background: boolean;
+  startup: boolean;
   /** Takvimde hafta numaraları. */
   weekNumbers: boolean;
   /** Komut kimliği -> kısayol; boş metin "kısayol kaldırıldı" demektir. */
@@ -86,6 +90,8 @@ export const DEFAULTS: Prefs = {
   dailyDir: 'Günlük', // i18n-ignore
   dailyFormat: 'YYYY-MM-DD',
   reminders: true,
+  background: true,
+  startup: false,
   weekNumbers: false,
   hotkeys: {},
 };
@@ -174,6 +180,8 @@ function sanitize(raw: Partial<Record<keyof Prefs, unknown>>): Prefs {
     dailyDir: cleanDir(raw.dailyDir) ?? d.dailyDir,
     dailyFormat: cleanDateFormat(raw.dailyFormat) ?? d.dailyFormat,
     reminders: typeof raw.reminders === 'boolean' ? raw.reminders : d.reminders,
+    background: typeof raw.background === 'boolean' ? raw.background : d.background,
+    startup: typeof raw.startup === 'boolean' ? raw.startup : d.startup,
     weekNumbers: typeof raw.weekNumbers === 'boolean' ? raw.weekNumbers : d.weekNumbers,
     hotkeys,
   };
@@ -569,10 +577,10 @@ function editorSection(redraw: () => void): HTMLElement[] {
       () => L`Bugün: ${current.dailyDir}/${dailyName()}.md`,
     ),
     setting(L('Takvimde hafta numaraları'), L('Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.'), toggle('weekNumbers', L('Takvimde hafta numaraları'))),
-    setting(L('Görev hatırlatmaları'), L('⏰ tarihi gelen görevler, uygulama açıkken bildirilir.'), toggle('reminders', L('Görev hatırlatmaları'))),
+    ...reminderSettings(setting, toggle),
     resetButton(L('Editör ayarlarını varsayılana döndür'), () => {
-      const { defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers } = DEFAULTS;
-      update({ defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, weekNumbers });
+      const { defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, background, startup, weekNumbers } = DEFAULTS;
+      update({ defaultMode, spellcheck, pasteMarkdown, lineNumbers, slashMenu, blockHandle, selectionToolbar, focusMode, typewriter, autosaveDelay, lockMinutes, attachmentDir, templateDir, dailyDir, dailyFormat, reminders, background, startup, weekNumbers });
       redraw();
     }),
   ];

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerMonitor, protocol, session, shell, Tray } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,7 +8,9 @@ import { listSnippets, snippetDir } from './snippets.js';
 import { readData, writeData } from './data.js';
 import { isStreamedPath } from '../shared/media.js';
 import { serveFile } from './serve.js';
-import { initUpdater } from './updater.js';
+import { initBackground } from './background.js';
+import { initReminders, openState } from './reminders.js';
+import { initUpdater, install as installUpdate, updateReady } from './updater.js';
 import { registerGitSyncIpc } from './gitsync.js';
 import { registerSiteIpc } from './site.js';
 import { initClipProtocol, registerClipIpc } from './clipper.js';
@@ -35,8 +37,11 @@ let win = null;
 const popouts = new Set();
 /** @type {Vault | null} */
 let vault = null;
-/** Gösterilen görev bildirimleri. @type {Set<Notification>} */
-const taskNotes = new Set();
+/** Hatırlatmalar (electron/reminders.js) ve arka planda çalışma (electron/background.js); uygulama hazır olunca kurulur. */
+/** @type {ReturnType<typeof initReminders> | null} */
+let reminders = null;
+/** @type {ReturnType<typeof initBackground> | null} */
+let background = null;
 /** En son dışa aktarılan PDF'in yolu ("Aç" düğmesi için). */
 let lastExport = null;
 
@@ -63,6 +68,7 @@ async function openVault(root) {
   vault = await new Vault(root).open();
   // Değişiklikler bütün pencerelere duyurulur: bir pencerede kaydedilen not ötekinde yenilenir.
   vault.on('changed', (paths) => broadcast('vault:changed', paths));
+  reminders?.vaultOpened(vault);
   return vaultInfo();
 }
 
@@ -144,26 +150,8 @@ function registerIpc() {
   handle('index:search', (q) => requireVault().index.search(String(q)));
   // Tablo görünümü (```tablo): satırlar indeksten gelir; hücre düzenleme tek bir frontmatter anahtarını yazar.
   handle('index:table', (q, counts) => requireVault().tableRows(String(q ?? ''), { counts: !!counts }));
-  // Görevler (src/tasks.ts): kasadaki `- [ ]` satırları ve zamanı gelen hatırlatmaların masaüstü bildirimi.
+  // Görevler (src/tasks.ts): kasadaki `- [ ]` satırları.
   handle('index:tasks', (paths) => requireVault().index.tasks(Array.isArray(paths) ? paths.map(String) : null));
-  handleFrom('task:notify', (from, task) => {
-    if (!Notification.isSupported()) return false;
-    const n = new Notification({ title: String(task?.title ?? '').slice(0, 200), body: String(task?.body ?? '').slice(0, 300) });
-    taskNotes.add(n); // Gösterilirken çöp toplayıcı almasın; yoksa tıklama olayı gelmez.
-    const drop = () => taskNotes.delete(n);
-    n.on('close', drop);
-    n.on('failed', drop);
-    n.on('click', () => {
-      drop();
-      if (!from || from.isDestroyed()) return;
-      if (from.isMinimized()) from.restore();
-      from.show();
-      from.focus();
-      if (task?.path) from.webContents.send('task:open', { path: String(task.path), line: Number(task.line) || 0, raw: String(task.raw ?? '') });
-    });
-    n.show();
-    return true;
-  });
   handle('note:setProperty', (rel, key, value) => requireVault().setProperty(String(rel), String(key), value));
   // Bul ve değiştir: önizleme yalnız okur; uygulama eşleşmeleri güncel içerikten yeniden hesaplar.
   handle('replace:preview', (q, replacement, caseSensitive) => {
@@ -240,6 +228,7 @@ function registerIpc() {
     if (validLang(next) === lang()) return;
     setLang(next);
     Menu.setApplicationMenu(buildMenu());
+    background?.refresh();
     await writeConfig({ language: lang() });
   });
   handle('shell:openExternal', (url) => {
@@ -325,8 +314,35 @@ function buildMenu() {
   ]);
 }
 
-/** popout verilirse (kasaya göre dosya yolu) ek pencere, verilmezse ana pencere açılır. */
-function createWindow(popout = null) {
+/** Ana pencereyi öne getirir (gizliyse gösterir, yoksa açar). */
+function showWindow() {
+  const w = win && !win.isDestroyed() ? win : createWindow();
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+  return w;
+}
+
+/**
+ * Hatırlatmalar ve arka planda çalışma. Arka plan yalnız Windows'ta vardır; DEFTER_TEST_BACKGROUND başka sistemlerde uçtan
+ * uca sınama içindir ve paketlenmiş uygulamada okunmaz.
+ */
+function initBackgroundWork() {
+  const state = openState(path.join(app.getPath('userData'), 'reminders.json'));
+  const common = { ipcMain, state, getWindow: () => win, showWindow };
+  reminders = initReminders({ ...common, Notification, powerMonitor, shell, getVault: () => vault, changed: () => background?.refresh() });
+  const supported = process.platform === 'win32' || (!app.isPackaged && !!process.env.DEFTER_TEST_BACKGROUND);
+  background = initBackground({
+    ...common, app, Menu, Tray, dialog, supported, closePopouts,
+    send: reminders.send,
+    flush: () => reminders?.timer.flush(),
+    update: { ready: updateReady, install: installUpdate },
+  });
+  ipcMain.handle('background:supported', () => supported);
+}
+
+/** popout verilirse (kasaya göre dosya yolu) ek pencere, verilmezse ana pencere açılır; hidden: gösterilmeden. */
+function createWindow(popout = null, { hidden = false } = {}) {
   const isPopout = popout != null;
   const w = new BrowserWindow({
     width: isPopout ? 860 : 1280,
@@ -335,6 +351,7 @@ function createWindow(popout = null) {
     minHeight: isPopout ? 320 : 480,
     backgroundColor: '#1e1f22',
     title: 'Defter',
+    show: !hidden,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(here, 'preload.cjs'),
@@ -355,6 +372,8 @@ function createWindow(popout = null) {
     w.on('closed', () => popouts.delete(w));
   } else {
     win = w;
+    reminders?.attach(w);
+    background?.attach(w);
     // Ana pencere kapanınca ek pencereler de kapanır (uygulama tek pencereymiş gibi kapanır).
     w.on('closed', () => {
       win = null;
@@ -375,12 +394,7 @@ if (process.platform === 'win32') app.setAppUserModelId('local.defter.app');
 // defter:// bağlantıları ve tek kopya kilidi (electron/clipper.js). İkinci kopya pencere açmadan kapanır.
 const primary = initClipProtocol({
   app,
-  focusWindow() {
-    if (win?.isMinimized()) win.restore();
-    win?.show();
-    win?.focus();
-    return win;
-  },
+  focusWindow: () => (win ? showWindow() : null), // Uygulama henüz açılıyorsa pencere zaten gelecek.
 });
 
 app.whenReady().then(async () => {
@@ -390,17 +404,19 @@ app.whenReady().then(async () => {
   setSpellcheck(session.defaultSession, false); // Arayüz ayara göre açar; kapalıyken sözlük indirilmez.
   registerProtocol();
   Menu.setApplicationMenu(buildMenu());
+  initBackgroundWork();
   const initial = process.env.DEFTER_VAULT || (await readConfig()).vaultPath;
   if (initial) await openVault(initial).catch(() => {});
-  createWindow();
+  createWindow(null, { hidden: background?.startHidden() });
   // Güncelleme: sürüm bilgisi her yerde; denetim yalnız kurulu Windows uygulamasında (electron/updater.js).
-  void initUpdater({ broadcast, readConfig, writeConfig, beforeInstall: closePopouts }).catch(() => {});
+  void initUpdater({ broadcast, readConfig, writeConfig, beforeInstall: closePopouts, onReady: () => void background?.installHidden() }).catch(() => {});
   app.on('activate', () => {
     if (!win) createWindow();
   });
 });
 
 app.on('window-all-closed', async () => {
+  reminders?.timer.stop();
   await vault?.close();
   if (process.platform !== 'darwin') app.quit();
 });

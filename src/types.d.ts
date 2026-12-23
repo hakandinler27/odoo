@@ -188,10 +188,26 @@ export interface Api {
   tableRows(query: string, counts?: boolean): Promise<TableRow[]>;
   /** Kasadaki görevler, not not (yalnız görevi olanlar). paths: yalnız bu notlar / klasörler; null: hepsi. */
   tasks(paths: string[] | null): Promise<{ path: string; tasks: Omit<Task, 'path'>[] }[]>;
-  /** Hatırlatmayı masaüstü bildirimi olarak gösterir; gösterilemiyorsa false (mobilde yoktur). */
-  notifyTask(task: { title: string; body: string; path: string; line: number; raw: string }): Promise<boolean>;
   /** Görev bildirimine tıklandı. */
   onOpenTask(cb: (task: { path: string; line: number; raw: string }) => void): () => void;
+  // Hatırlatmalar: masaüstünde ana süreç bildirir (electron/reminders.js), telefonda işletim sistemine kurulur
+  // (deviceReminders; shared/reminders.js). İkisi de yoksa (tarayıcıda deneme) yalnız uygulama içi kart gösterilir.
+  remindersConfigure?(settings: { reminders: boolean; background: boolean; startup: boolean; templateDir: string }): Promise<void>;
+  /** Arayüz hazır: bekleyen kartlar ve komutlar gelsin. */
+  remindersReady?(): Promise<void>;
+  onRemindersDue?(cb: (due: Task[]) => void): () => void;
+  /** Birkaç saniye sonra gerçek bir bildirim gösterir. */
+  testReminder?(): Promise<{ ok: boolean; hint: string }>;
+  openNotificationSettings?(): Promise<void>;
+  /** Pencere kapanınca arka planda çalışma bu sistemde var mı. */
+  backgroundSupported?(): Promise<boolean>;
+  /** Tepsi menüsü ve bildirimlerden gelen komut. */
+  onAppCommand?(cb: (command: 'daily' | 'new' | 'tasks') => void): () => void;
+  /** Pencere gizlenecek: kaydet, şifreli notları kilitle, windowSettled ile yanıtla. */
+  onHide?(cb: (req: { id: number; backgroundOff?: boolean }) => void): () => void;
+  /** id 0: çıkıştan vazgeçildi. */
+  windowSettled?(id: number, ok: boolean): Promise<void>;
+  deviceReminders?: DeviceReminders;
   /** Notun frontmatter'ında tek bir özelliği yazar; null siler. */
   setProperty(path: string, key: string, value: PropValue): Promise<void>;
   /** Bul ve değiştir önizlemesi. reason doluysa bu sorguyla değiştirme yapılamaz. */
@@ -290,6 +306,17 @@ export interface Api {
   /** Birleştirme bitti: değişen notlar yeniden okunur, düzenleme açılır. */
   onGitMerged(cb: (req: { id: number; files: string[] }) => void): () => void;
   onGitState(cb: (state: { busy: boolean }) => void): () => void;
+}
+/** Telefonun bildirimleri (shared/reminders.js: createDeviceReminders). */
+export interface DeviceReminders {
+  sync(tasks: Task[], opts: { root: string; on: boolean }): Promise<void>;
+  cards(tasks: Task[], due: Task[], opts: { root: string; visibleSince: number }): Promise<Task[]>;
+  onAction(cb: (e: { action: 'open' | 'done'; root: string; path: string; line: number; raw: string }) => void): void;
+  onReceived(cb: () => void): void;
+  status(): Promise<{ permission: 'granted' | 'denied' | 'prompt'; exact: boolean; muted: boolean }>;
+  request(): Promise<'granted' | 'denied' | 'prompt'>;
+  openExact(): Promise<unknown>;
+  test(item: { delay: number; title: string; body: string; exact: boolean }): Promise<unknown>;
 }
 export type GitChoice = 'mine' | 'theirs' | 'both';
 export interface GitConflict {

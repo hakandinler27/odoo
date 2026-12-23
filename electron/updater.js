@@ -11,7 +11,7 @@ let status = IDLE;
 let updater = null;
 let loading = null;
 let auto = true;
-/** @type {{ broadcast: Function, readConfig: Function, writeConfig: Function, beforeInstall?: Function } | null} */
+/** @type {{ broadcast: Function, readConfig: Function, writeConfig: Function, beforeInstall?: Function, onReady?: Function } | null} */
 let host = null;
 
 function dispatch(event) {
@@ -44,7 +44,10 @@ async function load() {
     });
     u.on('update-not-available', (info) => dispatch({ type: 'not-available', info }));
     u.on('download-progress', (info) => dispatch({ type: 'progress', info }));
-    u.on('update-downloaded', (info) => dispatch({ type: 'downloaded', info }));
+    u.on('update-downloaded', (info) => {
+      dispatch({ type: 'downloaded', info });
+      host?.onReady?.();
+    });
     u.on('error', (error) => dispatch({ type: 'error', error }));
     updater = u;
     return u;
@@ -80,7 +83,10 @@ const download = () =>
         return u.downloadUpdate();
       });
 
-async function install() {
+/** Pencere gizliyken indirilen sürümü electron/background.js kurar. */
+export const updateReady = () => supported && status.state === 'ready';
+
+export async function install() {
   if (!supported || status.state !== 'ready' || !updater) return false;
   try {
     await host?.beforeInstall?.(); // Ek pencereler kaydedip kapansın.
@@ -96,7 +102,7 @@ const info = () => ({ version: app.getVersion(), supported, auto, status });
 
 /**
  * IPC işleyicilerini kurar ve (destekleniyorsa) zamanlanmış denetimi başlatır.
- * @param {{ broadcast: Function, readConfig: Function, writeConfig: Function, beforeInstall?: Function }} appHost
+ * @param {{ broadcast: Function, readConfig: Function, writeConfig: Function, beforeInstall?: Function, onReady?: Function }} appHost
  */
 export async function initUpdater(appHost) {
   host = appHost;

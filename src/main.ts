@@ -66,6 +66,7 @@ import { createSlides } from './slides';
 import { createTreeTools } from './tree-tools';
 import { createWorkspaces, type SavedLayout, type SavedNode } from './workspaces';
 import type { LineHit, MentionHit, PluginInfo, Snapshot, TreeNode, VaultInfo } from './types';
+import { initBackground, remindersReady } from './reminders';
 import { initUpdate, updateCommands } from './update';
 import { initGitSync, syncNow, syncVaultOpened } from './gitsync';
 import { autosave, commandForKey, dailyName, initSettings, keyHint, keysOf, loadSnippets, openSettings, prefs, setPrefs } from './settings';
@@ -1418,7 +1419,7 @@ function holdForSealed(e: BeforeUnloadEvent) {
   e.preventDefault();
   const again = Date.now() - reloadKey < 2000 ? () => location.reload() : () => window.close();
   void save().then(async () => {
-    if (locked.pending() && !(await confirmDialog(L('Şifreli nottaki son değişiklikler kaydedilemedi. Yine de kapatılsın mı?'), L('Kaydetmeden kapat')))) return;
+    if (locked.pending() && !(await confirmDialog(L('Şifreli nottaki son değişiklikler kaydedilemedi. Yine de kapatılsın mı?'), L('Kaydetmeden kapat')))) return void api.windowSettled?.(0, false);
     leaving = true;
     again();
   });
@@ -2701,6 +2702,18 @@ initGitSync({ popout: !!POPOUT, vaultRoot: () => vault?.root ?? null, save, relo
 api.onDataChanged((name) => void (name === 'cards.json' ? cards.reload() : name === 'bookmarks.json' ? bookmarks.load() : workspaces.load()));
 // Ana süreç bu (ek) pencereyi kapatmak istiyor: önce kaydet.
 api.onFlush(() => void save().finally(() => api.closeWindow()));
+// Tepsi menüsü ve bildirimler; pencere arka plana çekilirken kaydetme ve kilitleme (src/reminders.ts).
+if (!POPOUT) {
+  initBackground({
+    commands: { daily: () => dailyNote(), new: () => newNote(''), tasks: () => showTasks() },
+    async settle() {
+      const locks = await locked.lockAll();
+      await save();
+      await tasks.settled();
+      return locks;
+    },
+  });
+}
 // Tema öteki pencerede değişti.
 window.addEventListener('storage', (e) => e.key === 'theme' && (applyTheme(), rerender()));
 
@@ -2762,6 +2775,7 @@ async function start(info: VaultInfo | null) {
   // Önceki oturumun bölmelerini ve sekmelerini geri yükle.
   await restoreLayout(saved);
   void clipper.check(); // Bekleyen defter://clip isteği
+  if (!POPOUT) remindersReady(); // Bekleyen hatırlatma kartları, bildirim ve tepsi komutları
 }
 
 /** Bütün bölmeleri söküp ağacı verilen kökle değiştirir. */

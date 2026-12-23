@@ -7,6 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { L } from '../../shared/i18n.js';
+import { capacitorNotifications } from './notifications';
 import type { OpenedVault, Platform, VaultFs } from '../../src/mobile/platform';
 
 const DIR = Directory.Data;
@@ -111,6 +112,7 @@ export function capacitorPlatform(): Platform {
   const root = capacitorFs(VAULTS);
   return {
     native: true,
+    notifications: capacitorNotifications(),
     storageNote:
       L('Notlar bu cihazda, uygulamanın kendi deposunda durur: başka uygulamalar göremez ve uygulama kaldırılırsa silinir. Yedeklemek ya da bilgisayara almak için kasayı zip olarak dışa aktar.'),
     async listVaults() {

@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
     // Arayüz https://localhost kökeninden sunulur; kasa dosyaları aynı kökenin _capacitor_file_ yolundan gelir.
     allowMixedContent: false,
   },
+  plugins: {
+    // res/drawable/ic_stat_defter.xml: durum çubuğu simgesi (tek renk olmalı).
+    LocalNotifications: { smallIcon: 'ic_stat_defter', iconColor: '#6A56E8' },
+  },
 };
 
 export default config;

@@ -105,7 +105,6 @@ export default {
   'Takvimde hafta numaraları': 'Week numbers in calendar',
   'Sağ paneldeki takvimin soluna ISO hafta numaralarını ekler.': 'Adds ISO week numbers to the left of the calendar in the right panel.',
   'Görev hatırlatmaları': 'Task reminders',
-  '⏰ tarihi gelen görevler, uygulama açıkken bildirilir.': 'Notifies you about tasks whose ⏰ date has come while the app is open.',
   'Editör ayarlarını varsayılana döndür': 'Reset editor settings to defaults',
   'Komut ya da kısayol ara…': 'Search commands or hotkeys…',
   'Kısayollarda ara': 'Search hotkeys',

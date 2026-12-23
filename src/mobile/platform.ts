@@ -1,6 +1,8 @@
 // Mobil kabuğun altındaki ortam: dosyaların nerede durduğu ve işletim sistemine ait işler.
 // İki uyarlaması vardır: mobile/src/capacitor.ts (Android, Capacitor) ve ./webfs.ts (düz tarayıcı; IndexedDB).
 
+import type { NotificationPort } from '../../shared/reminders.js';
+
 /** Kasa köküne bağlı dosya sistemi (shared/core/fs.js içindeki VaultFs). */
 export interface VaultFs {
   readText(path: string): Promise<string>;
@@ -47,4 +49,6 @@ export interface Platform {
   onPause(cb: () => void): void;
   /** Android geri tuşu: işleyici true dönerse olay tüketilmiştir, dönmezse uygulama arka plana alınır. */
   onBack?(handler: () => boolean): void;
+  /** İşletim sistemine kurulan bildirimler (hatırlatmalar); yoksa hatırlatmalar yalnız uygulama içi karttır. */
+  notifications?: NotificationPort;
 }

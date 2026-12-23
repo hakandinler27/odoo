@@ -44,7 +44,7 @@ Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterebili
 Kurulu Windows uygulaması kendini günceller. Açılıştan birkaç saniye sonra ve ardından dört saatte
 bir, bu deponun **herkese açık GitHub sürümlerine** (`releases/latest` içindeki `latest.yml`) bakar;
 güncelleme için başka bir sunucuya bağlanmaz, notlarından hiçbir şey göndermez. Yeni sürüm varsa arka planda indirir,
-bildirim gösterir ("Şimdi yeniden başlat") ve uygulama kapanırken sessizce kurar. **Ayarlar →
+bildirim gösterir ("Şimdi yeniden başlat") ve uygulama kapanırken ya da pencere arka plana çekilince sessizce kurar. **Ayarlar →
 Hakkında / Güncelleme** bölümünde geçerli sürüm, "Güncellemeleri denetle" düğmesi ve
 "Güncellemeleri kendiliğinden indir" anahtarı vardır (kapalıysa yalnızca haber verilir, indirme
 elle başlatılır). Komut paletinde de "Güncellemeleri denetle" bulunur. Bağlantı yokken ya da henüz
@@ -233,6 +233,8 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   tarihsiz, tamamlanan; metin, etiket ve klasör süzgeci. Son tarih, öncelik, tekrar ve hatırlatma satıra
   Obsidian Tasks'ın emoji söz dizimiyle yazılır; ` ```görevler ` bloğu süzülmüş listeyi nota gömer.
   Ayrıntılar aşağıda, “Görevler ve takvim” bölümünde.
+- **Hatırlatmalar:** ⏰ zamanı gelen görev, pencere ya da uygulama kapalıyken de Windows'ta ve Android'de sistem
+  bildirimi olarak gelir; karttan tamamlanır ya da ertelenir.
 - **Takvim:** sağ panelde ay görünümü; günlük notu olan günlerde nokta, görevi olan günlerde halka vardır.
   Güne tıklayınca o günün notu açılır, yoksa oluşturulur.
 - Dosyalar dışarıdan değişirse (başka editör, eşitleme) uygulama kendini günceller
@@ -338,9 +340,30 @@ Bütün satırlar isteğe bağlıdır: `başlık:`, `ara:` (arama söz dizimi), 
 `bu hafta`, `7 gün`), `öncelik:` (en az), `grupla:` (`tarih`, `not`, `yok`), `sırala:` (`tarih`, `öncelik`, `not`),
 `limit:`.
 
-**Hatırlatmalar** yalnız uygulama açıkken bildirilir: masaüstü bildirimi ve pencerenin köşesinde kapatılana
-kadar duran bir kart. Kapalıyken kaçanlar (en çok bir haftalık) sonraki açılışta bir kez gösterilir.
-Ayarlar → Editör → “Görev hatırlatmaları” ile kapatılır.
+### Hatırlatmalar
+
+⏰ zamanı gelen görev, uygulama açık olmasa da sistem bildirimi olarak gelir. Bildirime tıklamak notu görevin satırında
+açar. Uygulamanın köşesindeki kartta **Aç**, **Tamamla**, **Ertele** (10 dakika, 1 saat, yarın 09:00) ve **Kapat**
+vardır; ertelemek satırdaki ⏰ değerini değiştirir, bu yüzden eşitlenen öteki cihazda da geçerlidir. Tekrarlayan
+görevlerde erteleme yoktur (sonraki tekrarların saati kayardı). Şifreli notlardaki görevler bildirilmez. Notları
+eşitliyorsan hatırlatma iki cihazda da gelir. Ayarlar → Editör → “Test bildirimi gönder” birkaç saniye sonra gerçek bir
+bildirim gösterir, gösterilemiyorsa nereye bakılacağını söyler.
+
+**Bilgisayarda (Windows):** pencere kapatılınca Defter kapanmaz, saatin yanındaki simgeye çekilir (kapanıştaki gibi
+kaydeder ve şifreli notları kilitler). Simgeye tıklamak pencereyi açar; sağ tık menüsünde bugünün notu, yeni not ve **Çık**
+vardır. İlk seferinde ne olduğunu anlatan bir pencere çıkar. Bu davranış varsayılan olarak açıktır, çünkü kapalıyken
+hatırlatmalar hiç gelmez; Ayarlar → Editör → “Pencere kapanınca arka planda çalış” ile kapatılır, hatırlatmalar
+kapatılınca da kendiliğinden kapanır. “Windows ile birlikte başlat” (varsayılan kapalı) bilgisayar açılınca uygulamayı
+penceresiz başlatır. Defter penceresi öndeyken ve bilgisayar başındaysan yalnız kart gösterilir. Bilgisayar uykudayken ya
+da Defter çalışmazken kaçanlar (en çok bir haftalık) sonra bir kez bildirilir. Arka plandayken inen güncelleme
+kendiliğinden kurulur ve Defter yine simge olarak açılır.
+
+**Telefonda (Android):** hatırlatmalar işletim sistemine kurulur; uygulama kapalıyken ve telefon yeniden başlatıldıktan
+sonra da gelir, saat dilimi değişince yeni saate taşınır. Bildirim izni ilk hatırlatma eklenince istenir. Bildirimdeki
+**Tamamla** uygulamayı açıp görevi tamamlar. Yalnız açık olan kasanın en yakın 200 hatırlatması kuruludur; başka cihazda
+eklenen hatırlatma, telefondaki uygulama açılıp not telefona gelince kurulur. Bildirimler gecikiyorsa ya da gelmiyorsa
+telefonun pil ayarlarında Defter'i “kısıtlanmamış” yap (Samsung, Xiaomi gibi markalar arka plandaki uygulamaları
+durdurabilir); uygulamayı sistem ayarlarından “zorla durdurmak” yeniden açılana kadar bütün bildirimleri siler.
 
 **Takvim** (sağ panel): dolu nokta günlük notu, halka o güne düşen açık görevi gösterir (gecikmişse kırmızı).
 Ctrl+tık yeni sekmede açar; klavyeyle oklar ve Page Up / Page Down gezer. Komut paletindeki “Önceki / Sonraki
@@ -726,7 +749,7 @@ Not oluşturma/düzenleme (canlı önizleme, kaynak, okuma), wikilink'ler ve tam
 bağlantılar, etiketler, arama, hızlı geçiş, komut paleti, yer imleri, günlük not, şablonlar,
 yeniden adlandırınca bağlantıların güncellenmesi, dosya kurtarma (eski sürümler), graf (tek
 parmakla sürükleme, iki parmakla yakınlaştırma), canvas (iki parmakla kaydırma/yakınlaştırma),
-veritabanı görünümü, kart tekrarı, sunum, görevler ve takvim (hatırlatmalar yalnız uygulama açıkken, uygulama içi kart olarak), ayarlar ve temalar, CSS parçacıkları, gömülü görseller/PDF/ses/video.
+veritabanı görünümü, kart tekrarı, sunum, görevler ve takvim (hatırlatmalar sistem bildirimi olarak), ayarlar ve temalar, CSS parçacıkları, gömülü görseller/PDF/ses/video.
 
 Dokunmatik düzen: tek sütun; dosya ağacı ve sağ panel kenardan kaydırılarak ya da üst çubuktaki
 düğmelerle açılan çekmecelerdir; sekmeler üstteki sayaç düğmesinden açılan listeden değiştirilir;
@@ -823,7 +846,11 @@ src/tableview.ts       Veritabanı görünümü
 src/table-board.ts, table-calendar.ts, table-timeline.ts, table-drag.ts  Pano, takvim, zaman ve sürükleme
 shared/tasks.js        Görevler: satır ayrıştırma, tekrar kuralları, süzme, gruplama, hatırlatma zamanı
 shared/daily.js        Günlük not adı <-> tarih, takvim ızgarası
-src/tasks.ts           Görevler paneli, ```görevler bloğu, hatırlatmalar
+src/tasks.ts           Görevler paneli, ```görevler bloğu
+shared/reminders.js    Hatırlatmalar: masaüstü zamanlayıcısı, telefona kurulacak bildirimlerin farkı, erteleme
+electron/reminders.js  Masaüstü bildirimleri (ana süreç), deneme bildirimi, hatırlatma durumu (userData/reminders.json)
+electron/background.js Bildirim alanı simgesi, pencereyi gizleme, Windows ile başlatma
+src/reminders.ts       Hatırlatma kartı, telefon izinleri, hatırlatma ayarları
 src/task-edit.ts       Görev satırını tamamlama ve düzenleme penceresi, rozetler
 src/calendar.ts        Sağ paneldeki takvim
 shared/crypt.js        Şifreli not dosyasının biçimi, şifreleme ve çözme (WebCrypto)

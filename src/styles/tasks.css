@@ -82,12 +82,17 @@ a.tk-note:hover { text-decoration: underline; }
 }
 
 /* Hatırlatma kartı */
-.toast.reminder { width: 300px; }
+.toast.reminder { width: 320px; max-width: calc(100vw - 32px); }
 .reminder-title { font-weight: 600; overflow-wrap: anywhere; }
 .reminder-body { color: var(--muted); font-size: 12.5px; }
-.reminder-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.reminder-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 6px; }
 .reminder-actions button { font-size: 12.5px; padding: 3px 9px; }
 .reminder-actions button:first-child { color: var(--accent); font-weight: 600; }
+
+/* Ayarlar: izin ve deneme düğmeleri */
+.setting .control :is(.reminder-test, .reminder-system) { border: 1px solid var(--border); padding: 5px 12px; }
+
+html.mobile .reminder-actions button { font-size: 14px; padding: 8px 11px; }
 
 html.mobile .tk-row { padding: 9px 8px; }
 html.mobile .tk-row input[type='checkbox'] { width: 20px; height: 20px; margin-top: 0; }
