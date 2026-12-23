@@ -1,36 +1,38 @@
 // Eğik çizgi (`/`) menüsünün yan etkisiz mantığı: komut listesi, menünün ne zaman açılacağı, süzme ve
 // seçilen komutun satıra uygulanması. Arayüz tarafı src/slash.ts içindedir.
+// i18n-ignore-file: eş adlar iki dilde de aranır; görünen adlar L ile alınır.
+import { L } from './i18n.js';
 import { fold } from './links.js';
 
 /**
  * @typedef {{ id: string, label: string, aliases: string[], hint: string, icon: string, inline?: boolean }} SlashCommand
- *   inline: imlecin olduğu yere metin ekler (alıntı satırında da kullanılabilir), hint: menüde sağda gösterilen yazım
+ *   label: arayüz dilinde görünen ad (Türkçesi de eş adlardadır), inline: imlecin olduğu yere metin ekler (alıntı satırında da kullanılabilir), hint: menüde sağda gösterilen yazım
  */
 
 /** @type {SlashCommand[]} */
 export const SLASH_COMMANDS = [
-  { id: 'h1', label: 'Başlık 1', aliases: ['heading 1', 'h1', 'title'], hint: '#', icon: 'h1' },
-  { id: 'h2', label: 'Başlık 2', aliases: ['heading 2', 'h2'], hint: '##', icon: 'h2' },
-  { id: 'h3', label: 'Başlık 3', aliases: ['heading 3', 'h3'], hint: '###', icon: 'h3' },
-  { id: 'h4', label: 'Başlık 4', aliases: ['heading 4', 'h4'], hint: '####', icon: 'h4' },
-  { id: 'bullet', label: 'Madde listesi', aliases: ['bulleted list', 'unordered list', 'ul', 'liste'], hint: '-', icon: 'bullet' },
-  { id: 'ordered', label: 'Numaralı liste', aliases: ['numbered list', 'ordered list', 'ol', 'liste'], hint: '1.', icon: 'ordered' },
-  { id: 'task', label: 'Görev', aliases: ['task', 'todo', 'to-do', 'checkbox', 'yapılacak', 'onay kutusu'], hint: '- [ ]', icon: 'task' },
-  { id: 'table', label: 'Tablo', aliases: ['table', 'grid'], hint: '| |', icon: 'table' },
-  { id: 'callout', label: 'Bilgi kutusu', aliases: ['callout', 'info', 'note', 'not kutusu'], hint: '> [!note]', icon: 'callout' },
-  { id: 'callout-tip', label: 'İpucu kutusu', aliases: ['callout tip', 'hint'], hint: '> [!tip]', icon: 'callout' },
-  { id: 'callout-warning', label: 'Uyarı kutusu', aliases: ['callout warning', 'dikkat'], hint: '> [!warning]', icon: 'callout' },
-  { id: 'code', label: 'Kod bloğu', aliases: ['code', 'fence', 'snippet'], hint: '```', icon: 'code' },
-  { id: 'math', label: 'Matematik', aliases: ['math', 'equation', 'latex', 'formül', 'denklem'], hint: '$$', icon: 'math' },
-  { id: 'mermaid', label: 'Mermaid diyagramı', aliases: ['mermaid', 'diagram', 'flowchart', 'akış şeması'], hint: 'mermaid', icon: 'diagram' },
-  { id: 'divider', label: 'Ayırıcı çizgi', aliases: ['divider', 'horizontal rule', 'hr', 'separator', 'yatay çizgi'], hint: '---', icon: 'divider' },
-  { id: 'quote', label: 'Alıntı', aliases: ['quote', 'blockquote'], hint: '>', icon: 'quote' },
-  { id: 'link', label: 'Not bağlantısı', aliases: ['link to note', 'page link', 'wikilink', 'bağlantı'], hint: '[[ ]]', icon: 'link', inline: true },
-  { id: 'image', label: 'Görsel', aliases: ['image', 'picture', 'photo', 'resim', 'fotoğraf'], hint: 'dosya seç', icon: 'image', inline: true },
-  { id: 'date', label: 'Bugünün tarihi', aliases: ['date', 'today', 'tarih'], hint: '', icon: 'date', inline: true },
-  { id: 'time', label: 'Saat', aliases: ['time', 'now', 'şimdi'], hint: '', icon: 'time', inline: true },
-  { id: 'template', label: 'Şablon ekle', aliases: ['template'], hint: '', icon: 'template', inline: true },
-  { id: 'table-view', label: 'Tablo görünümü', aliases: ['table view', 'database', 'query', 'veritabanı', 'sorgu'], hint: '```tablo', icon: 'database' },
+  { id: 'h1', get label() { return L('Başlık 1'); }, aliases: ['Başlık 1', 'heading 1', 'h1', 'title'], hint: '#', icon: 'h1' },
+  { id: 'h2', get label() { return L('Başlık 2'); }, aliases: ['Başlık 2', 'heading 2', 'h2'], hint: '##', icon: 'h2' },
+  { id: 'h3', get label() { return L('Başlık 3'); }, aliases: ['Başlık 3', 'heading 3', 'h3'], hint: '###', icon: 'h3' },
+  { id: 'h4', get label() { return L('Başlık 4'); }, aliases: ['Başlık 4', 'heading 4', 'h4'], hint: '####', icon: 'h4' },
+  { id: 'bullet', get label() { return L('Madde listesi'); }, aliases: ['Madde listesi', 'bulleted list', 'unordered list', 'ul', 'liste'], hint: '-', icon: 'bullet' },
+  { id: 'ordered', get label() { return L('Numaralı liste'); }, aliases: ['Numaralı liste', 'numbered list', 'ordered list', 'ol', 'liste'], hint: '1.', icon: 'ordered' },
+  { id: 'task', get label() { return L('Görev'); }, aliases: ['Görev', 'task', 'todo', 'to-do', 'checkbox', 'yapılacak', 'onay kutusu'], hint: '- [ ]', icon: 'task' },
+  { id: 'table', get label() { return L('Tablo'); }, aliases: ['Tablo', 'table', 'grid'], hint: '| |', icon: 'table' },
+  { id: 'callout', get label() { return L('Bilgi kutusu'); }, aliases: ['Bilgi kutusu', 'callout', 'info', 'note', 'not kutusu'], hint: '> [!note]', icon: 'callout' },
+  { id: 'callout-tip', get label() { return L('İpucu kutusu'); }, aliases: ['İpucu kutusu', 'callout tip', 'tip callout', 'hint'], hint: '> [!tip]', icon: 'callout' },
+  { id: 'callout-warning', get label() { return L('Uyarı kutusu'); }, aliases: ['Uyarı kutusu', 'callout warning', 'warning callout', 'dikkat'], hint: '> [!warning]', icon: 'callout' },
+  { id: 'code', get label() { return L('Kod bloğu'); }, aliases: ['Kod bloğu', 'code', 'code block', 'fence', 'snippet'], hint: '```', icon: 'code' },
+  { id: 'math', get label() { return L('Matematik'); }, aliases: ['Matematik', 'math', 'equation', 'latex', 'formül', 'denklem'], hint: '$$', icon: 'math' },
+  { id: 'mermaid', get label() { return L('Mermaid diyagramı'); }, aliases: ['Mermaid diyagramı', 'mermaid', 'mermaid diagram', 'diagram', 'flowchart', 'akış şeması'], hint: 'mermaid', icon: 'diagram' },
+  { id: 'divider', get label() { return L('Ayırıcı çizgi'); }, aliases: ['Ayırıcı çizgi', 'divider', 'horizontal rule', 'hr', 'separator', 'yatay çizgi'], hint: '---', icon: 'divider' },
+  { id: 'quote', get label() { return L('Alıntı'); }, aliases: ['Alıntı', 'quote', 'blockquote'], hint: '>', icon: 'quote' },
+  { id: 'link', get label() { return L('Not bağlantısı'); }, aliases: ['Not bağlantısı', 'note link', 'link to note', 'page link', 'wikilink', 'bağlantı'], hint: '[[ ]]', icon: 'link', inline: true },
+  { id: 'image', get label() { return L('Görsel'); }, aliases: ['Görsel', 'image', 'picture', 'photo', 'resim', 'fotoğraf'], get hint() { return L('dosya seç'); }, icon: 'image', inline: true },
+  { id: 'date', get label() { return L('Bugünün tarihi'); }, aliases: ['Bugünün tarihi', 'date', 'today', 'tarih'], hint: '', icon: 'date', inline: true },
+  { id: 'time', get label() { return L('Saat'); }, aliases: ['Saat', 'time', 'now', 'şimdi'], hint: '', icon: 'time', inline: true },
+  { id: 'template', get label() { return L('Şablon ekle'); }, aliases: ['Şablon ekle', 'template', 'insert template'], hint: '', icon: 'template', inline: true },
+  { id: 'table-view', get label() { return L('Tablo görünümü'); }, aliases: ['Tablo görünümü', 'table view', 'database', 'query', 'veritabanı', 'sorgu'], hint: '```tablo', icon: 'database' },
 ];
 
 /** Aramada büyük/küçük harf ve Türkçe harfler fark etmez: "baslik" -> "Başlık". @param {string} s */
@@ -88,13 +90,13 @@ const MARKER_RE = /^(?:#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\](?:[ \t]+
 /** Blok gövdeleri; U+0001 imlecin yerini (iki tane ise seçimi) gösterir. @param {string} id @param {string} starter */
 function bodyOf(id, starter) {
   switch (id) {
-    case 'table': return ['| \u0001Başlık 1\u0001 | Başlık 2 |', '| --- | --- |', '|  |  |', '|  |  |'];
+    case 'table': return [`| \u0001${L('Başlık 1@@tablo')}\u0001 | ${L('Başlık 2@@tablo')} |`, '| --- | --- |', '|  |  |', '|  |  |'];
     case 'callout': return ['> [!note] \u0001'];
     case 'callout-tip': return ['> [!tip] \u0001'];
     case 'callout-warning': return ['> [!warning] \u0001'];
     case 'code': return ['```', '\u0001', '```'];
     case 'math': return ['$$', '\u0001', '$$'];
-    case 'mermaid': return ['```mermaid', 'flowchart TD', '  A[\u0001Başla\u0001] --> B[Bitir]', '```'];
+    case 'mermaid': return ['```mermaid', 'flowchart TD', `  A[\u0001${L('Başla@@diyagram')}\u0001] --> B[${L('Bitir@@diyagram')}]`, '```'];
     case 'divider': return ['---', '', '\u0001'];
     case 'table-view': return [...starter.replace(/\n+$/, '').split('\n'), '', '\u0001'];
     default: return null;

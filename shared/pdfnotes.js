@@ -1,4 +1,5 @@
 // PDF vurguları: konum biçimi (`#page=3&rect=…`) ve PDF'in yanındaki "belge (vurgular).md" notu.
+// i18n-ignore-file: buradaki Türkçe metinler dosya biçimidir; arayüz dili değişse de aynı yazılır ve okunur.
 // Saf işlevler; arayüz tarafı src/pdfview.ts (görüntüleyici) ve src/pdfnotes.ts (not dosyası) içindedir.
 //
 // Notun biçimi elle okunup düzenlenebilecek düz Markdown'dır. Her vurgu bir bilgi kutusudur:
@@ -16,7 +17,7 @@
 import { basename, dirname, splitFrontmatter, splitLink } from './links.js';
 import { pdfPage } from './media.js';
 
-/** Vurgu renkleri; ad hem notta (`[!vurgu-sarı]`) hem arayüzde kullanılır. */
+/** Vurgu renkleri; ad nottakiyle (`[!vurgu-sarı]`) aynıdır; arayüzdeki karşılığını src/pdfview.ts verir. */
 export const HIGHLIGHT_COLORS = ['sarı', 'yeşil', 'mavi', 'kırmızı'];
 
 const MARK_KEY = 'pdf-vurguları';
@@ -124,6 +125,8 @@ export const unescapeQuote = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1')
 
 const HEAD_RE = /^>\s*\[!([^\]]+)\][+-]?\s*(.*)$/;
 const LINK_RE = /\[\[([^\[\]\n]+)\]\]/;
+/** Metni olmayan (taranmış sayfadaki) vurgunun dosyadaki alıntısı. */
+export const NO_QUOTE = '(metin yok)';
 const COMMENT = '**Yorum:** ';
 const COMMENT_RE = /^\*\*Yorum:\*\*\s?/;
 const ID_RE = /^\s*\^([A-Za-z0-9-]+)\s*$/;
@@ -175,7 +178,7 @@ function blockLines(hl, link) {
   const comment = String(hl.comment ?? '').trim();
   return [
     `> [!vurgu-${hl.color}] [[${link}#${formatTarget(hl.page, hl.rects)}|Sayfa ${hl.page}]]`,
-    `> ${escapeQuote(hl.quote) || '(metin yok)'}`,
+    `> ${escapeQuote(hl.quote) || NO_QUOTE}`,
     ...(comment ? ['>', ...(COMMENT + comment).split(/\r?\n/).map((l) => (l.trim() ? `> ${l}` : '>'))] : []),
     '',
     `^${hl.id}`,

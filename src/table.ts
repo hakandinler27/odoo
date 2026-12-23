@@ -16,6 +16,7 @@ import {
   splitRow,
   type Table,
 } from '../shared/table.js';
+import { L } from './i18n';
 import './styles/table-fold.css';
 import { contextMenu } from './ui';
 
@@ -41,9 +42,9 @@ type Action =
   | 'source';
 
 const TOOLS: [label: string, group: [Action, string, string][]][] = [
-  ['Satır', [['row-above', '+↑', 'Üste satır ekle'], ['row-below', '+↓', 'Alta satır ekle'], ['row-delete', '−', 'Satırı sil']]],
-  ['Sütun', [['col-left', '+←', 'Sola sütun ekle'], ['col-right', '+→', 'Sağa sütun ekle'], ['col-delete', '−', 'Sütunu sil']]],
-  ['Hiza', [['align-left', 'Sol', 'Sütunu sola hizala'], ['align-center', 'Orta', 'Sütunu ortala'], ['align-right', 'Sağ', 'Sütunu sağa hizala']]],
+  [L('Satır'), [['row-above', '+↑', L('Üste satır ekle')], ['row-below', '+↓', L('Alta satır ekle')], ['row-delete', '−', L('Satırı sil')]]],
+  [L('Sütun'), [['col-left', '+←', L('Sola sütun ekle')], ['col-right', '+→', L('Sağa sütun ekle')], ['col-delete', '−', L('Sütunu sil')]]],
+  [L('Hiza'), [['align-left', L('Sol@@hiza'), L('Sütunu sola hizala')], ['align-center', L('Orta@@hiza'), L('Sütunu ortala')], ['align-right', L('Sağ@@hiza'), L('Sütunu sağa hizala')]]],
 ];
 
 const controllers = new WeakMap<HTMLElement, TableUI>();
@@ -112,7 +113,7 @@ class TableUI {
       label.textContent = item[0];
       for (const [act, text, title] of item[1]) button(act, text, title);
     }
-    button('source', 'kaynak', 'Tablonun Markdown kaynağını düzenle');
+    button('source', L('kaynak'), L('Tablonun Markdown kaynağını düzenle'));
     // mousedown: hücredeki odak kaybolmadan işlem uygulanır.
     bar.addEventListener('mousedown', (e) => {
       e.preventDefault();
@@ -358,19 +359,19 @@ class TableUI {
       },
     });
     contextMenu(e, [
-      item('Üste satır ekle', 'row-above'),
-      item('Alta satır ekle', 'row-below'),
-      item('Sola sütun ekle', 'col-left'),
-      item('Sağa sütun ekle', 'col-right'),
+      item(L('Üste satır ekle'), 'row-above'),
+      item(L('Alta satır ekle'), 'row-below'),
+      item(L('Sola sütun ekle'), 'col-left'),
+      item(L('Sağa sütun ekle'), 'col-right'),
       null,
-      item('Sütunu sola hizala', 'align-left'),
-      item('Sütunu ortala', 'align-center'),
-      item('Sütunu sağa hizala', 'align-right'),
+      item(L('Sütunu sola hizala'), 'align-left'),
+      item(L('Sütunu ortala'), 'align-center'),
+      item(L('Sütunu sağa hizala'), 'align-right'),
       null,
-      item('Satırı sil', 'row-delete', true),
-      item('Sütunu sil', 'col-delete', true),
+      item(L('Satırı sil'), 'row-delete', true),
+      item(L('Sütunu sil'), 'col-delete', true),
       null,
-      item('Kaynağı düzenle', 'source'),
+      item(L('Kaynağı düzenle'), 'source'),
     ]);
   }
 

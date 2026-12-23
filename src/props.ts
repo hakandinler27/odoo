@@ -16,6 +16,7 @@ import {
   PROP_TYPES,
   serializeProps,
 } from '../shared/props.js';
+import { L, locale } from './i18n';
 import type { LiveHost } from './live';
 import { contextMenu, h } from './ui';
 import './styles/props.css';
@@ -31,13 +32,13 @@ interface Entry {
 }
 
 const TYPE_LABEL: Record<PropType, string> = {
-  text: 'Metin',
-  list: 'Liste',
-  number: 'Sayı',
-  checkbox: 'Onay kutusu',
-  date: 'Tarih',
-  datetime: 'Tarih ve saat',
-  raw: 'Ham YAML',
+  text: L('Metin'),
+  list: L('Liste'),
+  number: L('Sayı'),
+  checkbox: L('Onay kutusu'),
+  date: L('Tarih'),
+  datetime: L('Tarih ve saat'),
+  raw: L('Ham YAML'),
 };
 const TYPE_ICON: Record<PropType, string> = {
   text: '<path d="M5 7h14M5 12h14M5 17h9"/>',
@@ -155,7 +156,7 @@ function keyList() {
 }
 
 function header(view: EditorView, source: boolean) {
-  const toggle = h('button', { className: 'props-source-toggle' + (source ? ' active' : ''), type: 'button', title: source ? 'Özellik paneline dön' : 'Ham YAML olarak düzenle' }, 'kaynak');
+  const toggle = h('button', { className: 'props-source-toggle' + (source ? ' active' : ''), type: 'button', title: source ? L('Özellik paneline dön') : L('Ham YAML olarak düzenle') }, L('kaynak'));
   toggle.setAttribute('aria-pressed', String(source));
   toggle.onmousedown = (e) => e.preventDefault();
   toggle.onclick = () => {
@@ -164,12 +165,12 @@ function header(view: EditorView, source: boolean) {
     view.dispatch({ effects: setSource.of(!source), selection: !source && block ? { anchor: Math.min(block.from, block.closeTo) } : undefined });
     if (!source) view.focus();
   };
-  return h('div', { className: 'props-head' }, h('span', { className: 'props-title' }, 'Özellikler'), toggle);
+  return h('div', { className: 'props-head' }, h('span', { className: 'props-title' }, L('Özellikler')), toggle);
 }
 
 function createPanel(view: EditorView, host: LiveHost): Panel {
   const rows = h('div', { className: 'props-rows' });
-  const add = h('button', { className: 'props-add', type: 'button' }, '+ Özellik ekle');
+  const add = h('button', { className: 'props-add', type: 'button' }, L('+ Özellik ekle'));
   const root = h('div', { className: 'cm-props cm-props-panel' }, header(view, false), rows, add);
   const panel: Panel = { view, host, root, rows, entries: [], pending: false };
   add.onclick = () => openPending(panel);
@@ -306,10 +307,10 @@ function typeMenu(p: Panel, row: HTMLElement, e: MouseEvent) {
 
 function makeRow(p: Panel, type: string): HTMLElement {
   const typeBtn = h('button', { className: 'prop-type', type: 'button' });
-  const key = h('input', { className: 'prop-key', type: 'text', spellcheck: false, placeholder: 'Özellik adı' });
+  const key = h('input', { className: 'prop-key', type: 'text', spellcheck: false, placeholder: L('Özellik adı') });
   key.setAttribute('list', 'props-keys');
   const value = h('div', { className: 'prop-value' });
-  const remove = h('button', { className: 'prop-remove', type: 'button', title: 'Özelliği kaldır' }, '×');
+  const remove = h('button', { className: 'prop-remove', type: 'button', title: L('Özelliği kaldır') }, '×');
   const row = h('div', { className: 'prop-row', dataset: { type } }, typeBtn, key, value, remove);
   const toEditor = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
@@ -361,7 +362,7 @@ function makeRow(p: Panel, type: string): HTMLElement {
   if (type === 'raw') {
     key.readOnly = true;
     typeBtn.disabled = true;
-    value.append(h('pre', { className: 'prop-raw', title: 'Bu değer panelde düzenlenemez; "kaynak" ile ham YAML olarak düzenlenebilir.' }));
+    value.append(h('pre', { className: 'prop-raw', title: L('Bu değer panelde düzenlenemez; "kaynak" ile ham YAML olarak düzenlenebilir.') }));
   } else if (type === 'checkbox') {
     const box = h('input', { className: 'prop-check', type: 'checkbox' });
     box.addEventListener('change', () => setValue(p, row, box.checked));
@@ -408,7 +409,7 @@ function makeRow(p: Panel, type: string): HTMLElement {
     const input = h('input', {
       className: 'prop-input',
       type: type === 'number' ? 'number' : type === 'date' ? 'date' : type === 'datetime' ? 'datetime-local' : 'text',
-      placeholder: 'Boş',
+      placeholder: L('Boş'),
     });
     if (type === 'number') input.step = 'any';
     if (type === 'text') input.spellcheck = false;
@@ -431,7 +432,7 @@ function patchRow(p: Panel, row: HTMLElement, e: Entry) {
   const typeBtn = row.querySelector<HTMLButtonElement>('.prop-type')!;
   const fixed = e.type === 'raw' || (!!e.key && isListKey(e.key));
   typeBtn.innerHTML = iconFor(e);
-  typeBtn.title = fixed ? TYPE_LABEL[e.type] : `${TYPE_LABEL[e.type]} (türü değiştir)`;
+  typeBtn.title = fixed ? TYPE_LABEL[e.type] : L`${TYPE_LABEL[e.type]} (türü değiştir)`;
   typeBtn.classList.toggle('fixed', fixed);
   const key = row.querySelector<HTMLInputElement>('.prop-key')!;
   if (!active(key) && key.value !== (e.key ?? '')) key.value = e.key ?? '';
@@ -448,14 +449,14 @@ function patchRow(p: Panel, row: HTMLElement, e: Entry) {
     for (const item of e.value as string[]) {
       const chip = h(
         'span',
-        { className: 'prop-chip' + (tag ? ' tag' : ''), title: tag ? `#${item} etiketini ara` : 'Düzenlemek için tıkla' },
+        { className: 'prop-chip' + (tag ? ' tag' : ''), title: tag ? L`#${item} etiketini ara` : L('Düzenlemek için tıkla') },
         h('span', { className: 'prop-chip-text' }, (tag ? '#' : '') + item),
-        h('button', { className: 'prop-chip-remove', type: 'button', title: 'Kaldır' }, '×'),
+        h('button', { className: 'prop-chip-remove', type: 'button', title: L('Kaldır') }, '×'),
       );
       if (tag) chip.dataset.tag = item;
       chips.insertBefore(chip, input);
     }
-    input.placeholder = (e.value as string[]).length ? '' : tag ? 'Etiket ekle' : 'Öğe ekle';
+    input.placeholder = (e.value as string[]).length ? '' : tag ? L('Etiket ekle') : L('Öğe ekle');
   } else {
     const input = row.querySelector<HTMLInputElement>('.prop-input')!;
     if (e.type === 'number') {
@@ -644,8 +645,8 @@ function textHtml(text: string) {
 function dateHtml(value: string, withTime: boolean) {
   const d = new Date(withTime ? value : value + 'T00:00');
   if (!value || Number.isNaN(d.getTime())) return esc(value ?? '');
-  const date = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-  const time = withTime ? ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: value.length > 16 && !value.endsWith(':00') ? '2-digit' : undefined }) : '';
+  const date = d.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+  const time = withTime ? ' ' + d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: value.length > 16 && !value.endsWith(':00') ? '2-digit' : undefined }) : '';
   return `<time datetime="${esc(value)}">${esc(date + time)}</time>`;
 }
 

@@ -7,7 +7,8 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { EventBus, FindState, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url';
 import { basename } from '../shared/links.js';
-import { formatTarget, HIGHLIGHT_COLORS, mergeBoxes, parseTarget } from '../shared/pdfnotes.js';
+import { formatTarget, HIGHLIGHT_COLORS, mergeBoxes, NO_QUOTE, parseTarget } from '../shared/pdfnotes.js';
+import { L } from './i18n';
 import { icon } from './icons';
 import type { PdfHighlight, PdfRect } from './pdfnotes';
 import './styles/pdfview.css';
@@ -25,7 +26,7 @@ const dataUrls = new Map(Object.entries(dataFiles).map(([path, url]) => [basenam
 class BundledData {
   async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
     const url = dataUrls.get(filename);
-    if (!url) throw new Error(`Pakette yok: ${filename}`);
+    if (!url) throw new Error(L`Pakette yok: ${filename}`);
     return new Uint8Array(await (await fetch(url)).arrayBuffer());
   }
 }
@@ -69,7 +70,9 @@ const iconBtn = (name: string, title: string, run: () => void) => {
   b.append(icon(name));
   return b;
 };
-const colorTitle = (c: string) => c.charAt(0).toLocaleUpperCase('tr') + c.slice(1);
+/** Rengin dosyadaki adı (HIGHLIGHT_COLORS) her dilde aynıdır; yalnız gösterimi çevrilir. i18n-ignore */
+const COLOR_TITLES: Record<string, string> = { sarı: L('Sarı'), yeşil: L('Yeşil'), mavi: L('Mavi'), kırmızı: L('Kırmızı') };
+const colorTitle = (c: string) => COLOR_TITLES[c] ?? c;
 
 type PageView = { div: HTMLElement; viewport: { width: number; height: number; convertToPdfPoint(x: number, y: number): number[]; convertToViewportPoint(x: number, y: number): number[] } };
 
@@ -91,10 +94,10 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
   const scroll = h('div', { className: 'pdfv-scroll', tabIndex: 0 }, viewerEl);
   scroll.setAttribute('role', 'document');
   scroll.setAttribute('aria-label', basename(path));
-  const status = h('div', { className: 'pdfv-status' }, 'PDF açılıyor…');
+  const status = h('div', { className: 'pdfv-status' }, L('PDF açılıyor…'));
   const popup = h('div', { className: 'pdfv-popup', hidden: true });
   popup.setAttribute('role', 'toolbar');
-  popup.setAttribute('aria-label', 'Seçimi vurgula');
+  popup.setAttribute('aria-label', L('Seçimi vurgula'));
   const main = h('div', { className: 'pdfv-main' }, scroll, status, popup);
   const sideBody = h('div', { className: 'pdfv-side-body' });
   const sideTabs = h('div', { className: 'segmented' });
@@ -152,17 +155,17 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
       if (disposed) return;
       status.hidden = false;
       const name = (err as Error)?.name;
-      status.textContent = name === 'InvalidPDFException' ? 'Bu dosya geçerli bir PDF değil ya da bozuk.' : `PDF açılamadı: ${message(err)}`;
+      status.textContent = name === 'InvalidPDFException' ? L('Bu dosya geçerli bir PDF değil ya da bozuk.') : L`PDF açılamadı: ${message(err)}`;
       status.classList.add('error');
     }
   }
 
   function askPassword(submit: (password: string) => void, wrong: boolean) {
-    const input = h('input', { type: 'password', placeholder: 'PDF parolası', autocomplete: 'off' });
-    const form = h('form', { className: 'pdfv-password' }, h('div', {}, 'Bu PDF parola korumalı.'), input, h('div', { className: 'error' }, wrong ? 'Parola yanlış.' : ''), h('button', { className: 'primary', type: 'submit' }, 'Aç'));
+    const input = h('input', { type: 'password', placeholder: L('PDF parolası'), autocomplete: 'off' });
+    const form = h('form', { className: 'pdfv-password' }, h('div', {}, L('Bu PDF parola korumalı.')), input, h('div', { className: 'error' }, wrong ? L('Parola yanlış.') : ''), h('button', { className: 'primary', type: 'submit' }, L('Aç')));
     form.onsubmit = (e) => {
       e.preventDefault();
-      status.textContent = 'PDF açılıyor…';
+      status.textContent = L('PDF açılıyor…');
       submit(input.value);
     };
     status.replaceChildren(form);
@@ -194,10 +197,10 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
 
   // ---------- Araç çubuğu ----------
 
-  const pageInput = h('input', { type: 'number', className: 'pdfv-page', min: '1', ariaLabel: 'Sayfa', title: 'Sayfaya git' });
+  const pageInput = h('input', { type: 'number', className: 'pdfv-page', min: '1', ariaLabel: L('Sayfa'), title: L('Sayfaya git') });
   const total = h('span', { className: 'pdfv-total' });
-  const zoomLabel = h('button', { type: 'button', className: 'pdfv-zoom', title: 'Genişliğe sığdır' });
-  const sideBtn = iconBtn('panel-left', 'Sayfalar, içindekiler ve vurgular', () => {
+  const zoomLabel = h('button', { type: 'button', className: 'pdfv-zoom', title: L('Genişliğe sığdır') });
+  const sideBtn = iconBtn('panel-left', L('Sayfalar, içindekiler ve vurgular'), () => {
     sideOpen = !!side.hidden;
     side.hidden = !sideOpen;
     sideBtn.classList.toggle('on', sideOpen);
@@ -218,14 +221,14 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
     sideBtn,
     pageInput,
     total,
-    iconBtn('zoom-out', 'Uzaklaştır (Ctrl+tekerlek)', () => zoom(-1)),
+    iconBtn('zoom-out', L('Uzaklaştır (Ctrl+tekerlek)'), () => zoom(-1)),
     zoomLabel,
-    iconBtn('zoom-in', 'Yakınlaştır (Ctrl+tekerlek)', () => zoom(1)),
-    iconBtn('search', 'PDF içinde ara (Ctrl+F)', () => openFind()),
+    iconBtn('zoom-in', L('Yakınlaştır (Ctrl+tekerlek)'), () => zoom(1)),
+    iconBtn('search', L('PDF içinde ara (Ctrl+F)'), () => openFind()),
   );
   function syncBar() {
     if (document.activeElement !== pageInput || !pageInput.value) pageInput.value = String(viewer.currentPageNumber);
-    zoomLabel.textContent = `%${Math.round(viewer.currentScale * 100)}`;
+    zoomLabel.textContent = L`%${Math.round(viewer.currentScale * 100)}`;
     for (const el of sideBody.querySelectorAll<HTMLElement>('.pdfv-thumb')) {
       const on = Number(el.dataset.page) === viewer.currentPageNumber;
       if (on && !el.classList.contains('on')) el.scrollIntoView({ block: 'nearest' });
@@ -267,7 +270,7 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
 
   // ---------- Arama ----------
 
-  const findInput = h('input', { type: 'text', placeholder: 'PDF içinde ara…', spellcheck: false, ariaLabel: 'PDF içinde ara' });
+  const findInput = h('input', { type: 'text', placeholder: L('PDF içinde ara…'), spellcheck: false, ariaLabel: L('PDF içinde ara') });
   const findInfo = h('span', { className: 'pdfv-find-info' });
   findInfo.setAttribute('aria-live', 'polite');
   const findBar = h(
@@ -275,9 +278,9 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
     { className: 'pdfv-find', hidden: true },
     findInput,
     findInfo,
-    iconBtn('arrow-left', 'Önceki (Shift+Enter)', () => find(true, true)),
-    iconBtn('arrow-right', 'Sonraki (Enter)', () => find(true, false)),
-    iconBtn('x', 'Kapat (Esc)', () => closeFind()),
+    iconBtn('arrow-left', L('Önceki (Shift+Enter)'), () => find(true, true)),
+    iconBtn('arrow-right', L('Sonraki (Enter)'), () => find(true, false)),
+    iconBtn('x', L('Kapat (Esc)'), () => closeFind()),
   );
   main.append(findBar);
   function find(again: boolean, back: boolean) {
@@ -305,7 +308,7 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
   };
   eventBus.on('updatefindmatchescount', count);
   eventBus.on('updatefindcontrolstate', (e: { state: number; matchesCount?: { current: number; total: number } }) => {
-    if (e.state === FindState.NOT_FOUND) findInfo.textContent = findInput.value.trim() ? 'Bulunamadı' : '';
+    if (e.state === FindState.NOT_FOUND) findInfo.textContent = findInput.value.trim() ? L('Bulunamadı') : '';
     else count(e);
   });
   function openFind() {
@@ -395,7 +398,7 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
   scroll.addEventListener('mousemove', (e) => {
     const m = e.buttons ? null : markAt(e);
     scroll.classList.toggle('over-mark', !!m);
-    const title = m ? (m.comment ? m.comment + '\n\n' : '') + 'Tıkla: nota git · Sağ tık: renk, yorum, sil' : '';
+    const title = m ? (m.comment ? m.comment + '\n\n' : '') + L('Tıkla: nota git · Sağ tık: renk, yorum, sil') : '';
     if (scroll.title !== title) scroll.title = title;
   });
   scroll.addEventListener('click', (e) => {
@@ -415,18 +418,18 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
   const run = (work: Promise<unknown>) => void work.then(reloadMarks, (err) => toast(message(err), 'error'));
   function markMenu(e: MouseEvent, m: PdfHighlight) {
     contextMenu(e, [
-      { label: 'Nota git', run: () => host.openNote(path, m.id) },
-      { label: m.comment ? 'Yorumu düzenle' : 'Yorum ekle', run: () => editComment(m) },
-      { label: 'Bağlantıyı kopyala', run: () => copyLink(m.page, m.rects) },
+      { label: L('Nota git'), run: () => host.openNote(path, m.id) },
+      { label: m.comment ? L('Yorumu düzenle') : L('Yorum ekle'), run: () => editComment(m) },
+      { label: L('Bağlantıyı kopyala'), run: () => copyLink(m.page, m.rects) },
       null,
-      ...HIGHLIGHT_COLORS.map((color) => ({ label: `Renk: ${colorTitle(color)}${color === m.color ? ' ✓' : ''}`, run: () => run(host.update(path, m.id, { color })) })),
+      ...HIGHLIGHT_COLORS.map((color) => ({ label: L`Renk: ${colorTitle(color)}` + (color === m.color ? ' ✓' : ''), run: () => run(host.update(path, m.id, { color })) })),
       null,
-      { label: 'Vurguyu sil', danger: true, run: () => run(host.remove(path, m.id)) },
+      { label: L('Vurguyu sil'), danger: true, run: () => run(host.remove(path, m.id)) },
     ]);
   }
   function copyLink(page: number, rects: PdfRect[]) {
     const link = host.link(path, formatTarget(page, rects), page);
-    void navigator.clipboard.writeText(link).then(() => toast('Bağlantı kopyalandı'), (err) => toast(message(err), 'error'));
+    void navigator.clipboard.writeText(link).then(() => toast(L('Bağlantı kopyalandı')), (err) => toast(message(err), 'error'));
   }
 
   // ---------- Seçim ----------
@@ -491,14 +494,14 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
     }
   }
   function commentForm(value: string, submit: (text: string) => void) {
-    const area = h('textarea', { value, rows: 3, placeholder: 'Yorum…', ariaLabel: 'Yorum' });
-    const ok = h('button', { type: 'button', className: 'go', onclick: () => submit(area.value.trim()) }, 'Kaydet');
+    const area = h('textarea', { value, rows: 3, placeholder: L('Yorum…'), ariaLabel: L('Yorum') });
+    const ok = h('button', { type: 'button', className: 'go', onclick: () => submit(area.value.trim()) }, L('Kaydet'));
     area.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(area.value.trim());
       if (e.key === 'Escape') (hidePopup(), scroll.focus());
     });
-    popup.replaceChildren(h('div', { className: 'pdfv-comment' }, area, h('div', { className: 'pdfv-row' }, h('span', { className: 'hint' }, 'Ctrl+Enter: kaydet'), h('button', { type: 'button', onclick: hidePopup }, 'Vazgeç'), ok)));
+    popup.replaceChildren(h('div', { className: 'pdfv-comment' }, area, h('div', { className: 'pdfv-row' }, h('span', { className: 'hint' }, L('Ctrl+Enter: kaydet')), h('button', { type: 'button', onclick: hidePopup }, L('Vazgeç')), ok)));
     popup.hidden = false;
     area.focus({ preventScroll: true });
   }
@@ -517,13 +520,13 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
         'div',
         { className: 'pdfv-row' },
         ...HIGHLIGHT_COLORS.map((color) =>
-          h('button', { type: 'button', className: 'pdfv-swatch', dataset: { color }, title: `Vurgula: ${colorTitle(color)}`, ariaLabel: `Vurgula: ${colorTitle(color)}`, onclick: () => void create(sel, color) }),
+          h('button', { type: 'button', className: 'pdfv-swatch', dataset: { color }, title: L`Vurgula: ${colorTitle(color)}`, ariaLabel: L`Vurgula: ${colorTitle(color)}`, onclick: () => void create(sel, color) }),
         ),
-        button('Yorumla', () => {
+        button(L('Yorumla'), () => {
           commentForm('', (comment) => void create(sel, HIGHLIGHT_COLORS[0], comment));
           placePopup(sel.box);
         }),
-        button('Seçimin bağlantısını kopyala', () => (copyLink(sel.page, sel.rects), hidePopup())),
+        button(L('Seçimin bağlantısını kopyala'), () => (copyLink(sel.page, sel.rects), hidePopup())),
       ),
     );
     placePopup(sel.box);
@@ -545,7 +548,7 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
     if (side.hidden || !doc) return;
     const tab = (id: typeof sideTab, label: string) =>
       h('button', { type: 'button', className: id === sideTab ? 'active' : '', onclick: () => ((sideTab = id), drawSide()) }, label);
-    sideTabs.replaceChildren(tab('pages', 'Sayfalar'), tab('outline', 'İçindekiler'), tab('marks', `Vurgular${marks.length ? ` (${marks.length})` : ''}`));
+    sideTabs.replaceChildren(tab('pages', L('Sayfalar')), tab('outline', L('İçindekiler')), tab('marks', L('Vurgular') + (marks.length ? ` (${marks.length})` : '')));
     if (sideTab === 'pages') drawThumbs(doc);
     else if (sideTab === 'outline') void drawOutline(doc);
     else drawMarkList();
@@ -567,7 +570,7 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
       const vp = pageView(i + 1)?.viewport ?? { width: 1, height: 1.414 };
       const canvas = h('span', { className: 'pdfv-thumb-page' });
       canvas.style.aspectRatio = `${vp.width} / ${vp.height}`;
-      return h('button', { type: 'button', className: 'pdfv-thumb', title: `Sayfa ${i + 1}`, dataset: { page: String(i + 1) }, onclick: () => (viewer.currentPageNumber = i + 1) }, canvas, h('span', {}, String(i + 1)));
+      return h('button', { type: 'button', className: 'pdfv-thumb', title: L`Sayfa ${i + 1}`, dataset: { page: String(i + 1) }, onclick: () => (viewer.currentPageNumber = i + 1) }, canvas, h('span', {}, String(i + 1)));
     });
     sideBody.replaceChildren(...items);
     for (const el of items) thumbs.observe(el);
@@ -586,7 +589,7 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
   async function drawOutline(d: pdfjs.PDFDocumentProxy) {
     const outline = await d.getOutline().catch(() => null);
     if (disposed || sideTab !== 'outline') return;
-    if (!outline?.length) return none('Bu PDF\'in içindekiler listesi yok.');
+    if (!outline?.length) return none(L('Bu PDF\'in içindekiler listesi yok.'));
     const build = (items: OutlineItem[], depth: number): HTMLElement[] =>
       items.flatMap((it) => {
         const row = h('button', { type: 'button', className: 'pdfv-outline', title: it.title, onclick: () => (it.url ? host.openExternal(it.url) : it.dest && void links.goToDestination(it.dest)) }, it.title);
@@ -597,16 +600,16 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
   }
 
   function drawMarkList() {
-    if (!marks.length) return none('Henüz vurgu yok. Metin seçince çıkan renklerden birine tıkla.');
+    if (!marks.length) return none(L('Henüz vurgu yok. Metin seçince çıkan renklerden birine tıkla.'));
     sideBody.replaceChildren(
       ...marks.map((m) => {
-        const more = iconBtn('more', 'Nota git, renk, yorum, sil', () => {});
+        const more = iconBtn('more', L('Nota git, renk, yorum, sil'), () => {});
         more.onclick = (e) => (e.stopPropagation(), markMenu(e, m));
         const open = h(
           'button',
-          { type: 'button', className: 'pdfv-mark-open', title: 'PDF\'te göster', onclick: () => show(m.page, m.rects) },
-          h('span', { className: 'pdfv-mark-page' }, `Sayfa ${m.page}`),
-          h('span', { className: 'pdfv-mark-quote' }, m.quote),
+          { type: 'button', className: 'pdfv-mark-open', title: L('PDF\'te göster'), onclick: () => show(m.page, m.rects) },
+          h('span', { className: 'pdfv-mark-page' }, L`Sayfa ${m.page}`),
+          h('span', { className: 'pdfv-mark-quote' }, m.quote === NO_QUOTE ? L('(metin yok)') : m.quote),
           m.comment ? h('span', { className: 'pdfv-mark-comment' }, m.comment) : null,
         );
         return h('div', { className: 'pdfv-mark-item', dataset: { color: m.color }, oncontextmenu: (e: MouseEvent) => markMenu(e, m) }, open, more);
@@ -627,7 +630,7 @@ export function openPdf(body: HTMLElement, bar: HTMLElement, path: string, fragm
     if (!ready || !doc) return void (wanted = next);
     const target = parseTarget(next);
     if (!target) return;
-    if (target.page > doc.numPages) return toast(`Bu PDF ${doc.numPages} sayfa.`);
+    if (target.page > doc.numPages) return toast(L`Bu PDF ${doc.numPages} sayfa.`);
     show(target.page, target.rects);
   }
 

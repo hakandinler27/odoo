@@ -1,5 +1,6 @@
 // Matematik (KaTeX) ve diyagram (Mermaid) çizimi; okuma görünümü ile canlı önizleme ortak kullanır.
 import katex from 'katex';
+import { L } from './i18n';
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -38,7 +39,7 @@ export async function renderDiagram(el: HTMLElement, source: string): Promise<vo
       document.getElementById(id)?.remove();
       document.getElementById('d' + id)?.remove();
       el.classList.add('diagram-error');
-      el.textContent = 'Diyagram çizilemedi: ' + String((err as Error).message ?? err).split('\n')[0];
+      el.textContent = L`Diyagram çizilemedi: ${String((err as Error).message ?? err).split('\n')[0]}`;
       return;
     }
   }

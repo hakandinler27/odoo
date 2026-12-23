@@ -3,6 +3,7 @@
 import { isEncrypted } from '../shared/crypt.js';
 import { basename } from '../shared/links.js';
 import { addHighlight, newHighlightId, newSidecar, parseHighlights, removeHighlight, retarget, sidecarPath, sidecarSource, updateHighlight } from '../shared/pdfnotes.js';
+import { L } from './i18n';
 import type { PdfViewHost } from './pdfview';
 
 export interface PdfRect {
@@ -59,7 +60,7 @@ export function createPdfNotes(host: PdfNotesHost) {
 
   async function change(pdf: string, fn: (text: string) => string) {
     const note = await find(pdf);
-    if (!note) throw new Error('Vurgu notu bulunamadı.');
+    if (!note) throw new Error(L('Vurgu notu bulunamadı.'));
     await host.edit(note.path, fn);
   }
 
@@ -77,7 +78,7 @@ export function createPdfNotes(host: PdfNotesHost) {
         else {
           // Olağan ad başka bir notta kullanılıyorsa üzerine yazılmaz; numaralı ad alınır.
           const usual = sidecarPath(pdf);
-          if (host.exists(usual) && isEncrypted(await host.read(usual))) throw new Error('Vurgu notu şifreli; vurgu eklemek için şifresini kaldır ya da adını değiştir.');
+          if (host.exists(usual) && isEncrypted(await host.read(usual))) throw new Error(L('Vurgu notu şifreli; vurgu eklemek için şifresini kaldır ya da adını değiştir.'));
           let path = usual;
           for (let i = 2; host.exists(path); i++) path = usual.replace(/\.md$/, ` ${i}.md`);
           const link = linkTo(pdf, path);
@@ -88,7 +89,7 @@ export function createPdfNotes(host: PdfNotesHost) {
     update: (pdf, id, patch) => inOrder(() => change(pdf, (text) => updateHighlight(text, id, patch))),
     remove: (pdf, id) => inOrder(() => change(pdf, (text) => removeHighlight(text, id))),
     openNote: (pdf, id) => void find(pdf).then((note) => note && host.open(note.path, id, pdf)),
-    link: (pdf, fragment, page) => `[[${linkTo(pdf, '')}#${fragment}|${basename(pdf).replace(/\.pdf$/i, '')}, s. ${page}]]`,
+    link: (pdf, fragment, page) => `[[${linkTo(pdf, '')}#${fragment}|${L`${basename(pdf).replace(/\.pdf$/i, '')}, s. ${page}`}]]`,
     openExternal: (url) => void api.openExternal(url),
   };
 

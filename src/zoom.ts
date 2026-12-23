@@ -6,6 +6,7 @@ import { EditorView, type Panel, showPanel } from '@codemirror/view';
 import { blockLabel, trailOf, zoomBlock } from '../shared/blocks.js';
 import { type Block, blocksOf, lineAt, lineStart } from './blocks';
 import { icon } from './icons';
+import { L } from './i18n';
 import { h } from './ui';
 import { setZoom, zoomField, zoomGuard } from './zoom-state';
 
@@ -49,19 +50,19 @@ export function toggleZoom(view: EditorView): boolean {
 }
 
 const crumbs = (view: EditorView): Panel => {
-  const dom = h('nav', { className: 'cm-zoom', ariaLabel: 'Yakınlaşılan bölüm' });
+  const dom = h('nav', { className: 'cm-zoom', ariaLabel: L('Yakınlaşılan bölüm') });
   const draw = () => {
     const doc = blocksOf(view.state);
     const block = currentBlock(view);
     const button = (label: string, run: () => void, className = '') => h('button', { type: 'button', className, title: label, onclick: run }, label);
-    const parts: Node[] = [button('Notun tamamı', () => zoomOut(view))];
+    const parts: Node[] = [button(L('Notun tamamı'), () => zoomOut(view))];
     const trail = block ? trailOf(doc, block) : [];
     trail.forEach((b, i) => {
       parts.push(h('span', { className: 'sep' }, '›'));
-      const label = blockLabel(doc, b) || 'Boş';
+      const label = blockLabel(doc, b) || L('Boş');
       parts.push(i === trail.length - 1 ? h('span', { className: 'here', title: label }, label) : button(label, () => zoomTo(view, b)));
     });
-    const close = h('button', { type: 'button', className: 'icon-btn close', title: 'Yakınlaşmadan çık', ariaLabel: 'Yakınlaşmadan çık', onclick: () => void zoomOut(view) });
+    const close = h('button', { type: 'button', className: 'icon-btn close', title: L('Yakınlaşmadan çık'), ariaLabel: L('Yakınlaşmadan çık'), onclick: () => void zoomOut(view) });
     close.append(icon('x', 13));
     dom.replaceChildren(...parts, close);
   };

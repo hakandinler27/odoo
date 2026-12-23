@@ -7,6 +7,7 @@ import { commentRanges, FOOTNOTE_DEF_RE, FOOTNOTE_REF_RE, HIGHLIGHT_RE } from '.
 import { BLOCK_ID_RE, splitLink } from '../shared/links.js';
 import { isTaskLang, parseTaskLine, taskChip } from '../shared/tasks.js';
 import { CALLOUT_RE, calloutKind } from './callouts';
+import { L } from './i18n';
 import { propsPanel } from './props';
 import { INLINE_MATH_RE, mathHtml, renderDiagram } from './rich';
 import './styles/table-fold.css';
@@ -142,7 +143,7 @@ class Media extends WidgetType {
     const edit = document.createElement('button');
     edit.className = 'embed-edit';
     edit.textContent = '✎';
-    edit.title = 'Gömme satırını düzenle';
+    edit.title = L('Gömme satırını düzenle');
     edit.onmousedown = (e) => {
       e.preventDefault();
       view.dispatch({ selection: { anchor: view.posAtDOM(el) } });
@@ -171,7 +172,7 @@ class Embed extends WidgetType {
     const edit = document.createElement('button');
     edit.className = 'embed-edit';
     edit.textContent = '✎';
-    edit.title = 'Gömme satırını düzenle';
+    edit.title = L('Gömme satırını düzenle');
     edit.onmousedown = (e) => {
       e.preventDefault();
       view.dispatch({ selection: { anchor: view.posAtDOM(el) } });
@@ -211,7 +212,7 @@ class CalloutFold extends WidgetType {
     const el = document.createElement('span');
     el.className = 'cm-callout-fold' + (this.collapsed ? ' cm-callout-fold-closed' : '');
     el.dataset.fold = this.collapsed ? 'closed' : 'open';
-    el.title = this.collapsed ? 'Aç' : 'Katla';
+    el.title = this.collapsed ? L('Aç@@katlama') : L('Katla');
     el.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();

@@ -33,6 +33,7 @@ import {
 } from '../shared/canvas.js';
 import { basename, extractSection, noteName } from '../shared/links.js';
 import { NOTE_DRAG_TYPE } from './editor';
+import { L } from './i18n';
 import { icon } from './icons';
 import { IMAGE_EXT, vaultUrl } from './preview';
 import './styles/canvas.css';
@@ -105,7 +106,7 @@ export interface CanvasHost {
 
 const HANDLES = ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'];
 const OPPOSITE: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
-const COLOR_NAMES = ['Kırmızı', 'Turuncu', 'Sarı', 'Yeşil', 'Camgöbeği', 'Mor'];
+const COLOR_NAMES = [L('Kırmızı'), L('Turuncu'), L('Sarı'), L('Yeşil'), L('Camgöbeği'), L('Mor')];
 const HISTORY_LIMIT = 100;
 
 const ICONS: Record<string, string> = {
@@ -186,41 +187,41 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
   const emptyHint = h(
     'div',
     { className: 'canvas-empty', hidden: true },
-    h('strong', {}, 'Boş pano'),
-    h('span', {}, 'Kart eklemek için boş alana çift tıkla ya da dosya ağacından bir not sürükle.'),
+    h('strong', {}, L('Boş pano')),
+    h('span', {}, L('Kart eklemek için boş alana çift tıkla ya da dosya ağacından bir not sürükle.')),
   );
   const errorBox = h('div', { className: 'canvas-error', hidden: true });
   const viewport = h('div', { className: 'canvas-viewport' }, world, band, emptyHint);
   const toolbar = h('div', { className: 'canvas-toolbar', hidden: true });
-  const zoomLabel = h('button', { className: 'canvas-zoom', title: 'Yakınlaştırmayı sıfırla (%100)' }, '100%');
+  const zoomLabel = h('button', { className: 'canvas-zoom', title: L('Yakınlaştırmayı sıfırla (%100)') }, '100%');
   const btn = (name: string, title: string, run: () => unknown, extra = '') => {
     const b = h('button', { className: 'icon-btn ' + extra, title });
     b.append(ico(name));
     b.onclick = () => void run();
     return b;
   };
-  const undoBtn = btn('undo', 'Geri al (Ctrl+Z)', undo);
-  const redoBtn = btn('redo', 'Yinele (Ctrl+Shift+Z)', redo);
+  const undoBtn = btn('undo', L('Geri al (Ctrl+Z)'), undo);
+  const redoBtn = btn('redo', L('Yinele (Ctrl+Shift+Z)'), redo);
   const controls = h(
     'div',
     { className: 'canvas-controls' },
-    btn('card', 'Metin kartı ekle (boş alana çift tıkla)', () => addTextAt(freeSpot('text'), true)),
-    btn('note', 'Kasadan not ekle', addNotePick),
-    btn('link', 'Web bağlantısı ekle', addLinkPrompt),
-    btn('group', 'Grup ekle (seçim varsa çevresine)', groupSelection),
+    btn('card', L('Metin kartı ekle (boş alana çift tıkla)'), () => addTextAt(freeSpot('text'), true)),
+    btn('note', L('Kasadan not ekle'), addNotePick),
+    btn('link', L('Web bağlantısı ekle'), addLinkPrompt),
+    btn('group', L('Grup ekle (seçim varsa çevresine)'), groupSelection),
     h('span', { className: 'sep' }),
     undoBtn,
     redoBtn,
     h('span', { className: 'sep' }),
-    btn('minus', 'Uzaklaştır', () => zoomBy(1 / 1.25)),
+    btn('minus', L('Uzaklaştır'), () => zoomBy(1 / 1.25)),
     zoomLabel,
-    btn('plus', 'Yakınlaştır', () => zoomBy(1.25)),
-    btn('fit', 'Tümünü sığdır', fitAll, 'canvas-fit'),
+    btn('plus', L('Yakınlaştır'), () => zoomBy(1.25)),
+    btn('fit', L('Tümünü sığdır'), fitAll, 'canvas-fit'),
   );
   const hint = h(
     'div',
     { className: 'canvas-hint' },
-    'Sürükle: kaydır · Shift+sürükle: seç · Çift tık: kart · Ctrl+tekerlek: yakınlaştır',
+    L('Sürükle: kaydır · Shift+sürükle: seç · Çift tık: kart · Ctrl+tekerlek: yakınlaştır'),
   );
   // Her bölmenin kendi panosu olabilir; `#canvas` kimliğini ilk bölmedekine main.ts verir.
   const root = h('div', { className: 'canvas-view', hidden: true, tabIndex: -1 }, viewport, errorBox, toolbar, controls, hint);
@@ -329,7 +330,7 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
         },
         (err) => {
           const msg = String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-          if (path !== target) return toast(`Canvas kaydedilemedi: ${msg}`, 'error');
+          if (path !== target) return toast(L`Canvas kaydedilemedi: ${msg}`, 'error');
           dirty = true;
           host.onState(true, msg);
         },
@@ -356,7 +357,7 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     let title: HTMLElement | null = null;
     let body: HTMLElement;
     if (type === 'group') {
-      body = h('div', { className: 'canvas-group-label', title: 'Sürükle: grubu taşı · Çift tık: adını değiştir' });
+      body = h('div', { className: 'canvas-group-label', title: L('Sürükle: grubu taşı · Çift tık: adını değiştir') });
       el.append(body, ...SIDES.map((s) => h('div', { className: `canvas-group-edge ge-${s}` })));
     } else {
       if (type === 'file' || type === 'link') el.append((title = h('div', { className: 'canvas-node-title' })));
@@ -365,7 +366,7 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     }
     el.append(
       ...HANDLES.map((k) => h('div', { className: `canvas-handle h-${k}`, dataset: { handle: k } })),
-      ...SIDES.map((s) => h('div', { className: `canvas-port p-${s}`, dataset: { side: s }, title: 'Başka bir karta sürükleyerek bağla' })),
+      ...SIDES.map((s) => h('div', { className: `canvas-port p-${s}`, dataset: { side: s }, title: L('Başka bir karta sürükleyerek bağla') })),
     );
     const rec = { el, body, title, type: n.type, key: '\0' };
     els.set(n.id, rec);
@@ -406,13 +407,13 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     if (rec.key === key || editing?.id === n.id) return;
     rec.key = key;
     const { body, title } = rec;
-    if (n.type === 'group') return void (body.textContent = String(n.label ?? '') || 'Grup');
+    if (n.type === 'group') return void (body.textContent = String(n.label ?? '') || L('Grup'));
     delete body.dataset.path;
     if (n.type === 'text') {
       const text = String(n.text ?? '');
       body.className = 'canvas-node-body markdown';
       body.dataset.path = path!;
-      if (!text.trim()) return body.replaceChildren(h('div', { className: 'canvas-placeholder' }, 'Yazmak için çift tıkla'));
+      if (!text.trim()) return body.replaceChildren(h('div', { className: 'canvas-placeholder' }, L('Yazmak için çift tıkla')));
       body.innerHTML = host.render(text, path!);
       return void host.fillEmbeds(body, path!, []);
     }
@@ -422,37 +423,37 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
       try {
         site = new URL(url).hostname.replace(/^www\./, '');
       } catch {}
-      title!.replaceChildren(ico('link', 14), h('span', {}, site || 'Bağlantı'));
-      title!.title = 'Sürükle: taşı · Çift tık: adresi değiştir';
-      const open = h('a', { className: 'canvas-link-open', href: url, title: 'Tarayıcıda aç', draggable: false }, url);
+      title!.replaceChildren(ico('link', 14), h('span', {}, site || L('Bağlantı')));
+      title!.title = L('Sürükle: taşı · Çift tık: adresi değiştir');
+      const open = h('a', { className: 'canvas-link-open', href: url, title: L('Tarayıcıda aç'), draggable: false }, url);
       body.className = 'canvas-node-body canvas-link';
-      const go = h('span', { className: 'canvas-link-go' }, 'Tarayıcıda aç');
+      const go = h('span', { className: 'canvas-link-go' }, L('Tarayıcıda aç'));
       go.append(ico('open', 13));
       return body.replaceChildren(open, go);
     }
-    if (n.type !== 'file') return fail(body, `Desteklenmeyen kart türü: ${n.type}`);
+    if (n.type !== 'file') return fail(body, L`Desteklenmeyen kart türü: ${n.type}`);
     const file = String(n.file ?? '');
     const sub = String(n.subpath ?? '').replace(/^#/, '');
     const kind = host.kind(file);
     const shown = kind === 'note' ? noteName(file) : isCanvasPath(file) ? canvasName(file) : basename(file);
-    const name = h('span', { className: 'canvas-title-name', title: `${file}\nTıkla: aç · Ctrl+tık: yeni sekmede` }, shown);
+    const name = h('span', { className: 'canvas-title-name', title: file + '\n' + L('Tıkla: aç · Ctrl+tık: yeni sekmede') }, shown);
     title!.replaceChildren(ico(kind === 'note' ? 'note' : 'card', 14), name, ...(sub ? [h('span', { className: 'sub' }, '› ' + sub)] : []));
     if (IMAGE_EXT.test(file)) {
       // Yeni eklenen görsel indekse henüz düşmemiş olabilir; var olup olmadığını yükleme sonucu söyler.
       const img = h('img', { src: vaultUrl(file), alt: basename(file), draggable: false });
-      img.onerror = () => rec.key === key && fail(body, `Bulunamadı: ${file}`);
+      img.onerror = () => rec.key === key && fail(body, L`Bulunamadı: ${file}`);
       body.className = 'canvas-node-body canvas-image';
       return body.replaceChildren(img);
     }
-    if (!kind) return fail(body, `Bulunamadı: ${file}`);
+    if (!kind) return fail(body, L`Bulunamadı: ${file}`);
     if (kind !== 'note') {
       body.className = 'canvas-node-body canvas-file';
-      return body.replaceChildren(ico(isCanvasPath(file) ? 'card' : 'note', 28), h('span', {}, basename(file)), h('small', {}, 'Açmak için başlığa tıkla'));
+      return body.replaceChildren(ico(isCanvasPath(file) ? 'card' : 'note', 28), h('span', {}, basename(file)), h('small', {}, L('Açmak için başlığa tıkla')));
     }
     const text = await host.readNote(file);
     if (rec.key !== key) return; // Bu arada kart değişti.
     const section = text == null ? null : extractSection(text, sub);
-    if (section == null) return fail(body, `Bulunamadı: ${file}${sub ? '#' + sub : ''}`);
+    if (section == null) return fail(body, L`Bulunamadı: ${file + (sub ? '#' + sub : '')}`);
     body.className = 'canvas-node-body markdown';
     body.dataset.path = file;
     body.innerHTML = host.render(section, file);
@@ -580,18 +581,18 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     const tool = (name: string, title: string, run: () => unknown, cls = '') => btn(name, title, run, cls);
     const single = nodes.length === 1 && !edges.length ? nodes[0] : null;
     const items: (HTMLElement | null)[] = [
-      swatch(null, 'Renk yok'),
+      swatch(null, L('Renk yok')),
       ...COLOR_NAMES.map((name, i) => swatch(String(i + 1), name)),
       h('span', { className: 'sep' }),
       single && ['text', 'link', 'group'].includes(single.type)
-        ? tool('edit', single.type === 'text' ? 'Düzenle (Enter)' : single.type === 'link' ? 'Adresi değiştir' : 'Grubun adını değiştir', () => editNode(single.id))
+        ? tool('edit', single.type === 'text' ? L('Düzenle (Enter)') : single.type === 'link' ? L('Adresi değiştir') : L('Grubun adını değiştir'), () => editNode(single.id))
         : null,
-      single?.type === 'file' ? tool('open', 'Aç', () => host.open(String(single.file), false)) : null,
-      nodes.length && !(single?.type === 'group') ? tool('group', 'Grupla', groupSelection) : null,
-      nodes.some((n) => n.type !== 'group') ? tool('front', 'Öne getir', bringToFront) : null,
-      edges.length === 1 && !nodes.length ? tool('label', 'Etiket (çift tık)', () => editEdgeLabel(edges[0].id)) : null,
-      edges.length && !nodes.length ? tool('arrows', 'Ok yönünü değiştir', cycleEnds) : null,
-      tool('trash', 'Sil (Del)', deleteSelection, 'danger'),
+      single?.type === 'file' ? tool('open', L('Aç'), () => host.open(String(single.file), false)) : null,
+      nodes.length && !(single?.type === 'group') ? tool('group', L('Grupla@@pano'), groupSelection) : null,
+      nodes.some((n) => n.type !== 'group') ? tool('front', L('Öne getir'), bringToFront) : null,
+      edges.length === 1 && !nodes.length ? tool('label', L('Etiket (çift tık)'), () => editEdgeLabel(edges[0].id)) : null,
+      edges.length && !nodes.length ? tool('arrows', L('Ok yönünü değiştir'), cycleEnds) : null,
+      tool('trash', L('Sil (Del)'), deleteSelection, 'danger'),
     ];
     toolbar.replaceChildren(...items.filter((el): el is HTMLElement => !!el));
     toolbar.hidden = false;
@@ -644,17 +645,17 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
   async function addNotePick() {
     const at = freeSpot('file');
     const res = await quickPick(
-      'Panoya eklenecek notu seç…',
+      L('Panoya eklenecek notu seç…'),
       host.notes().map((n) => ({ label: noteName(n.path), detail: n.path.includes('/') ? n.path.slice(0, n.path.lastIndexOf('/')) : '', value: n.path })),
       { create: false },
     );
     if (res && 'value' in res && path) addNode(make('file', at, { file: res.value }));
   }
 
-  const validUrl = (v: string) => (isUrl(v) ? null : 'http:// ya da https:// ile başlayan bir adres yaz');
+  const validUrl = (v: string) => (isUrl(v) ? null : L('http:// ya da https:// ile başlayan bir adres yaz'));
   async function addLinkPrompt() {
     const at = freeSpot('link');
-    const url = await promptText('Web bağlantısı', 'https://', validUrl);
+    const url = await promptText(L('Web bağlantısı'), 'https://', validUrl);
     if (url && path) addNode(make('link', at, { url }));
   }
 
@@ -663,8 +664,8 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     const b = boundsOf(inside);
     const pad = 30;
     const group: CNode = b
-      ? { id: newId(), type: 'group', x: b.x - pad, y: b.y - pad, width: b.width + pad * 2, height: b.height + pad * 2, label: 'Grup' }
-      : make('group', freeSpot('group'), { label: 'Grup' });
+      ? { id: newId(), type: 'group', x: b.x - pad, y: b.y - pad, width: b.width + pad * 2, height: b.height + pad * 2, label: L('Grup') }
+      : make('group', freeSpot('group'), { label: L('Grup') });
     addNode(group, { front: false });
     editNode(group.id);
   }
@@ -705,7 +706,7 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     if (n.type === 'text') return startEdit(id);
     if (n.type === 'group') return editGroupLabel(id);
     if (n.type === 'link') {
-      return void promptText('Web bağlantısı', String(n.url ?? ''), validUrl).then((url) => {
+      return void promptText(L('Web bağlantısı'), String(n.url ?? ''), validUrl).then((url) => {
         const now = node(id);
         if (url && now && url !== now.url) change(() => (now.url = url));
       });
@@ -719,7 +720,7 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     const n = node(id);
     if (!rec || !n || n.type !== 'text') return;
     select([id]);
-    const area = h('textarea', { className: 'canvas-editor', value: String(n.text ?? ''), spellcheck: false, placeholder: 'Markdown yaz…  (Esc: bitir)' });
+    const area = h('textarea', { className: 'canvas-editor', value: String(n.text ?? ''), spellcheck: false, placeholder: L('Markdown yaz…  (Esc: bitir)') });
     editing = { id, area, snapshot: snapshot() };
     rec.el.classList.add('editing');
     rec.body.className = 'canvas-node-body';
@@ -1136,39 +1137,39 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
     const edgeId = t.closest<HTMLElement | SVGElement>('[data-edge]')?.dataset.edge;
     if (n) {
       if (!selNodes.has(n.id)) select([n.id]);
-      const editLabel = n.type === 'text' ? 'Düzenle' : n.type === 'link' ? 'Adresi değiştir' : 'Adını değiştir';
+      const editLabel = n.type === 'text' ? L('Düzenle') : n.type === 'link' ? L('Adresi değiştir') : L('Adını değiştir');
       return contextMenu(e, [
         ...(['text', 'link', 'group'].includes(n.type) ? [{ label: editLabel, run: () => editNode(n.id) }] : []),
         ...(n.type === 'file' && n.file
           ? [
-              { label: 'Aç', run: () => host.open(n.file!, false) },
-              { label: 'Yeni sekmede aç', run: () => host.open(n.file!, true) },
+              { label: L('Aç'), run: () => host.open(n.file!, false) },
+              { label: L('Yeni sekmede aç'), run: () => host.open(n.file!, true) },
             ]
           : []),
-        ...(n.type === 'link' && n.url ? [{ label: 'Tarayıcıda aç', run: () => host.openExternal(n.url!) }] : []),
-        ...(n.type !== 'group' ? [{ label: 'Öne getir', run: bringToFront }] : []),
-        { label: 'Grupla', run: groupSelection },
+        ...(n.type === 'link' && n.url ? [{ label: L('Tarayıcıda aç'), run: () => host.openExternal(n.url!) }] : []),
+        ...(n.type !== 'group' ? [{ label: L('Öne getir'), run: bringToFront }] : []),
+        { label: L('Grupla@@pano'), run: groupSelection },
         null,
-        { label: 'Sil', danger: true, run: deleteSelection },
+        { label: L('Sil'), danger: true, run: deleteSelection },
       ]);
     }
     if (edgeId) {
       if (!selEdges.has(edgeId)) select([], [edgeId]);
       return contextMenu(e, [
-        { label: 'Etiketi düzenle', run: () => editEdgeLabel(edgeId) },
-        { label: 'Ok yönünü değiştir', run: cycleEnds },
+        { label: L('Etiketi düzenle@@kenar'), run: () => editEdgeLabel(edgeId) },
+        { label: L('Ok yönünü değiştir'), run: cycleEnds },
         null,
-        { label: 'Sil', danger: true, run: deleteSelection },
+        { label: L('Sil'), danger: true, run: deleteSelection },
       ]);
     }
     contextMenu(e, [
-      { label: 'Buraya metin kartı', run: () => void addTextAt(at, true) },
-      { label: 'Not ekle…', run: () => void addNotePick() },
-      { label: 'Web bağlantısı ekle…', run: () => void addLinkPrompt() },
-      { label: 'Grup ekle', run: groupSelection },
+      { label: L('Buraya metin kartı'), run: () => void addTextAt(at, true) },
+      { label: L('Not ekle…'), run: () => void addNotePick() },
+      { label: L('Web bağlantısı ekle…'), run: () => void addLinkPrompt() },
+      { label: L('Grup ekle'), run: groupSelection },
       null,
-      { label: 'Tümünü seç', run: () => select(doc.nodes.map((x) => x.id), doc.edges.map((x) => x.id)) },
-      { label: 'Tümünü sığdır', run: fitAll },
+      { label: L('Tümünü seç'), run: () => select(doc.nodes.map((x) => x.id), doc.edges.map((x) => x.id)) },
+      { label: L('Tümünü sığdır'), run: fitAll },
     ]);
   });
 
@@ -1235,7 +1236,7 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
       let offset = 0;
       for (const file of files) {
         if (!IMAGE_EXT.test(file.name) && !/\.pdf$/i.test(file.name)) {
-          toast(`Desteklenmeyen dosya türü: ${file.name}`, 'error');
+          toast(L`Desteklenmeyen dosya türü: ${file.name}`, 'error');
           continue;
         }
         try {
@@ -1361,9 +1362,9 @@ export function createCanvasView(stage: HTMLElement, host: CanvasHost) {
       doc = { nodes: [], edges: [] };
       broken = true;
       errorBox.replaceChildren(
-        h('strong', {}, 'Bu canvas açılamadı'),
+        h('strong', {}, L('Bu canvas açılamadı')),
         h('span', {}, String((err as Error).message)),
-        h('span', {}, 'Dosyaya dokunulmadı; başka bir programla düzeltip yeniden açabilirsin.'),
+        h('span', {}, L('Dosyaya dokunulmadı; başka bir programla düzeltip yeniden açabilirsin.')),
       );
     }
     errorBox.hidden = !broken;

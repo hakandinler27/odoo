@@ -8,6 +8,7 @@ import {
   type SimulationNodeDatum,
 } from 'd3-force';
 import { buildGraph, compileGroups, DEFAULT_SETTINGS, GROUP_COLORS, groupColor, normalizeSettings } from '../shared/graph.js';
+import { L } from './i18n';
 import { icon } from './icons';
 import './styles/graph.css';
 import type { GraphData } from './types';
@@ -144,7 +145,7 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
       sim.alpha(first ? 1 : 0.5).restart();
     }
     if (recenter) centerView();
-    count.textContent = `${nodes.length} düğüm · ${links.length} bağlantı`;
+    count.textContent = L`${nodes.length} düğüm · ${links.length} bağlantı`;
     empty.hidden = nodes.length > 0;
     recolor();
   }
@@ -276,10 +277,10 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
   // ---------- Ayar paneli ----------
 
   const count = h('span', { className: 'graph-count' });
-  const empty = h('div', { className: 'graph-empty', hidden: true }, 'Bu ayarlarla gösterilecek düğüm yok.');
+  const empty = h('div', { className: 'graph-empty', hidden: true }, L('Bu ayarlarla gösterilecek düğüm yok.'));
   const body = h('div', { className: 'graph-panel-body' });
   const chevron = icon('chevron', 14);
-  const toggle = h('button', { className: 'graph-panel-toggle', title: 'Graf ayarlarını aç / kapat' }, chevron, h('span', {}, 'Graf ayarları'));
+  const toggle = h('button', { className: 'graph-panel-toggle', title: L('Graf ayarlarını aç / kapat') }, chevron, h('span', {}, L('Graf ayarları')));
   const panel = h('div', { className: 'graph-panel' }, h('header', {}, toggle, count), body);
   const setOpen = (open: boolean) => {
     settings.open = open;
@@ -314,14 +315,14 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
   }
 
   function scopeSection() {
-    const depth = slider('Derinlik', 'depth', 1, 3, 1, (v) => `${v} adım`, () => rebuild());
+    const depth = slider(L('Derinlik'), 'depth', 1, 3, 1, (v) => L`${v} adım`, () => rebuild());
     depth.classList.add('graph-depth');
-    const all = h('button', { className: 'graph-scope-all' }, 'Tüm kasa');
+    const all = h('button', { className: 'graph-scope-all' }, L('Tüm kasa'));
     const local = h('button', {
       className: 'graph-scope-local',
       disabled: !canLocal,
-      title: canLocal ? 'Geçerli not ve çevresindeki bağlantılar' : 'Yerel graf için önce bir not aç',
-    }, 'Yerel');
+      title: canLocal ? L('Geçerli not ve çevresindeki bağlantılar') : L('Yerel graf için önce bir not aç'),
+    }, L('Yerel'));
     const sync = () => {
       all.classList.toggle('active', !isLocal());
       local.classList.toggle('active', isLocal());
@@ -338,7 +339,7 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
     all.onclick = pick('all');
     local.onclick = pick('local');
     sync();
-    return section('Kapsam', h('div', { className: 'segmented graph-scope' }, all, local), depth);
+    return section(L('Kapsam'), h('div', { className: 'segmented graph-scope' }, all, local), depth);
   }
 
   function filterSection() {
@@ -346,8 +347,8 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
       className: 'graph-filter',
       type: 'search',
       spellcheck: false,
-      placeholder: 'Filtre: kelime, #etiket, path:klasör…',
-      title: 'kelime (not adı) · #etiket ya da tag:etiket · path:klasör · file:ad · -hariç · a OR b · /regex/',
+      placeholder: L('Filtre: kelime, #etiket, path:klasör…'),
+      title: L('kelime (not adı) · #etiket ya da tag:etiket · path:klasör · file:ad · -hariç · a OR b · /regex/'),
       value: settings.filter,
     });
     const run = debounce(() => rebuild(), 140);
@@ -358,12 +359,12 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
     };
     const hasFiles = !!data.files?.length;
     return section(
-      'Filtreler',
+      L('Filtreler'),
       input,
-      check('Etiketler', 'showTags', () => rebuild()),
-      hasFiles ? check('Ekler', 'showAttachments', () => rebuild()) : null,
-      check('Henüz olmayan notlar', 'showMissing', () => rebuild()),
-      check('Yetim notlar', 'showOrphans', () => rebuild()),
+      check(L('Etiketler'), 'showTags', () => rebuild()),
+      hasFiles ? check(L('Ekler'), 'showAttachments', () => rebuild()) : null,
+      check(L('Henüz olmayan notlar'), 'showMissing', () => rebuild()),
+      check(L('Yetim notlar'), 'showOrphans', () => rebuild()),
     );
   }
 
@@ -374,14 +375,14 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
     const render = () => {
       list.replaceChildren(
         ...settings.groups.flatMap((group, i) => {
-          const swatch = h('button', { className: 'graph-swatch', title: 'Renk seç' });
+          const swatch = h('button', { className: 'graph-swatch', title: L('Renk seç') });
           swatch.style.background = group.color;
           swatch.onclick = () => ((picking = picking === i ? -1 : i), render());
           const query = h('input', {
             className: 'graph-group-query',
             type: 'text',
             spellcheck: false,
-            placeholder: 'tag:proje, path:klasör, kelime…',
+            placeholder: L('tag:proje, path:klasör, kelime…'),
             value: group.query,
           });
           query.oninput = () => {
@@ -389,7 +390,7 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
             recolorSoon();
             save();
           };
-          const remove = h('button', { className: 'icon-btn graph-group-remove', title: 'Grubu sil' }, icon('x', 13));
+          const remove = h('button', { className: 'icon-btn graph-group-remove', title: L('Grubu sil') }, icon('x', 13));
           remove.onclick = () => {
             settings.groups.splice(i, 1);
             picking = -1;
@@ -419,7 +420,7 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
         }),
       );
     };
-    const add = h('button', { className: 'graph-group-add' }, icon('plus', 13), h('span', {}, 'Grup ekle'));
+    const add = h('button', { className: 'graph-group-add' }, icon('plus', 13), h('span', {}, L('Grup ekle')));
     add.onclick = () => {
       const used = new Set(settings.groups.map((g) => g.color));
       const color = GROUP_COLORS.find((c) => !used.has(c)) ?? GROUP_COLORS[settings.groups.length % GROUP_COLORS.length];
@@ -430,25 +431,25 @@ export function showGraph(canvas: HTMLCanvasElement, data: GraphData, opts: Grap
       list.querySelector<HTMLInputElement>('.graph-group:last-of-type input')?.focus();
     };
     render();
-    return section('Renk grupları', list, add);
+    return section(L('Renk grupları'), list, add);
   }
 
   function displaySection() {
-    const zoom = slider('Ad eşiği', 'labelZoom', 0.1, 2, 0.05, (v) => `%${Math.round(v * 100)}`, draw);
-    zoom.title = 'Not adları bu yakınlaştırma düzeyinden sonra görünür';
+    const zoom = slider(L('Ad eşiği'), 'labelZoom', 0.1, 2, 0.05, (v) => L`%${Math.round(v * 100)}`, draw);
+    zoom.title = L('Not adları bu yakınlaştırma düzeyinden sonra görünür');
     zoom.hidden = !settings.labels;
     return section(
-      'Görünüm',
-      slider('Düğüm boyutu', 'nodeSize', 0.5, 2.5, 0.1, (v) => `×${v.toFixed(1)}`, draw),
-      slider('Bağlantı uzunluğu', 'linkDistance', 20, 250, 5, String, applyForces),
-      slider('İtme kuvveti', 'repel', 20, 600, 10, String, applyForces),
-      check('Not adları', 'labels', () => ((zoom.hidden = !settings.labels), draw())),
+      L('Görünüm@@graf'),
+      slider(L('Düğüm boyutu'), 'nodeSize', 0.5, 2.5, 0.1, (v) => `×${v.toFixed(1)}`, draw),
+      slider(L('Bağlantı uzunluğu'), 'linkDistance', 20, 250, 5, String, applyForces),
+      slider(L('İtme kuvveti'), 'repel', 20, 600, 10, String, applyForces),
+      check(L('Not adları'), 'labels', () => ((zoom.hidden = !settings.labels), draw())),
       zoom,
     );
   }
 
   function renderPanel() {
-    const reset = h('button', { className: 'graph-reset' }, 'Varsayılana dön');
+    const reset = h('button', { className: 'graph-reset' }, L('Varsayılana dön'));
     reset.onclick = () => {
       const scopeChanged = settings.scope !== DEFAULT_SETTINGS.scope;
       Object.assign(settings, normalizeSettings(null), { open: settings.open });

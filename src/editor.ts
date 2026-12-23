@@ -24,6 +24,7 @@ import { focusMode, typewriter } from './focus';
 import { foldAll, folding, noBlockFolding, unfoldAll } from './fold';
 import { filterAnchors, linkContext, listBlocks, parseHeadings, splitLink } from '../shared/links.js';
 import { isMediaPath } from '../shared/media.js';
+import { L } from './i18n';
 import { type LiveHost, livePreview, refreshLinks } from './live';
 import { addProperty } from './props';
 import { toggleTaskAt } from './task-edit';
@@ -170,6 +171,35 @@ export interface EditorOptions {
   typewriter: boolean;
 }
 
+/** CodeMirror'ın kendi metinleri (arama çubuğu, satıra git, ekran okuyucu bildirimleri). */
+const phrases = EditorState.phrases.of({
+  Find: L('Bul'),
+  Replace: L('Değiştir'),
+  next: L('Sonraki'),
+  previous: L('Önceki'),
+  all: L('Tümü'),
+  'match case': L('Büyük/küçük harf duyarlı'),
+  regexp: L('Düzenli ifade'),
+  'by word': L('Tam kelime'),
+  replace: L('Değiştir'),
+  'replace all': L('Tümünü değiştir'),
+  close: L('Kapat'),
+  'Go to line': L('Satıra git'),
+  go: L('Git'),
+  'current match': L('Geçerli eşleşme'),
+  'on line': L('satır@@bildirim'),
+  'replaced $ matches': L('$ eşleşme değiştirildi'),
+  'replaced match on line $': L('$. satırdaki eşleşme değiştirildi'),
+  'folded code': L('Katlanmış bölüm'),
+  unfold: L('Aç@@katlama'),
+  'Folded lines': L('Katlanan satırlar'),
+  'Unfolded lines': L('Açılan satırlar'),
+  to: L('–@@satır aralığı'),
+  Completions: L('Öneriler'),
+  'Selection deleted': L('Seçim silindi'),
+  'Control character': L('Denetim karakteri'),
+});
+
 /** private: şifreli not editörü. Eklentilerin editör uzantıları takılmaz, yazım denetimi ve otomatik düzeltme kapalıdır. */
 export function createEditor(parent: HTMLElement, host: EditorHost, { private: secret = false } = {}) {
   const extras = () => (secret ? [] : extraExtensions);
@@ -272,6 +302,7 @@ export function createEditor(parent: HTMLElement, host: EditorHost, { private: s
     folding(),
     highlightSelectionMatches(),
     search({ top: true }),
+    phrases,
     zoom(),
     slashMenu(),
     autocompletion({ override: [complete, slashSource(host, () => options.slashMenu)], icons: false, addToOptions: [slashIcons] }),

@@ -5,6 +5,7 @@ import { type BlockInfo, EditorView, ViewPlugin, type ViewUpdate } from '@codemi
 import { blockAt, blockLabel, dropTarget, indentOf, kindOf, turnKinds } from '../shared/blocks.js';
 import { type Block, blocksOf, convert, duplicate, lineAt, lineStart, moveBlock, moveBlockTo, remove, type Target, type TurnKind } from './blocks';
 import { icon } from './icons';
+import { L } from './i18n';
 import { blockIcon } from './slash';
 import { h } from './ui';
 import { zoomTo } from './zoom';
@@ -16,17 +17,17 @@ export interface BlockHost {
 }
 
 const KIND_LABELS: Record<TurnKind, string> = {
-  paragraph: 'Metin',
-  h1: 'Başlık 1',
-  h2: 'Başlık 2',
-  h3: 'Başlık 3',
-  h4: 'Başlık 4',
-  bullet: 'Madde listesi',
-  ordered: 'Numaralı liste',
-  task: 'Görev',
-  quote: 'Alıntı',
-  callout: 'Bilgi kutusu',
-  code: 'Kod bloğu',
+  paragraph: L('Metin'),
+  h1: L('Başlık 1'),
+  h2: L('Başlık 2'),
+  h3: L('Başlık 3'),
+  h4: L('Başlık 4'),
+  bullet: L('Madde listesi'),
+  ordered: L('Numaralı liste'),
+  task: L('Görev'),
+  quote: L('Alıntı'),
+  callout: L('Bilgi kutusu'),
+  code: L('Kod bloğu'),
 };
 
 type Item = { label: string; run: () => void; icon?: HTMLElement; danger?: boolean; checked?: boolean; keep?: boolean } | null;
@@ -38,7 +39,7 @@ function openMenu(view: EditorView, block: Block, at: { x: number; y: number }, 
   closeMenu?.();
   const menu = h('div', { className: 'ctx-menu block-menu', tabIndex: -1 });
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'Blok menüsü');
+  menu.setAttribute('aria-label', L('Blok menüsü'));
   const doc = view.state.doc;
   const close = (focus = true) => {
     menu.remove();
@@ -80,17 +81,17 @@ function openMenu(view: EditorView, block: Block, at: { x: number; y: number }, 
     return el;
   };
   const main = (): Item[] => [
-    ...(kinds.length ? [{ label: 'Dönüştür…', icon: withIcon('swap'), keep: true, run: () => show(turn()) }] : []),
-    { label: section ? 'Bölümü çoğalt' : 'Çoğalt', icon: withIcon('file-plus'), run: () => void duplicate(view, block) },
-    { label: 'Yukarı taşı', icon: withIcon('arrow-up'), run: () => void moveBlock(view, block, -1) },
-    { label: 'Aşağı taşı', icon: withIcon('arrow-down'), run: () => void moveBlock(view, block, 1) },
-    ...(block.type === 'hr' ? [] : [{ label: section ? 'Başlık bağlantısını kopyala' : 'Blok bağlantısını kopyala', icon: blockIcon('link'), run: () => host.copyBlockLink(block.from) }]),
-    ...(section || block.type === 'item' ? [{ label: 'Yakınlaş', icon: withIcon('search'), run: () => zoomTo(view, block) }] : []),
+    ...(kinds.length ? [{ label: L('Dönüştür…'), icon: withIcon('swap'), keep: true, run: () => show(turn()) }] : []),
+    { label: section ? L('Bölümü çoğalt') : L('Çoğalt'), icon: withIcon('file-plus'), run: () => void duplicate(view, block) },
+    { label: L('Yukarı taşı'), icon: withIcon('arrow-up'), run: () => void moveBlock(view, block, -1) },
+    { label: L('Aşağı taşı'), icon: withIcon('arrow-down'), run: () => void moveBlock(view, block, 1) },
+    ...(block.type === 'hr' ? [] : [{ label: section ? L('Başlık bağlantısını kopyala') : L('Blok bağlantısını kopyala'), icon: blockIcon('link'), run: () => host.copyBlockLink(block.from) }]),
+    ...(section || block.type === 'item' ? [{ label: L('Yakınlaş'), icon: withIcon('search'), run: () => zoomTo(view, block) }] : []),
     null,
-    { label: section ? 'Bölümü sil' : 'Sil', icon: withIcon('x'), danger: true, run: () => void remove(view, block) },
+    { label: section ? L('Bölümü sil') : L('Sil'), icon: withIcon('x'), danger: true, run: () => void remove(view, block) },
   ];
   const turn = (): Item[] => [
-    { label: 'Geri', icon: withIcon('arrow-left'), keep: true, run: () => show(main()) },
+    { label: L('Geri'), icon: withIcon('arrow-left'), keep: true, run: () => show(main()) },
     null,
     ...kinds.map((k) => ({ label: KIND_LABELS[k], icon: blockIcon(k), checked: k === now, run: () => void convert(view, block, k) })),
   ];
@@ -138,7 +139,7 @@ class Handle {
     readonly view: EditorView,
     readonly host: BlockHost,
   ) {
-    this.el = h('div', { className: 'cm-block-handle', title: 'Taşımak için sürükle, menü için tıkla', hidden: true });
+    this.el = h('div', { className: 'cm-block-handle', title: L('Taşımak için sürükle, menü için tıkla'), hidden: true });
     this.el.setAttribute('aria-hidden', 'true');
     this.el.append(icon('grip', 14));
     this.line = h('div', { className: 'cm-block-drop', hidden: true });
@@ -220,7 +221,7 @@ class Handle {
       if (!ghost) {
         if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return;
         const label = blockLabel(blocksOf(view.state), block);
-        ghost = document.body.appendChild(h('div', { className: 'block-ghost' }, label.slice(0, 60) || 'Blok'));
+        ghost = document.body.appendChild(h('div', { className: 'block-ghost' }, label.slice(0, 60) || L('Blok')));
         document.documentElement.classList.add('block-dragging');
         this.el.classList.add('dragging');
         // Kenara yaklaşınca sayfa kayar.

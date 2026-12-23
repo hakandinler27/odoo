@@ -15,6 +15,7 @@ import {
 } from '@codemirror/language';
 import { type EditorState, type Extension, type Range, type StateEffect } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
+import { L } from './i18n';
 import './styles/table-fold.css';
 
 type DocRange = { from: number; to: number };
@@ -110,7 +111,7 @@ class Chevron extends WidgetType {
     const el = document.createElement('span');
     el.className = `cm-fold-chevron cm-fold-h${this.level}` + (this.open ? '' : ' cm-fold-closed');
     el.dataset.fold = this.open ? 'open' : 'closed';
-    el.title = this.open ? 'Katla' : 'Aç';
+    el.title = this.open ? L('Katla') : L('Aç@@katlama');
     el.setAttribute('aria-hidden', 'true');
     el.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return;

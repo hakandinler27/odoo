@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filterSlash, SLASH_COMMANDS, slashContext, slashEdit } from '../shared/slash.js';
+import { setLang } from '../shared/i18n.js';
 
 /** `|` ile gösterilen imleçte komutu uygular; sonuçta imleç (ya da seçim) yine `|` ile gösterilir. */
 function run(id, marked, neighbours = {}) {
@@ -60,4 +61,23 @@ test('slashEdit: blok boş satırın yerine, dolu satırın altına gelir', () =
   assert.equal(run('code', '- /k|'), '```\n|\n```');
   assert.equal(run('table-view', '/t|', { starter: '```tablo\nkaynak: x\n```\n' }), '```tablo\nkaynak: x\n```\n\n|');
   assert.equal(slashEdit({ id: 'date', line: '/t', from: 0, to: 2 }), null);
+});
+
+test('İngilizce arayüzde adlar ve başlangıç içeriği çevrilir, Türkçe arama da çalışır', (t) => {
+  t.after(() => setLang('tr'));
+  setLang('en');
+  const ids = (q) => filterSlash(q).map((c) => c.id);
+  const byId = (id) => SLASH_COMMANDS.find((c) => c.id === id);
+  assert.equal(byId('h1').label, 'Heading 1');
+  assert.equal(byId('image').hint, 'choose file');
+  for (const [q, id] of [['heading 2', 'h2'], ['baslik 2', 'h2'], ['image', 'image'], ['gorsel', 'image'], ['insert', 'template'], ['sablon', 'template'], ['tip', 'callout-tip'], ['ipucu', 'callout-tip'], ['gorev', 'task'], ['tablo g', 'table-view']]) {
+    assert.equal(ids(q)[0], id, q);
+  }
+  assert.match(slashEdit({ id: 'table', line: '/', from: 0, to: 1 }).insert, /^\| Header 1 \| Header 2 \|/);
+  // Ayrıştırılan yazım dile göre değişmez.
+  assert.match(slashEdit({ id: 'callout', line: '/', from: 0, to: 1 }).insert, /^> \[!note\] /);
+  setLang('tr');
+  assert.equal(byId('h1').label, 'Başlık 1');
+  assert.equal(ids('heading 2')[0], 'h2');
+  assert.equal(ids('insert')[0], 'template');
 });

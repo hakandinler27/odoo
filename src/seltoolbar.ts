@@ -5,19 +5,20 @@ import { syntaxTree } from '@codemirror/language';
 import { type EditorState, type Extension, StateField } from '@codemirror/state';
 import { EditorView, showTooltip, type Tooltip, type TooltipView } from '@codemirror/view';
 import { isMarked, toggleMark } from '../shared/format.js';
+import { L } from './i18n';
 import { h } from './ui';
 import './styles/blocks.css';
 
 export type FormatKind = 'bold' | 'italic' | 'strike' | 'highlight' | 'code' | 'link' | 'wikilink';
 const MARKS: Partial<Record<FormatKind, string>> = { bold: '**', italic: '*', strike: '~~', highlight: '==', code: '`' };
 const BUTTONS: [FormatKind, string, string][] = [
-  ['bold', 'B', 'Kalın'],
-  ['italic', 'I', 'İtalik'],
-  ['strike', 'S', 'Üstü çizili'],
-  ['highlight', 'A', 'Vurgu'],
-  ['code', '</>', 'Kod'],
-  ['link', '↗', 'Bağlantı (adres)'],
-  ['wikilink', '[[ ]]', 'Not bağlantısı'],
+  ['bold', 'B', L('Kalın')],
+  ['italic', 'I', L('İtalik')],
+  ['strike', 'S', L('Üstü çizili')],
+  ['highlight', 'A', L('Vurgu')],
+  ['code', '</>', L('Kod')],
+  ['link', '↗', L('Bağlantı (adres)')],
+  ['wikilink', '[[ ]]', L('Not bağlantısı')],
 ];
 
 export function formatSelection(view: EditorView, kind: FormatKind) {
@@ -51,7 +52,7 @@ function create(view: EditorView): TooltipView {
   });
   const dom = h('div', { className: 'cm-seltoolbar' }, ...buttons);
   dom.setAttribute('role', 'toolbar');
-  dom.setAttribute('aria-label', 'Seçimi biçimlendir');
+  dom.setAttribute('aria-label', L('Seçimi biçimlendir'));
   dom.addEventListener('mousedown', (e) => e.preventDefault()); // Seçim ve odak editörde kalsın.
   const mark = () => {
     const { from, to } = view.state.selection.main;

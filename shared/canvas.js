@@ -2,6 +2,8 @@
 // Dosya biçimi: https://jsoncanvas.org — { nodes: [...], edges: [...] }.
 // Tanımadığımız alanlara dokunulmaz; dosya başka bir programla (ör. Obsidian) açılıp kaydedilebilir.
 
+import { L } from './i18n.js';
+
 /** @typedef {'top' | 'right' | 'bottom' | 'left'} Side */
 /** @typedef {{x: number, y: number}} Point */
 /** @typedef {{x: number, y: number, width: number, height: number}} Rect */
@@ -47,9 +49,9 @@ export function parseCanvas(text) {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error('Geçersiz canvas dosyası (JSON okunamadı)');
+    throw new Error(L('Geçersiz canvas dosyası (JSON okunamadı)'));
   }
-  if (!isObject(raw)) throw new Error('Geçersiz canvas dosyası');
+  if (!isObject(raw)) throw new Error(L('Geçersiz canvas dosyası'));
   const ids = new Set();
   const nodes = [];
   for (const n of Array.isArray(raw.nodes) ? raw.nodes : []) {
