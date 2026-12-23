@@ -308,7 +308,7 @@ function setupDialog(renew = false) {
           'ul',
           {},
           h('li', {}, L('“Expiration”: anahtarın süresi. Dolunca yenisi istenir; uzun bir süre seç.')),
-          h('li', {}, L('“Repository access”: “Only select repositories” seçeneğini işaretle ve not depoyu seç.')),
+          h('li', {}, L('“Repository access”: “Only select repositories” seçeneğini işaretle ve not deposunu seç.')),
           h('li', {}, L('“Permissions” → “Contents”: “Read and write”. Başka izin gerekmez.')),
           h('li', {}, L('“Generate token” düğmesine bas ve github_pat_ ile başlayan metni kopyala; GitHub onu bir kez gösterir.')),
         ),

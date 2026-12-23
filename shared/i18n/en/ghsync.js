@@ -38,7 +38,7 @@ export default {
   'Yalnız bu depoya izinli bir erişim anahtarı oluştur': 'Create an access token limited to that repository',
   'Anahtar sayfasını aç': 'Open the token page',
   '“Expiration”: anahtarın süresi. Dolunca yenisi istenir; uzun bir süre seç.': '“Expiration”: how long the token lasts. You’ll be asked for a new one when it runs out, so pick a long period.',
-  '“Repository access”: “Only select repositories” seçeneğini işaretle ve not depoyu seç.': '“Repository access”: choose “Only select repositories” and pick your notes repository.',
+  '“Repository access”: “Only select repositories” seçeneğini işaretle ve not deposunu seç.': '“Repository access”: choose “Only select repositories” and pick your notes repository.',
   '“Permissions” → “Contents”: “Read and write”. Başka izin gerekmez.': '“Permissions” → “Contents”: “Read and write”. No other permission is needed.',
   '“Generate token” düğmesine bas ve github_pat_ ile başlayan metni kopyala; GitHub onu bir kez gösterir.': 'Click “Generate token” and copy the text starting with github_pat_; GitHub shows it only once.',
   'Erişim anahtarını yenile': 'Renew the access token',
