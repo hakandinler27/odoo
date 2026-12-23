@@ -11,6 +11,7 @@ import { createDeviceReminders } from '../../shared/reminders.js';
 import type { Api, DataFile, ReplaceNote, TableRow, VaultInfo } from '../types';
 import { confirmDialog, h, openModal, promptText, toast } from '../ui';
 import { setUrlMappers } from '../vault-url';
+import { mobileGitHub } from './github';
 import { mobileImporter } from './importer';
 import type { OpenedVault, Platform } from './platform';
 
@@ -167,7 +168,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
                     onclick: async (e: MouseEvent) => {
                       e.stopPropagation();
                       if (!(await confirmDialog(L`“${name}” kasası ve içindeki bütün notlar bu cihazdan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`, L('Kalıcı olarak sil')))) return;
-                      await platform.deleteVault(name).catch(fail);
+                      await Promise.resolve().then(() => (github.forget(name), platform.deleteVault(name))).catch(fail);
                       void draw();
                     },
                   },
@@ -222,6 +223,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
   // ---------- window.api ----------
 
   const noop = () => () => {};
+  const github = mobileGitHub(platform, need);
 
   const impl: { [K in keyof Api]?: Api[K] } = {
     async getVault() {
@@ -318,11 +320,11 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     async closeWindow() {},
     ...mobileImporter(need, rescan),
     deviceReminders: platform.notifications && createDeviceReminders(platform.notifications, { storage: localStorage, language: lang }),
+    ...github.api,
     onVaultChanged(cb) {
       changeListeners.add(cb);
       return () => changeListeners.delete(cb);
     },
-    onDataChanged: noop,
     onFlush: noop,
   };
 

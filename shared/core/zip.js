@@ -197,7 +197,8 @@ export function unzip(bytes) {
   return out;
 }
 
-const hidden = (path) => path.split('/').some((part) => part.startsWith('.') && part !== '.defter');
+// .defter/sync: kasanın bu cihazdaki eşitleme kimliği; başka yere kopyalanan kasa aynı cihaz sanılmasın.
+const hidden = (path) => path === '.defter/sync' || path.startsWith('.defter/sync/') || path.split('/').some((part) => part.startsWith('.') && part !== '.defter');
 
 /**
  * Kasayı ZIP'e yazar. `.defter/` (geçmiş, yer imleri, eklentiler) dahildir; öteki gizli klasörler

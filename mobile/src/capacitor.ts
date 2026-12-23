@@ -8,6 +8,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { L } from '../../shared/i18n.js';
 import { capacitorNotifications } from './notifications';
+import { nativeGitHub } from './github';
 import type { OpenedVault, Platform, VaultFs } from '../../src/mobile/platform';
 
 const DIR = Directory.Data;
@@ -95,6 +96,7 @@ export function capacitorFs(base: string): VaultFs {
       else await Filesystem.deleteFile({ path: at(p), directory: DIR });
     },
     exists,
+    removeEmptyDir: (p) => Filesystem.rmdir({ path: at(p), directory: DIR, recursive: false }),
   };
 }
 
@@ -110,6 +112,7 @@ async function shareBytes(name: string, base64: string) {
 
 export function capacitorPlatform(): Platform {
   const root = capacitorFs(VAULTS);
+  const github = (name: string) => nativeGitHub(name, capacitorFs('github'), fromBase64);
   return {
     native: true,
     notifications: capacitorNotifications(),
@@ -128,7 +131,13 @@ export function capacitorPlatform(): Platform {
       const web = Capacitor.convertFileSrc(uri).replace(/\/+$/, '');
       return { fs, root: uri, fileUrl: (path) => `${web}/${encodePath(path)}` };
     },
-    deleteVault: (name) => root.remove(name),
+    async deleteVault(name) {
+      const { tokens, store } = github(name);
+      await tokens.clear();
+      await store.clear();
+      await root.remove(name);
+    },
+    github,
     saveFile: (name, bytes) => shareBytes(name, toBase64(bytes)),
     async openVaultFile(vault, path) {
       try {

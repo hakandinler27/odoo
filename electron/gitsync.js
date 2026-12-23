@@ -67,7 +67,8 @@ export class GitSync {
    * @param {string} root kasa kökü
    * @param {{gitPath?: string, allowLocal?: boolean, now?: () => Date,
    *   flush?: (block: boolean) => Promise<void>, merged?: (files: string[]) => Promise<void>,
-   *   onState?: (busy: boolean) => void}} [opts]
+   *   onState?: (busy: boolean) => void, otherMethod?: () => Promise<boolean>}} [opts]
+   *   otherMethod: kasa GitHub yöntemiyle eşitleniyorsa true; o zaman bu yöntem hiçbir şey değiştirmez.
    *   flush: açık notları kaydettirir; block=true ise birleştirme bitene kadar düzenleme de durdurulur.
    *   merged: birleştirme bitti (files: değişen dosyalar; başarısızsa boş); düzenleme yeniden açılır.
    */
@@ -161,6 +162,7 @@ export class GitSync {
     this.#busy = true;
     this.opts.onState?.(true);
     try {
+      if (await this.opts.otherMethod?.()) return this.#result({ outcome: 'other-method' });
       return await fn();
     } finally {
       this.#busy = false;
@@ -189,9 +191,10 @@ export class GitSync {
 
   async status() {
     const base = {
-      git: false, repo: false, busy: this.#busy, branch: null, detached: false, unborn: false, remote: null, upstream: null,
+      git: false, repo: false, blocked: false, busy: this.#busy, branch: null, detached: false, unborn: false, remote: null, upstream: null,
       ahead: null, behind: null, changed: 0, files: [], conflicts: [], merging: false, rebasing: false, lastSync: null, lastResult: null,
     };
+    base.blocked = !!(await this.opts.otherMethod?.());
     if (!(await this.findGit())) return base;
     base.git = true;
     if (!(await this.#isRepo())) return base;
@@ -550,9 +553,11 @@ export class GitSync {
 /**
  * IPC kaydı (electron/main.js çağırır). Açık kasa başına tek bir GitSync tutulur; kilit oradadır.
  * @param {{ipcMain: import('electron').IpcMain, getRoot: () => string | null,
- *   windows: () => import('electron').BrowserWindow[], broadcast: (channel: string, payload: unknown) => void}} deps
+ *   windows: () => import('electron').BrowserWindow[], broadcast: (channel: string, payload: unknown) => void,
+ *   otherMethod?: () => Promise<boolean>}} deps
+ * @returns GitHub yönteminin (electron/github.js) kullandığı kaydet/yeniden oku istekleri ve "git ile eşitleniyor mu"
  */
-export function registerGitSyncIpc({ ipcMain, getRoot, windows, broadcast }) {
+export function registerGitSyncIpc({ ipcMain, getRoot, windows, broadcast, otherMethod }) {
   let current = null;
   let flushId = 0;
   const waiting = new Map();
@@ -578,7 +583,7 @@ export function registerGitSyncIpc({ ipcMain, getRoot, windows, broadcast }) {
     const root = getRoot();
     if (!root) throw new Error(L('Açık kasa yok'));
     if (current?.root !== path.resolve(root)) {
-      current = new GitSync(root, { flush, merged, onState: (busy) => broadcast('gitsync:state', { busy }) });
+      current = new GitSync(root, { flush, merged, otherMethod, onState: (busy) => broadcast('gitsync:state', { busy }) });
     }
     return current;
   };
@@ -597,4 +602,14 @@ export function registerGitSyncIpc({ ipcMain, getRoot, windows, broadcast }) {
   ipcMain.handle('gitsync:resolve', (_e, choices) => get().resolve(choices).then(announce));
   ipcMain.handle('gitsync:abort', () => get().abort());
   ipcMain.handle('gitsync:flushed', (_e, id) => void waiting.get(Number(id))?.());
+  return {
+    flush,
+    merged,
+    active: async () => {
+      const root = getRoot();
+      if (!root || !(await fs.access(path.join(root, '.git')).then(() => true, () => false))) return false;
+      const s = await get().status();
+      return !!s.remote || s.busy;
+    },
+  };
 }

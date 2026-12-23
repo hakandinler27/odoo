@@ -237,6 +237,8 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   bildirimi olarak gelir; karttan tamamlanır ya da ertelenir.
 - **Takvim:** sağ panelde ay görünümü; günlük notu olan günlerde nokta, görevi olan günlerde halka vardır.
   Güne tıklayınca o günün notu açılır, yoksa oluşturulur.
+- **Bilgisayar ↔ telefon eşitleme:** notlar, yalnız senin görebildiğin gizli bir GitHub deposu üzerinden
+  kendiliğinden eşitlenir; git kurmak gerekmez. Adımlar aşağıda, “Eşitleme (bilgisayar ve telefon)” bölümünde.
 - Dosyalar dışarıdan değişirse (başka editör, eşitleme) uygulama kendini günceller
 - Silinen dosyalar işletim sisteminin çöp kutusuna gider
 
@@ -496,10 +498,65 @@ eklentileri açın; ilk etkinleştirmede bu uyarı gösterilir. Sınırlar:
 Olmayan bir üyeye erişen eklenti uygulamayı çökertmez: üye etkisiz bir vekille karşılanır ve eklentinin raporuna
 yazılır. Eklenti yine de beklediği gibi davranmayabilir.
 
-## Eşitleme (git)
+## Eşitleme (bilgisayar ve telefon)
+
+Notların, **gizli (private)** bir GitHub deposu üzerinden bilgisayarınla telefonun arasında eşit tutulur.
+Ücretsizdir ve git kurmak gerekmez. Bir kez kurulur, sonrası kendiliğindendir.
+
+**1. Bilgisayarda**
+
+1. GitHub hesabın yoksa <https://github.com/signup> adresinden aç.
+2. Defter'de **Ayarlar → Eşitleme → Kur** de.
+3. **Yeni depo sayfasını aç** bağlantısına bas, **Private** seçili olsun, **Create repository** de.
+4. Deftere dön, **Anahtar sayfasını aç** bağlantısına bas ve sayfada şunları yap:
+   - **Expiration:** uzun bir süre seç (dolunca Defter yenisini ister),
+   - **Repository access:** **Only select repositories** → az önce açtığın depoyu seç,
+   - **Permissions → Contents:** **Read and write** (başka izin gerekmez),
+   - **Generate token** de ve `github_pat_` ile başlayan metni kopyala. GitHub onu yalnız bir kez gösterir.
+5. Metni Defter'deki kutuya yapıştır. Depo kendiliğinden seçilir; seçilmezse listeden dokun ya da
+   `kullanıcı/depo` diye yaz. **Bağlan ve eşitle** de.
+
+**2. Telefonda**
+
+1. Defter'i aç, sağ üstteki **⋮ → Şimdi eşitle** de (ya da **⋮ → Ayarlar → Eşitleme**), sonra **Kur**.
+2. İlk adımı (yeni depo) atla. **Anahtar sayfasını aç** ile telefon için ikinci bir anahtar oluştur: aynı
+   ayarlar, **aynı depo**. (Her cihaza ayrı anahtar, telefon kaybolursa yalnız onunkini iptal etmeni sağlar.)
+3. Anahtarı yapıştır, **Bağlan ve eşitle** de. Bilgisayardaki notlar gelir; telefondakiler de depoya eklenir.
+
+İki tarafta da not varken bağlanmak güvenlidir: birleştirilir, hiçbir şey silinmez.
+
+**Ne zaman eşitlenir.** Uygulama açıkken: açılışta, uygulamaya dönünce, düzenlemeyi bıraktıktan birkaç saniye
+sonra, birkaç dakikada bir ve bulut düğmesine basınca. Telefonda uygulama kapalıyken eşitlenmez; arka plana alırken
+gönderilmeye çalışılır, yarıda kalırsa sonraki açılışta sürer. Bilgisayarı kapatırken de eşitleme beklenmez.
+Kendiliğinden eşitleme ayarlardan kapatılabilir.
+
+**İki cihazda aynı not değişirse.** Değişiklikler ayrı satırlardaysa birleştirilir. Aynı satırlardaysa (ve şifreli
+notlarda her zaman) iki sürüm de kalır: biri yerinde, öteki yanında `Ad (çakışma tarih).md` olarak. Bir cihazda silinen
+not ötekinde düzenlenmişse silinmez. Kart ilerlemesi kart kart birleştirilir.
+
+**Silmeler.** Eşitlemenin sildiği dosyalar kasadaki `.trash/` klasörüne taşınır. Bir eşitleme çok sayıda dosyayı
+(20 ve üstü ya da kasanın yarısından çoğunu) silecekse önce sorulur; istersen hepsi geri getirilir.
+
+**Neler eşitlenir.** Aşağıdaki git yöntemiyle aynı: notlar, ekler, yer imleri, çalışma alanları, eklentiler, CSS
+parçacıkları, kart ilerlemesi. Eski sürümler (`.defter/history/`), `.trash/` ve uygulama ayarları cihazda kalır.
+Bilgisayarda 50 MB'tan, telefonda 20 MB'tan büyük dosyalar, sembolik bağlantılar ve Windows ya da Android'de geçersiz
+adlar atlanır; atlananlar ayarlarda listelenir.
+
+**Güvenlik.** Herkese açık depo kabul edilmez ve her eşitlemede yeniden denetlenir. Erişim anahtarı bilgisayarda işletim
+sisteminin şifrelemesiyle, telefonda Android Keystore anahtarıyla şifreli saklanır; kasaya, günlüğe ya da yedeğe
+yazılmaz ve yalnız `https://api.github.com` adresine gönderilir. Şifreleme olanağı yoksa (anahtarlığı olmayan bir Linux
+gibi) saklanmaz, bağlanılamaz. Notların GitHub'da düz metin olarak durduğunu unutma; gizli kalması gerekeni şifreli
+not yap. Silinen ve değişen notların eski halleri deponun geçmişinde kalır.
+
+**Anahtarın süresi dolunca** düğme kırmızıya döner: **Ayarlar → Eşitleme → Yenile** ile yeni bir anahtar yapıştır.
+
+## Eşitleme (gelişmiş: git)
+
+Yalnız bilgisayarda, git kullananlar için. Aynı kasada iki yöntem birden çalışmaz: GitHub bağlıyken bu yöntem kapalıdır,
+uzak depo adresi yazılıyken GitHub'a bağlanılmaz.
 
 Kasa, git ile bir uzak depoya (ör. özel bir GitHub deposu) eşitlenebilir; böylece notlar birden çok
-bilgisayar arasında dolaşır. Ayarlar → **Eşitleme** bölümünden kurulur.
+bilgisayar arasında dolaşır. Ayarlar → Eşitleme → **Gelişmiş: git ile eşitleme** bölümünden kurulur.
 
 Ön koşullar (hepsi uygulamanın dışında yapılır):
 
@@ -546,7 +603,7 @@ sürüm de kaybolmaz: git geçmişinde durur. Uygulama `reset --hard`, `clean`, 
 yıkıcı komutları hiçbir yerde çalıştırmaz.
 
 **Eşitlenmeyenler.** Uygulamanın yazdığı `.gitignore` şunları dışarıda bırakır: `.defter/history/`
-(dosya kurtarmanın eski sürümleri; bilgisayara özeldir), `.trash/`, `.DS_Store`, `Thumbs.db`,
+(dosya kurtarmanın eski sürümleri; bilgisayara özeldir), `.defter/sync/`, `.trash/`, `.DS_Store`, `Thumbs.db`,
 `desktop.ini`. Eklentiler, CSS parçacıkları, yer imleri ve çalışma alanları
 (`.defter/plugins`, `.defter/snippets`, `bookmarks.json`, `workspaces.json`) ve kart ilerlemesi
 (`cards.json`) eşitlenir; iki bilgisayarda çalışılan kartlar çakışma sorulmadan kart kart birleştirilir. Kasada zaten
@@ -740,8 +797,8 @@ Notları taşımanın yolu zip'tir — sol çekmecenin altındaki kasa adına do
 - **Zip olarak dışa aktar**: kasayı (`.defter/` ve `.trash/` dahil) zip'leyip Android paylaşım
   penceresine verir; Drive'a, e-postaya ya da dosyalara kaydedebilirsin.
 
-Masaüstüyle otomatik eşitleme yoktur. Masaüstündeki git eşitlemesi telefonda çalışmaz (uygulama
-içinde git yok); iki yönlü taşıma elle, zip'le yapılır ve çakışmaları birleştirmez.
+Bilgisayarla sürekli eşit tutmak için zip yerine GitHub eşitlemesini kur: “Eşitleme (bilgisayar ve telefon)”
+bölümü. Kasa silinirken o kasanın erişim anahtarı ve eşitleme durumu da silinir; GitHub'daki notlar durur.
 
 ### Telefonda çalışanlar
 
@@ -764,7 +821,7 @@ sonra gezinme geçmişinde geri gider.
 - PDF'e aktarma (slaytlar dahil) ve yazdırma (cihazda "desteklenmiyor" bildirimi verir).
 - Otomatik güncelleme: yeni APK'yı elle kurarsın.
 - Web sayfası kaydetme ve içe aktarmada klasör seçimi (dosyadan içe aktarma vardır).
-- Git eşitlemesi ve site yayınlama gibi masaüstüne özgü işlemler: çağrılırsa hata vermek yerine
+- Git ile eşitleme (GitHub eşitlemesi vardır) ve site yayınlama gibi masaüstüne özgü işlemler: çağrılırsa hata vermek yerine
   "mobil sürümde yok" bildirimi gösterir.
 - "Sistemde aç / klasörde göster": bunun yerine dosya Android paylaşım penceresine verilir.
 - Dosya izleme: uygulama dışından değişen dosya olmaz; yine de uygulamaya dönünce ve kasa
@@ -792,6 +849,7 @@ beklenmez, ama doğrulanmadı.
 shared/core/           Kasa mantığı (dosya sistemi arayüzü üzerinden; Node'a bağlı değil) + zip
 electron/node-fs.js    Masaüstü için dosya sistemi bağdaştırıcısı
 src/vault-url.ts       vault-file:// ve eklenti adresleri için tek yardımcı
+mobile/android/…/GitHubPlugin.java  GitHub istekleri ve erişim anahtarı (Android Keystore)
 src/mobile/            window.api'nin mobil karşılığı, içe aktarma, dokunmatik kabuk, biçim çubuğu, mobile.css
 mobile/                Capacitor projesi: kendi package.json'ı, Vite girişi, android/
 ```
@@ -863,6 +921,10 @@ src/bookmarks.ts, workspaces.ts, tree-tools.ts  Yer imleri, çalışma alanları
 src/settings.ts        Ayarlar penceresi, kısayollar, CSS parçacıkları
 shared/i18n.js, shared/i18n/en/*  Arayüz dili: `L('Türkçe metin')` ve İngilizce sözlük; `node scripts/i18n-scan.js` eksikleri listeler
 src/i18n.ts            Dil değiştirme, index.html metinlerinin çevirisi
+shared/github/         GitHub eşitleme (iki platform): client.js (REST), engine.js (üç yönlü karşılaştırma, yazma
+                       sırası, yarıda kalanı sürdürme), merge.js (satır birleştirme), paths.js (yol güvenliği), service.js
+electron/github.js     GitHub eşitleme: masaüstü IPC'si, şifreli anahtar dosyası
+src/ghsync.ts          GitHub eşitleme arayüzü (düğme, kurulum, ayarlar) ve ne zaman eşitleneceği
 shared/gitsync.js      Git eşitleme: adres doğrulama, durum ayrıştırma, iletiler
 electron/gitsync.js    Git eşitleme: git'i çalıştırma, birleştirme, çakışma çözümü
 src/gitsync.ts         Git eşitleme arayüzü (düğme, çakışma penceresi, ayarlar bölümü)

@@ -6,7 +6,8 @@
 import { MemoryFs } from '../../shared/core/fs.js';
 import { L } from '../../shared/i18n.js';
 import { mediaKind } from '../../shared/media.js';
-import type { OpenedVault, Platform } from './platform';
+import { fetchTransport } from '../../shared/github/client.js';
+import type { GitHubPlatform, OpenedVault, Platform } from './platform';
 
 const DB_NAME = 'defter-mobil';
 const FILES = 'files';
@@ -104,6 +105,33 @@ async function openVault(name: string): Promise<OpenedVault> {
   };
 }
 
+// Tarayıcıda anahtar yalnız bellekte durur: sayfa yenilenince yeniden istenir.
+const tokens = new Map<string, string>();
+
+function webGitHub(name: string): GitHubPlatform {
+  const key = '\u0000github' + SEP + name;
+  // Yalnız uçtan uca sınama: sahte sunucu, sayfayla aynı kökende bir yol olabilir (güvenlik ilkesi başkasına izin vermez).
+  // Bu dosya telefonda çalışmaz; APK istekleri sabit adresle GitHubPlugin.java'dan yapar.
+  const test = (window as { __DEFTER_TEST_GITHUB__?: unknown }).__DEFTER_TEST_GITHUB__;
+  const base = typeof test === 'string' && /^\/[\w-]+$/.test(test) ? location.origin + test : undefined;
+  const files = async (mode: IDBTransactionMode) => (await db()).transaction(FILES, mode).objectStore(FILES);
+  return {
+    maxSize: 20 * 1024 * 1024,
+    transport: fetchTransport({ fetch: (url: string, init?: RequestInit) => fetch(url, init), getToken: async () => tokens.get(name) ?? null, ...(base && { base }) }),
+    tokens: {
+      available: async () => true,
+      has: async () => tokens.has(name),
+      set: async (token) => void tokens.set(name, token),
+      clear: async () => void tokens.delete(name),
+    },
+    store: {
+      load: async () => ((await req((await files('readonly')).get(key))) as { value?: unknown } | undefined)?.value ?? null,
+      save: async (value) => void (await req((await files('readwrite')).put({ key, value: JSON.parse(JSON.stringify(value)) }))),
+      clear: async () => void (await req((await files('readwrite')).delete(key))),
+    },
+  };
+}
+
 export function webPlatform(): Platform {
   return {
     native: false,
@@ -115,7 +143,10 @@ export function webPlatform(): Platform {
       return rows.map((r) => r.name).sort((a, b) => a.localeCompare(b, 'tr'));
     },
     openVault,
+    github: webGitHub,
     async deleteVault(name) {
+      tokens.delete(name);
+      await webGitHub(name).store.clear();
       const tx = (await db()).transaction([FILES, VAULTS], 'readwrite');
       tx.objectStore(FILES).delete(vaultRange(name));
       await req(tx.objectStore(VAULTS).delete(name));

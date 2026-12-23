@@ -13,7 +13,7 @@ import {
   RESERVED_KEYS,
   validateCombo,
 } from '../shared/hotkeys.js';
-import { syncSection } from './gitsync';
+import { syncSection } from './ghsync';
 import { icon } from './icons';
 import { reminderSettings } from './reminders';
 import './styles/settings.css';

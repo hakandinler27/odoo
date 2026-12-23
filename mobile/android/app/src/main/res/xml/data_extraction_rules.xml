@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 ve sonrası: GitHub anahtarı ve eşitleme durumu ne buluta ne yeni telefona kopyalanır (notlar kopyalanır). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="defter_github.xml" />
+        <exclude domain="file" path="github" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="defter_github.xml" />
+        <exclude domain="file" path="github" />
+    </device-transfer>
+</data-extraction-rules>
