@@ -2,6 +2,7 @@
 // defter://clip bağlantıları da yalnız bu pencereyi doldurur: kullanıcı düğmeye basmadan ne indirilir ne yazılır.
 import { clipNote, freeNotePath, localizeImages, plainToMarkdown } from '../shared/clip/request.js';
 import { checkWebUrl, completeUrl } from '../shared/netaddr.js';
+import { L } from './i18n';
 import { prefs } from './settings';
 import './styles/clipper.css';
 import type { ClipPage, Snapshot, VaultInfo } from './types';
@@ -50,7 +51,7 @@ export function initClipper(host: ClipperHost) {
   /** İşlenmiş önizleme. Uzak görseller indirilmez (onaydan önce ağa çıkılmaz): yerlerine açıklamalı kutu konur. */
   function rendered(markdown: string): HTMLElement {
     const doc = new DOMParser().parseFromString(host.render(markdown), 'text/html'); // etkisiz belge: hiçbir kaynak yüklenmez
-    for (const img of doc.querySelectorAll('img')) img.replaceWith(h('span', { className: 'clip-image' }, `Görsel${img.alt ? ': ' + img.alt : ''}`));
+    for (const img of doc.querySelectorAll('img')) img.replaceWith(h('span', { className: 'clip-image' }, img.alt ? L`Görsel: ${img.alt}` : L('Görsel')));
     const el = h('div', { className: 'clip-preview markdown', tabIndex: 0 });
     el.append(...doc.body.childNodes);
     // Önizlemedeki bağlantılar ve kutular çalışmaz.
@@ -59,8 +60,8 @@ export function initClipper(host: ClipperHost) {
   }
 
   async function open(request: Request | null = null) {
-    if (active) return toast('Web sayfası kaydetme penceresi zaten açık.');
-    if (!host.vault()) return toast('Önce bir kasa aç.');
+    if (active) return toast(L('Web sayfası kaydetme penceresi zaten açık.'));
+    if (!host.vault()) return toast(L('Önce bir kasa aç.'));
     active = true;
     let alive = true;
     let busy = false;
@@ -72,9 +73,9 @@ export function initClipper(host: ClipperHost) {
       offProgress?.();
       if (busy) void api.clipCancel!();
     };
-    const offProgress = api.onClipProgress?.(({ done, total }) => busy && (error.textContent = '', (status.textContent = `Görseller indiriliyor: ${done} / ${total}`)));
+    const offProgress = api.onClipProgress?.(({ done, total }) => busy && (error.textContent = '', (status.textContent = L`Görseller indiriliyor: ${done} / ${total}`)));
     const status = h('div', { className: 'clip-status', role: 'status' });
-    const close = openModal(() => h('div', { className: 'modal clip-dialog', role: 'dialog', ariaLabel: 'Web sayfasını kaydet' }, h('h4', {}, 'Web sayfasını kaydet'), body, error, status, actions), finish);
+    const close = openModal(() => h('div', { className: 'modal clip-dialog', role: 'dialog', ariaLabel: L('Web sayfasını kaydet') }, h('h4', {}, L('Web sayfasını kaydet')), body, error, status, actions), finish);
     const quit = () => (close(), finish());
     const button = (text: string, onclick: () => unknown, className = '') => h('button', { className, onclick: () => void onclick() }, text);
     const field = (name: string, control: HTMLElement) => h('label', { className: 'clip-field' }, h('span', {}, name), control);
@@ -83,20 +84,20 @@ export function initClipper(host: ClipperHost) {
       busy = false;
       status.textContent = '';
       error.textContent = problem;
-      const url = h('input', { className: 'clip-url', value: initial, placeholder: 'https://…', spellcheck: false, ariaLabel: 'Sayfa adresi' });
-      const go = button('Sayfayı getir', () => fetchPage(url.value), 'go');
+      const url = h('input', { className: 'clip-url', value: initial, placeholder: 'https://…', spellcheck: false, ariaLabel: L('Sayfa adresi') });
+      const go = button(L('Sayfayı getir'), () => fetchPage(url.value), 'go');
       url.onkeydown = (e) => e.key === 'Enter' && (e.preventDefault(), go.click());
       body.replaceChildren(
-        ...(request ? [h('p', { className: 'clip-note' }, 'Bu istek tarayıcıdan geldi. Sen onaylamadan sayfa indirilmez ve hiçbir şey kaydedilmez.')] : []),
-        field('Adres', url),
+        ...(request ? [h('p', { className: 'clip-note' }, L('Bu istek tarayıcıdan geldi. Sen onaylamadan sayfa indirilmez ve hiçbir şey kaydedilmez.'))] : []),
+        field(L('Adres'), url),
         ...(request?.title ? [h('div', { className: 'clip-request' }, h('b', {}, request.title))] : []),
         ...(request?.text ? [h('div', { className: 'clip-request clip-text' }, request.text)] : []),
-        ...(request ? [] : [h('p', { className: 'clip-note' }, 'Sayfadaki asıl yazı ayıklanıp Markdown nota çevrilir; kaydetmeden önce önizlersin. Oturum açmayı gerektiren sayfalar alınamaz.')]),
+        ...(request ? [] : [h('p', { className: 'clip-note' }, L('Sayfadaki asıl yazı ayıklanıp Markdown nota çevrilir; kaydetmeden önce önizlersin. Oturum açmayı gerektiren sayfalar alınamaz.'))]),
       );
       actions.replaceChildren(
-        button('Vazgeç', quit),
+        button(L('Vazgeç'), quit, 'cancel'),
         ...(request?.text
-          ? [button('Yalnız seçili metni kullan', () => {
+          ? [button(L('Yalnız seçili metni kullan'), () => {
               const checked = checkWebUrl(url.value);
               if (!('url' in checked)) return void (error.textContent = checked.error);
               review({ url: checked.url.href, title: request.title || checked.url.hostname, author: '', date: '', site: checked.url.hostname.replace(/^www\./, ''), description: '', markdown: plainToMarkdown(request.text), images: [], partial: false });
@@ -113,8 +114,8 @@ export function initClipper(host: ClipperHost) {
       if (!('url' in checked)) return void (error.textContent = checked.error);
       busy = true;
       error.textContent = '';
-      status.textContent = `${checked.url.hostname} açılıyor…`;
-      for (const b of actions.querySelectorAll('button')) b.disabled = b.textContent !== 'Vazgeç';
+      status.textContent = L`${checked.url.hostname} açılıyor…`;
+      for (const b of actions.querySelectorAll('button')) b.disabled = !b.classList.contains('cancel');
       try {
         const page = await api.clipFetch!(checked.url.href);
         if (alive) review(page);
@@ -128,13 +129,13 @@ export function initClipper(host: ClipperHost) {
       status.textContent = '';
       error.textContent = '';
       const last = remembered();
-      const title = h('input', { value: page.title, spellcheck: false, ariaLabel: 'Başlık' });
-      const folder = h('input', { value: last.folder, spellcheck: false, ariaLabel: 'Klasör' });
-      const tags = h('input', { placeholder: 'virgülle ayır', spellcheck: false, ariaLabel: 'Etiketler' });
+      const title = h('input', { value: page.title, spellcheck: false, ariaLabel: L('Başlık') });
+      const folder = h('input', { value: last.folder, spellcheck: false, ariaLabel: L('Klasör') });
+      const tags = h('input', { placeholder: L('virgülle ayır'), spellcheck: false, ariaLabel: L('Etiketler') });
       const images = h('input', { type: 'checkbox', checked: last.images });
       const source = h('textarea', { className: 'clip-source', value: page.markdown, spellcheck: false, hidden: true, ariaLabel: 'Markdown' });
       let view = rendered(page.markdown);
-      const toggle = button('Markdown’ı düzenle', () => {
+      const toggle = button(L('Markdown’ı düzenle'), () => {
         source.hidden = !source.hidden;
         view.hidden = !source.hidden;
         if (source.hidden) {
@@ -142,21 +143,21 @@ export function initClipper(host: ClipperHost) {
           view.replaceWith(next);
           view = next;
         } else source.focus();
-        toggle.textContent = source.hidden ? 'Markdown’ı düzenle' : 'Önizlemeyi göster';
+        toggle.textContent = source.hidden ? L('Markdown’ı düzenle') : L('Önizlemeyi göster');
       }, 'clip-toggle');
       const meta = [page.site, page.author, page.date].filter(Boolean).join(' · ');
-      const save = button('Kaydet', () => store(), 'go');
+      const save = button(L('Kaydet'), () => store(), 'go');
       body.replaceChildren(
         h('div', { className: 'clip-meta', title: page.url }, meta ? `${meta} — ${page.url}` : page.url),
-        field('Başlık', title),
-        field('Klasör', folder),
-        field('Etiketler', tags),
-        h('div', { className: 'clip-row' }, page.images.length ? h('label', { className: 'clip-check' }, images, `${page.images.length} görseli de indir (${prefs().attachmentDir})`) : h('span', {}), toggle),
-        ...(page.partial ? [h('p', { className: 'clip-note' }, 'Asıl yazı ayırt edilemedi; sayfanın tamamı alındı.')] : []),
+        field(L('Başlık'), title),
+        field(L('Klasör'), folder),
+        field(L('Etiketler'), tags),
+        h('div', { className: 'clip-row' }, page.images.length ? h('label', { className: 'clip-check' }, images, L`${page.images.length} görseli de indir (${prefs().attachmentDir})`) : h('span', {}), toggle),
+        ...(page.partial ? [h('p', { className: 'clip-note' }, L('Asıl yazı ayırt edilemedi; sayfanın tamamı alındı.'))] : []),
         view,
         source,
       );
-      actions.replaceChildren(button('Geri', () => askUrl(page.url)), button('Vazgeç', quit), save);
+      actions.replaceChildren(button(L('Geri'), () => askUrl(page.url)), button(L('Vazgeç'), quit, 'cancel'), save);
       queueMicrotask(() => save.focus());
 
       async function store() {
@@ -165,7 +166,7 @@ export function initClipper(host: ClipperHost) {
         const controls = [...actions.querySelectorAll('button')].slice(0, 1).concat(save, toggle);
         for (const b of controls) b.disabled = true;
         error.textContent = '';
-        status.textContent = 'Kaydediliyor…';
+        status.textContent = L('Kaydediliyor…');
         try {
           let markdown = source.value;
           let failed = 0;
@@ -174,7 +175,7 @@ export function initClipper(host: ClipperHost) {
             if (!alive) {
               // Pencere kapatıldı: az önce indirilen görseller sahipsiz kalmasın (çöp kutusuna gider).
               for (const [, path] of res.saved) await api.remove(path).catch(() => {});
-              return toast('Kaydetme iptal edildi; not oluşturulmadı.');
+              return toast(L('Kaydetme iptal edildi; not oluşturulmadı.'));
             }
             markdown = localizeImages(markdown, new Map(res.saved));
             failed = res.failed;
@@ -186,7 +187,7 @@ export function initClipper(host: ClipperHost) {
           quit();
           await host.refresh();
           await host.open(path);
-          if (failed) toast(`${failed} görsel indirilemedi; notta web adresleriyle kaldılar.`);
+          if (failed) toast(L`${failed} görsel indirilemedi; notta web adresleriyle kaldılar.`);
         } catch (err) {
           busy = false;
           if (!alive) return toast(message(err), 'error');
@@ -224,7 +225,7 @@ export function initClipper(host: ClipperHost) {
     if (!supported || !host.primary || !host.vault()) return;
     if (active) {
       await api.clipTake!().catch(() => null); // açık pencere kapanınca kendiliğinden belirmesin
-      return toast('Tarayıcıdan yeni bir kaydetme isteği geldi; önce açık pencereyi bitir, sonra yeniden dene.');
+      return toast(L('Tarayıcıdan yeni bir kaydetme isteği geldi; önce açık pencereyi bitir, sonra yeniden dene.'));
     }
     const request = await api.clipTake!().catch(() => null);
     if (!request) return;
@@ -232,5 +233,5 @@ export function initClipper(host: ClipperHost) {
   }
   if (supported && host.primary) api.onClipRequest?.(() => void check());
 
-  return { check, commands: supported ? [{ id: 'clip', label: 'Web sayfasını kaydet…', run: () => open() }] : [] };
+  return { check, commands: supported ? [{ id: 'clip', label: L('Web sayfasını kaydet…'), run: () => open() }] : [] };
 }

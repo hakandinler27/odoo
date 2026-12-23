@@ -1,5 +1,6 @@
 // Google Keep (Takeout): her not bir .json (yanında aynı içerikli .html). Ekler aynı klasördedir.
 import { safeHref } from '../html-md.js';
+import { L } from '../i18n.js';
 import { dirOf, PathMap, stemOf } from './generic.js';
 import { readText } from './sources.js';
 import { cleanTag, dateProp, frontmatter, isoDate, titleFrom } from './util.js';
@@ -38,8 +39,8 @@ export async function importKeep(entries, out, { trashed = false } = {}) {
       const updated = usec(note.userEditedTimestampUsec) ?? created;
       const title = str(note.title).replace(/\s+/g, ' ').trim();
       const items = list(note.listContent);
-      const name = title || titleFrom(str(note.textContent) || str(items[0]?.text)) || (updated ? `Keep notu ${isoDate(new Date(updated))}` : 'Keep notu');
-      const dir = out.dir(note.isTrashed === true ? 'Çöp kutusu' : note.isArchived === true ? 'Arşiv' : '');
+      const name = title || titleFrom(str(note.textContent) || str(items[0]?.text)) || (updated ? L`Keep notu ${isoDate(new Date(updated))}` : L('Keep notu'));
+      const dir = out.dir(note.isTrashed === true ? L('Çöp kutusu') : note.isArchived === true ? L('Arşiv') : '');
       const to = out.placeNote(dir, name);
       const parts = [];
       if (title) parts.push(`# ${title}`);
@@ -67,7 +68,7 @@ export async function importKeep(entries, out, { trashed = false } = {}) {
       const head = frontmatter([
         ['tags', tags],
         ['tarih', dateProp(created)],
-        ['güncelleme', updated !== created ? dateProp(updated) : null],
+        ['güncelleme', updated !== created ? dateProp(updated) : null], // i18n-ignore
         ['sabit', note.isPinned === true ? true : null],
       ]);
       return out.note(to, head + parts.join('\n\n') + '\n', { mtime: updated, tags });

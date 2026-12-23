@@ -4,6 +4,7 @@
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { commitStage, existingNames, FORMATS, freeTarget } from '../shared/import/index.js';
+import { L } from '../shared/i18n.js';
 import { startWorker } from './worker.js';
 
 /** İçe aktarılan klasörü izleyiciyi beklemeden indekse alır (rapor hemen açılabilsin). */
@@ -38,21 +39,21 @@ export function registerImportIpc({ ipcMain, dialog, BrowserWindow, requireVault
   ipcMain.handle('import:choose', async (e, kind) => {
     requireVault();
     const res = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      title: 'İçe aktarılacak kaynağı seç',
+      title: L('İçe aktarılacak kaynağı seç'),
       properties: kind === 'folder' ? ['openDirectory'] : ['openFile', 'multiSelections'],
-      filters: kind === 'folder' ? undefined : [{ name: 'Dışa aktarma dosyaları', extensions: ['zip', 'enex', 'jex', 'bear2bk', 'bearbk', 'textpack', 'md', 'markdown', 'html', 'htm', 'txt'] }, { name: 'Bütün dosyalar', extensions: ['*'] }],
+      filters: kind === 'folder' ? undefined : [{ name: L('Dışa aktarma dosyaları'), extensions: ['zip', 'enex', 'jex', 'bear2bk', 'bearbk', 'textpack', 'md', 'markdown', 'html', 'htm', 'txt'] }, { name: L('Bütün dosyalar'), extensions: ['*'] }],
     });
     if (res.canceled || !res.filePaths.length) return null;
     const s = of(e);
     s.paths = res.filePaths.slice(0, 500);
     const first = path.basename(s.paths[0]);
-    return { name: s.paths.length > 1 ? `${first} ve ${s.paths.length - 1} dosya daha` : first };
+    return { name: s.paths.length > 1 ? L`${first} ve ${s.paths.length - 1} dosya daha` : first };
   });
 
   const start = (e, data) => {
     const s = of(e);
-    if (!s.paths) throw new Error('Önce bir kaynak seç.');
-    if (s.job) throw new Error('Süren bir içe aktarma var.');
+    if (!s.paths) throw new Error(L('Önce bir kaynak seç.'));
+    if (s.job) throw new Error(L('Süren bir içe aktarma var.'));
     s.job = startWorker({ paths: s.paths, ...data }, { progress: progressTo(e) });
     const { job } = s;
     return job.promise.finally(() => {
@@ -64,7 +65,7 @@ export function registerImportIpc({ ipcMain, dialog, BrowserWindow, requireVault
     const vault = requireVault();
     const result = await start(e, { cmd: 'preview', ...settings(opts) });
     const label = FORMATS[result.format].label.replace(/ ?\/ ?/g, ' ');
-    return { ...result, target: await freeTarget(`İçe aktarılanlar/${label}`, (p) => vault.fs.exists(p)) };
+    return { ...result, target: await freeTarget(`${L('İçe aktarılanlar')}/${label}`, (p) => vault.fs.exists(p)) };
   });
 
   ipcMain.handle('import:run', async (e, opts) => {

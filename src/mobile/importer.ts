@@ -1,5 +1,6 @@
 // "İçe aktar…"ın mobil karşılığı: ana süreç ve işçi olmadığından dönüştürme uygulamanın içinde, araya soluklar
 // konarak yapılır (shared/import/output.js: tick). Yalnız seçilen dosyalar; Android'de klasör seçimi yoktur.
+import { L } from '../../shared/i18n.js';
 import { commitStage, existingNames, FORMATS, freeTarget, runImport } from '../../shared/import/index.js';
 import type { VaultCore } from '../../shared/core/vault.js';
 import type { Api, ImportOptions } from '../types';
@@ -17,13 +18,13 @@ export function mobileImporter(need: () => InstanceType<typeof VaultCore>, resca
   let busy = false;
   const listeners = new Set<(p: { done: number; total: number; label: string }) => void>();
   const progress = (p: { done: number; total: number; label: string }) => {
-    if (cancelled) throw new Error('İptal edildi');
+    if (cancelled) throw new Error(L('İptal edildi'));
     for (const cb of listeners) cb(p);
   };
   const inputs = () => files.map((f) => ({ path: f.name, size: f.size, mtime: f.lastModified, picked: true, read: async () => new Uint8Array(await f.arrayBuffer()) }));
   const once = async <T>(job: () => Promise<T>): Promise<T> => {
-    if (busy) throw new Error('Süren bir içe aktarma var.');
-    if (!files.length) throw new Error('Önce bir kaynak seç.');
+    if (busy) throw new Error(L('Süren bir içe aktarma var.'));
+    if (!files.length) throw new Error(L('Önce bir kaynak seç.'));
     busy = true;
     cancelled = false;
     try {
@@ -41,7 +42,7 @@ export function mobileImporter(need: () => InstanceType<typeof VaultCore>, resca
         input.addEventListener('change', () => {
           input.remove();
           files = [...(input.files ?? [])];
-          resolve(files.length ? { name: files.length > 1 ? `${files[0].name} ve ${files.length - 1} dosya daha` : files[0].name } : null);
+          resolve(files.length ? { name: files.length > 1 ? L`${files[0].name} ve ${files.length - 1} dosya daha` : files[0].name } : null);
         });
         input.addEventListener('cancel', () => (input.remove(), resolve(null)));
         document.body.append(input);
@@ -51,7 +52,7 @@ export function mobileImporter(need: () => InstanceType<typeof VaultCore>, resca
       once(async () => {
         const result = await runImport(base(opts) as never);
         const label = (FORMATS as Record<string, { label: string }>)[result.format].label.replace(/ ?\/ ?/g, ' ');
-        return { ...result, target: await freeTarget(`İçe aktarılanlar/${label}`, (p: string) => need().fs.exists(p)) } as never;
+        return { ...result, target: await freeTarget(`${L('İçe aktarılanlar')}/${label}`, (p: string) => need().fs.exists(p)) } as never;
       }),
     importRun: (opts) =>
       once(async () => {

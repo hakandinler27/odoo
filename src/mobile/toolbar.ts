@@ -4,6 +4,7 @@ import { startCompletion } from '@codemirror/autocomplete';
 import { redo, undo } from '@codemirror/commands';
 import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { L } from '../../shared/i18n.js';
 import { indent, outdent } from '../blocks';
 import { h } from '../ui';
 
@@ -96,18 +97,18 @@ const wrapPair =
     );
 
 const BUTTONS: { id: string; label: string; title: string; run: Action; cls?: string }[] = [
-  { id: 'undo', label: '↶', title: 'Geri al', run: (v) => void undo(v) },
-  { id: 'redo', label: '↷', title: 'Yinele', run: (v) => void redo(v) },
-  { id: 'bold', label: 'B', title: 'Kalın', run: wrap('**'), cls: 'b' },
-  { id: 'italic', label: 'I', title: 'İtalik', run: wrap('*'), cls: 'i' },
-  { id: 'heading', label: 'H', title: 'Başlık (düzeyi değiştir)', run: heading },
-  { id: 'list', label: '•', title: 'Liste', run: bullet },
-  { id: 'task', label: '☐', title: 'Görev', run: task },
-  { id: 'link', label: '[[', title: 'Not bağlantısı', run: wikilink },
-  { id: 'tag', label: '#', title: 'Etiket', run: insert('#', true) },
-  { id: 'outdent', label: '⇤', title: 'Girintiyi azalt', run: (v) => void outdent(v) },
-  { id: 'indent', label: '⇥', title: 'Girintiyi artır', run: (v) => void indent(v) },
-  { id: 'hide', label: '⌄', title: 'Klavyeyi kapat', run: (v) => v.contentDOM.blur() },
+  { id: 'undo', label: '↶', title: L('Geri al'), run: (v) => void undo(v) },
+  { id: 'redo', label: '↷', title: L('Yinele'), run: (v) => void redo(v) },
+  { id: 'bold', label: 'B', title: L('Kalın'), run: wrap('**'), cls: 'b' },
+  { id: 'italic', label: 'I', title: L('İtalik'), run: wrap('*'), cls: 'i' },
+  { id: 'heading', label: 'H', title: L('Başlık (düzeyi değiştir)'), run: heading },
+  { id: 'list', label: '•', title: L('Liste'), run: bullet },
+  { id: 'task', label: '☐', title: L('Görev'), run: task },
+  { id: 'link', label: '[[', title: L('Not bağlantısı'), run: wikilink },
+  { id: 'tag', label: '#', title: L('Etiket'), run: insert('#', true) },
+  { id: 'outdent', label: '⇤', title: L('Girintiyi azalt'), run: (v) => void outdent(v) },
+  { id: 'indent', label: '⇥', title: L('Girintiyi artır'), run: (v) => void indent(v) },
+  { id: 'hide', label: '⌄', title: L('Klavyeyi kapat'), run: (v) => v.contentDOM.blur() },
 ];
 
 /** Çubuğu kurar ve `main` içinde durum çubuğunun üstüne yerleştirir. Editör odaktayken görünür. */
@@ -115,7 +116,7 @@ export function setupToolbar(main: HTMLElement, before: HTMLElement | null) {
   let view: EditorView | null = null;
   const bar = h('div', { id: 'm-toolbar', hidden: true });
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', 'Biçimlendirme');
+  bar.setAttribute('aria-label', L('Biçimlendirme'));
   for (const b of BUTTONS) {
     const btn = h('button', { type: 'button', title: b.title, className: b.cls ?? '', dataset: { act: b.id } }, b.label);
     btn.setAttribute('aria-label', b.title);

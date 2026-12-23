@@ -1,6 +1,8 @@
 // Ağ adresi denetimi: web sayfası kaydedici yalnız herkese açık internet adreslerine bağlanır. Yerel ağdaki,
 // bu bilgisayardaki ve özel amaçlı adresler (yönlendirme ya da DNS yanıtı üzerinden bile) reddedilir.
 
+import { L } from './i18n.js';
+
 /** "1.2.3.4" -> [1,2,3,4]; yalnız düz dört parçalı yazım (URL ayrıştırıcı onaltılık/sekizlik yazımı zaten buna çevirir). */
 export function parseIPv4(text) {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
@@ -63,17 +65,17 @@ export function isPublicAddress(address) {
  */
 export function checkWebUrl(text) {
   const raw = String(text ?? '').trim();
-  if (!raw) return { error: 'Bir adres yaz.' };
-  if (raw.length > 4000) return { error: 'Adres çok uzun.' };
+  if (!raw) return { error: L('Bir adres yaz.') };
+  if (raw.length > 4000) return { error: L('Adres çok uzun.') };
   let url;
   try {
     url = new URL(raw);
   } catch {
-    return { error: 'Geçerli bir web adresi değil.' };
+    return { error: L('Geçerli bir web adresi değil.') };
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return { error: 'Yalnız http ve https adresleri desteklenir.' };
-  if (url.username || url.password) return { error: 'Kullanıcı adı ya da parola içeren adresler desteklenmez.' };
-  if (!url.hostname) return { error: 'Geçerli bir web adresi değil.' };
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return { error: L('Yalnız http ve https adresleri desteklenir.') };
+  if (url.username || url.password) return { error: L('Kullanıcı adı ya da parola içeren adresler desteklenmez.') };
+  if (!url.hostname) return { error: L('Geçerli bir web adresi değil.') };
   return { url };
 }
 

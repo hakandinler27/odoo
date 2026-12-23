@@ -1,4 +1,5 @@
 // Bear: .bear2bk (zip içinde textbundle'lar), .textbundle klasörleri, .textpack ve Bear'ın Markdown dışa aktarması.
+import { L } from '../i18n.js';
 import { createResolver } from '../links.js';
 import { dirOf, htmlNote, linker, markdownLinks, PathMap, stemOf, stripTop } from './generic.js';
 import { readText } from './sources.js';
@@ -49,13 +50,13 @@ export async function importBear(source, out, { trashed = false } = {}) {
       info = JSON.parse((b.info && (await readText(b.info, 5e6))) || '{}') ?? {};
       bear = (typeof info['net.shinyfrog.bear'] === 'object' && info['net.shinyfrog.bear']) || {};
     } catch {
-      out.warn('lossy', `${b.name}: info.json okunamadı`);
+      out.warn('lossy', L`${b.name}: info.json okunamadı`);
     }
     if (Number(bear.trashed) === 1 && !trashed) {
       out.warn('trashed', b.name);
       continue;
     }
-    const dir = out.dir(Number(bear.trashed) === 1 ? 'Çöp kutusu' : Number(bear.archived) === 1 ? 'Arşiv' : dirOf(b.key));
+    const dir = out.dir(Number(bear.trashed) === 1 ? L('Çöp kutusu') : Number(bear.archived) === 1 ? L('Arşiv') : dirOf(b.key));
     const to = out.placeNote(dir, b.name);
     map.set(b.text.path, to);
     map.set((dirOf(b.key) ? dirOf(b.key) + '/' : '') + b.name + '.md', to);
@@ -95,6 +96,7 @@ export async function importBear(source, out, { trashed = false } = {}) {
         const to = byId.get(id);
         return to ? out.link(to, { text: label }) : (out.warn('broken-link', `${d.name} → ${label}`), null);
       });
+      // i18n-ignore: özellik adları
       const head = /^---\n/.test(body) ? '' : frontmatter([['tarih', dateProp(d.created)], ['güncelleme', d.updated !== d.created ? dateProp(d.updated) : null], ['kaynak', d.source]]);
       return out.note(d.to, head + body, { mtime });
     });

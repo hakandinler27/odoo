@@ -12,6 +12,7 @@ import { md5 } from '../shared/import/md5.js';
 import { columnReader, notionDate, propKeys } from '../shared/import/notion.js';
 import { checkPath, openSources } from '../shared/import/sources.js';
 import { cleanFileName, cleanName, cleanTag, frontmatter, rewriteMdLinks } from '../shared/import/util.js';
+import { setLang } from '../shared/i18n.js';
 import { splitFrontmatter } from '../shared/links.js';
 import { parseSpec } from '../shared/table-view.js';
 
@@ -380,4 +381,21 @@ test('rastgele bozulmuş girdiler içe aktarmayı çökertmez', async () => {
     await runImport({ inputs: [entry('x.zip', b)] }).catch((err) => assert.match(String(err.message), /açılamadı|bulunamadı|büyük|güvenli değil/));
   }
   assert.equal(await detectFormat([]), 'generic');
+});
+
+test('İngilizce arayüzde rapor ve üretilen adlar İngilizcedir; varsayılan klasör adları ve özellikler değişmez', async () => {
+  setLang('en');
+  try {
+    const { out, result } = await run([entry('d.zip', await zipOf({
+      'logseq/config.edn': '{}', 'journals/2026_12_22.md': '- a ((11111111-1111-1111-1111-111111111111))', 'assets/a.png': PNG,
+    }))]);
+    assert.deepEqual(Object.keys(out).sort(), ['Ekler/a.png', 'Günlük/2026-12-22.md', 'Import report.md']);
+    assert.equal(result.report, 'Import report.md');
+    assert.match(out['Import report.md'], /^# Import report\n\n- Source: `\?`\n- Format: Logseq\n- Date: /);
+    assert.match(out['Import report.md'], /### Link target not found; left as is \(1\)/);
+    assert.equal(await freeTarget('', () => false), 'Imports');
+    await assert.rejects(runImport({ inputs: [entry('x.zip', enc('PK'))] }), /^Error: Couldn’t open “x\.zip”/);
+  } finally {
+    setLang('tr');
+  }
 });

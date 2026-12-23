@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { extractPage } from '../shared/clip/extract.js';
+import { L, setLang } from '../shared/i18n.js';
 import { ImportError, runImport } from '../shared/import/index.js';
 import { LIMITS } from '../shared/import/sources.js';
 import { decodeHtml } from './safe-fetch.js';
@@ -33,7 +34,7 @@ async function walk(root) {
         const abs = path.join(root, rel);
         const st = await fs.stat(abs);
         out.push({ path: rel, size: st.size, mtime: st.mtimeMs, read: reader(abs) });
-        if (out.length > LIMITS.entries) throw new ImportError(`Klasörde çok fazla dosya var (en çok ${LIMITS.entries}).`);
+        if (out.length > LIMITS.entries) throw new ImportError(L`Klasörde çok fazla dosya var (en çok ${LIMITS.entries}).`);
       }
     }
   };
@@ -57,7 +58,8 @@ async function main({ cmd, ...job }) {
   return runImport({ ...job, inputs, fs: cmd === 'run' ? nodeFs(job.root) : null, progress: (progress) => parentPort.postMessage({ progress }) });
 }
 
+setLang(workerData.lang); // İş parçacığı ana sürecin dilini bilmez.
 main(workerData).then(
   (result) => parentPort.postMessage({ result }),
-  (err) => parentPort.postMessage({ error: String(err?.code === 'ENOSPC' ? 'Diskte yer kalmadı.' : (err?.message ?? err)).slice(0, 500) }),
+  (err) => parentPort.postMessage({ error: String(err?.code === 'ENOSPC' ? L('Diskte yer kalmadı.') : (err?.message ?? err)).slice(0, 500) }),
 );

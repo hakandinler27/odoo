@@ -39,6 +39,7 @@ const NAMED = {
   Tab: '\t', NewLine: '\n', excl: '!', num: '#', dollar: '$', percnt: '%', lpar: '(', rpar: ')', ast: '*', plus: '+', comma: ',', period: '.',
   sol: '/', colon: ':', semi: ';', equals: '=', quest: '?', commat: '@', lsqb: '[', lbrack: '[', bsol: '\\', rsqb: ']', rbrack: ']', Hat: '^', lowbar: '_', grave: '`',
   lcub: '{', lbrace: '{', verbar: '|', vert: '|', rcub: '}', rbrace: '}',
+  // i18n-ignore
   Gbreve: 'Ğ', gbreve: 'ğ', Idot: 'İ', imath: 'ı', inodot: 'ı', Scedil: 'Ş', scedil: 'ş', Amacr: 'Ā', amacr: 'ā', Cacute: 'Ć', cacute: 'ć', Ccaron: 'Č', ccaron: 'č',
   Dcaron: 'Ď', dcaron: 'ď', Eogon: 'Ę', eogon: 'ę', Ecaron: 'Ě', ecaron: 'ě', Lstrok: 'Ł', lstrok: 'ł', Nacute: 'Ń', nacute: 'ń', Ncaron: 'Ň', ncaron: 'ň',
   Rcaron: 'Ř', rcaron: 'ř', Sacute: 'Ś', sacute: 'ś', Zacute: 'Ź', zacute: 'ź', Zdot: 'Ż', zdot: 'ż', Zcaron: 'Ž', zcaron: 'ž',

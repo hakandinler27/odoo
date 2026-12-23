@@ -1,6 +1,7 @@
 // Joplin: .jex (tar) ve RAW klasörü. Her öğe "başlık, gövde, anahtar: değer" düzeninde <kimlik>.md dosyasıdır;
 // ekler resources/<kimlik>.<uzantı>. "MD" dışa aktarması düz Markdown klasörüdür (generic.js).
 import { htmlToMarkdown } from '../html-md.js';
+import { L } from '../i18n.js';
 import { readText } from './sources.js';
 import { cleanTag, dateProp, extensionForMime, frontmatter, parseTime, rewriteMdLinks } from './util.js';
 
@@ -62,13 +63,13 @@ export async function importJoplin(entries, out) {
     const seen = new Set();
     for (let f = folders.get(id); f && !seen.has(id) && parts.length < 20; f = folders.get((id = f.parent))) {
       seen.add(id);
-      parts.unshift(f.title.replace(/\//g, '-') || 'Defter');
+      parts.unshift(f.title.replace(/\//g, '-') || L('Defter@@klasör'));
     }
     return out.dir(parts.join('/'));
   };
   const paths = new Map();
   notes.sort((a, b) => (a.title < b.title ? -1 : 1));
-  for (const n of notes) paths.set(n.meta.id, out.placeNote(n.meta.is_conflict === '1' ? out.dir('Çakışmalar') : dirFor(n.meta.parent_id), n.title));
+  for (const n of notes) paths.set(n.meta.id, out.placeNote(n.meta.is_conflict === '1' ? out.dir(L('Çakışmalar')) : dirFor(n.meta.parent_id), n.title));
   for (const [id, e] of binaries) {
     const r = info.get(id);
     const ext = r?.file_extension || /\.([^./]+)$/.exec(e.path)?.[1] || extensionForMime(r?.mime);
@@ -103,9 +104,9 @@ export async function importJoplin(entries, out) {
       const head = frontmatter([
         ['tags', list],
         ['tarih', dateProp(created)],
-        ['güncelleme', updated !== created ? dateProp(updated) : null],
-        ['tamamlandı', todo ? Number(meta.todo_completed) > 0 : null],
-        ['bitiş', todo && Number(meta.todo_due) > 0 ? dateProp(Number(meta.todo_due)) : null],
+        ['güncelleme', updated !== created ? dateProp(updated) : null], // i18n-ignore
+        ['tamamlandı', todo ? Number(meta.todo_completed) > 0 : null], // i18n-ignore
+        ['bitiş', todo && Number(meta.todo_due) > 0 ? dateProp(Number(meta.todo_due)) : null], // i18n-ignore
         ['kaynak', meta.source_url],
         ['yazar', meta.author],
       ]);

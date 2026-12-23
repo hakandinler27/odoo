@@ -1,5 +1,6 @@
 // Logseq (dosya tabanlı Markdown grafı): pages/ notlara, journals/ günlük notlara, assets/ eklere dönüşür.
 // `anahtar:: değer` sayfa özellikleri frontmatter'a, TODO/DONE görev kutularına, ((blok)) başvuruları ^kimlik bağlantılarına çevrilir.
+import { L } from '../i18n.js';
 import { fold } from '../links.js';
 import { dirOf, linker, PathMap, stemOf } from './generic.js';
 import { readText } from './sources.js';
@@ -96,7 +97,7 @@ export async function importLogseq(source, out) {
       let to;
       if (day) {
         const d = new Date(+day[1], +day[2] - 1, +day[3]);
-        to = out.placeNote(out.dir('Günlük'), isoDate(d));
+        to = out.placeNote(out.dir('Günlük'), isoDate(d)); // i18n-ignore: varsayılan günlük klasörü
         for (const f of new Set([format, 'MMM do, yyyy', 'yyyy-MM-dd', 'yyyy_MM_dd'])) name(journalTitle(d, f), to);
       } else {
         const title = props.find(([k]) => k.toLowerCase() === 'title')?.[1] || decodePath(stem.replace(/___/g, '/'));
@@ -120,7 +121,7 @@ export async function importLogseq(source, out) {
       const text = await readText(e);
       if (kind === 'org') {
         // Org sözdizimi çevrilmez; metin kaybolmasın diye olduğu gibi kod bloğunda saklanır.
-        out.warn('unsupported', `${e.path} (Org biçimi çevrilmeden kod bloğu olarak eklendi)`);
+        out.warn('unsupported', L`${e.path} (Org biçimi çevrilmeden kod bloğu olarak eklendi)`);
         return out.note(to, `# ${stem}\n\n\`\`\`\`org\n${text}\n\`\`\`\`\n`, { mtime: e.mtime });
       }
       const { props, body } = pageProps(text);
@@ -260,7 +261,7 @@ export function convertBlocks(text, { wanted, out, page, inline }) {
     if (dates.length) first = `${first} ${dates.join(' ')}`.trim();
     if (id && wanted.has(id)) {
       // Kimlik, öğenin ilk paragrafının son satırına yazılır; blok kodla başlıyorsa yazılamaz.
-      if (/^\s*(?:`{3,}|~{3,})/.test(first)) out.warn('lossy', `${page}: kod bloğuna giden blok başvurusu`);
+      if (/^\s*(?:`{3,}|~{3,})/.test(first)) out.warn('lossy', L`${page}: kod bloğuna giden blok başvurusu`);
       else {
         let at = -1;
         while (at + 1 < kept.length && kept[at + 1].trim() && !/^\s*(?:`{3,}|~{3,}|>|\||#)/.test(kept[at + 1])) at++;

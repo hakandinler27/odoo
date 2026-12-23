@@ -1,4 +1,5 @@
 // Web sayfası kaydetme: defter:// adresinin ayrıştırılması ve notun kurulması (saf işlevler).
+import { L } from '../i18n.js';
 import { escapeMarkdown } from '../html-md.js';
 import { cleanName, cleanTag, frontmatter } from '../import/util.js';
 import { checkWebUrl } from '../netaddr.js';
@@ -53,13 +54,14 @@ export function clipNote({ title, url, author = '', date = '', site = '', tags =
     ['kaydedilme', { type: 'date', value: saved }],
     ['tags', [...new Set(tags.map(cleanTag).filter(Boolean))]],
   ]);
-  return `${head}# ${heading || 'Adsız'}\n\n${markdown.trim()}\n`;
+  return `${head}# ${heading || L('Adsız')}\n\n${markdown.trim()}\n`;
 }
 
 /** Kasada olmayan bir not yolu. taken: var olan yollar (katlanmış karşılaştırma işlevi). */
 export function freeNotePath(dir, title, taken) {
   const parts = String(dir ?? '').split(/[\\/]/).filter((p) => p.trim()).map((p) => cleanName(p, 'Web'));
-  const base = [...parts, cleanName(title, 'Web sayfası')].join('/');
+  const base = [...parts, cleanName(title, 'Web sayfası')] // i18n-ignore: üretilen dosya adı
+   .join('/');
   for (let i = 1; ; i++) {
     const path = `${base}${i > 1 ? ' ' + i : ''}.md`;
     if (!taken(path)) return path;

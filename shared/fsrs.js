@@ -1,6 +1,7 @@
 // Aralıklı tekrar zamanlaması: FSRS-6 (Free Spaced Repetition Scheduler), yan etkisiz.
 // Bellek modeli iki sayı tutar: kararlılık (S: hatırlama olasılığının %90'a indiği gün sayısı) ve zorluk (D: 1-10).
 // Notlar: 1 tekrar, 2 zor, 3 iyi, 4 kolay.
+import { L, lang } from './i18n.js';
 
 export const AGAIN = 1;
 export const HARD = 2;
@@ -114,7 +115,7 @@ function fuzz(days, seed) {
  * @returns {CardState}
  */
 export function schedule(card, grade, now, { retention = 0.9, seed = '' } = {}) {
-  if (![AGAIN, HARD, GOOD, EASY].includes(grade)) throw new Error(`Geçersiz not: ${grade}`);
+  if (![AGAIN, HARD, GOOD, EASY].includes(grade)) throw new Error(L`Geçersiz not: ${grade}`);
   const today = dayOf(now);
   const days = card ? Math.max(0, dayDiff(dayOf(Date.parse(card.last)), today)) : 0;
   const prev = card ? { s: card.s, d: card.d } : null;
@@ -152,13 +153,13 @@ export function schedule(card, grade, now, { retention = 0.9, seed = '' } = {}) 
   return review();
 }
 
-/** Yanıttan sonra kartın ne zaman geleceği, kısa Türkçe metin: "10 dk", "4 gün", "2,5 ay". */
+/** Yanıttan sonra kartın ne zaman geleceği, arayüz dilinde kısa metin: "10 dk", "4 gün", "2,5 ay". */
 export function describeDue(card, now) {
   if (isLearning(card)) {
     const min = Math.max(1, Math.round((Date.parse(card.due) - now) / MINUTE));
-    return min < 60 ? `${min} dk` : `${Math.round(min / 60)} sa`;
+    return min < 60 ? L`${min} dk@@kart` : L`${Math.round(min / 60)} sa@@kart`;
   }
   const n = Math.max(1, dayDiff(dayOf(now), card.due));
-  const dec = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-  return n < 31 ? `${n} gün` : n < 365 ? `${dec(n / 30.4)} ay` : `${dec(n / 365)} yıl`;
+  const dec = (v) => String(Math.round(v * 10) / 10).replace('.', lang() === 'tr' ? ',' : '.');
+  return n < 31 ? L`${n} gün@@kart` : n < 365 ? L`${dec(n / 30.4)} ay@@kart` : L`${dec(n / 365)} yıl@@kart`;
 }

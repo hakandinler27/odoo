@@ -1,4 +1,5 @@
 // İçe aktarma: biçim algılama, önizleme (yazmadan sayma), geçici klasöre yazıp tek adımda yerine taşıma ve rapor.
+import { L } from '../i18n.js';
 import { fold } from '../links.js';
 import { importBear } from './bear.js';
 import { importEvernote } from './evernote.js';
@@ -7,7 +8,7 @@ import { importJoplin, ITEM, parseItem } from './joplin.js';
 import { importKeep, isKeepNote } from './keep.js';
 import { importLogseq } from './logseq.js';
 import { importNotion } from './notion.js';
-import { Output, REPORT_NAME } from './output.js';
+import { Output, reportName } from './output.js';
 import { ImportError, openSources, readText } from './sources.js';
 import { cleanName, isoDate } from './util.js';
 
@@ -24,20 +25,21 @@ export const FORMATS = {
 };
 
 /** Sorun türlerinin raporda ve önizlemede görünen adları. */
-export const ISSUES = {
-  failed: 'Aktarılamadı (hata)',
-  corrupt: 'Bozuk ya da okunamayan',
-  encrypted: 'Şifreli; içeriği aktarılamadı',
-  'too-big': 'Boyut sınırını aştığı için atlandı',
-  unsafe: 'Güvenli olmayan yol; atlandı',
-  nested: 'Çok derin iç içe arşiv; açılmadı',
-  unsupported: 'Desteklenmeyen içerik',
-  blocked: 'Çalıştırılabilir ek; adının sonuna “.engellendi” eklendi',
-  'missing-file': 'Notta geçen ek kaynakta yok',
-  'broken-link': 'Hedefi bulunamayan bağlantı; olduğu gibi bırakıldı',
-  lossy: 'Eksik aktarıldı',
-  trashed: 'Çöp kutusundaki not; atlandı',
-};
+export const issueLabel = (kind) =>
+  ({
+    failed: L('Aktarılamadı (hata)'),
+    corrupt: L('Bozuk ya da okunamayan'),
+    encrypted: L('Şifreli; içeriği aktarılamadı'),
+    'too-big': L('Boyut sınırını aştığı için atlandı'),
+    unsafe: L('Güvenli olmayan yol; atlandı'),
+    nested: L('Çok derin iç içe arşiv; açılmadı'),
+    unsupported: L('Desteklenmeyen içerik'),
+    blocked: L('Çalıştırılabilir ek; adının sonuna “.engellendi” eklendi'),
+    'missing-file': L('Notta geçen ek kaynakta yok'),
+    'broken-link': L('Hedefi bulunamayan bağlantı; olduğu gibi bırakıldı'),
+    lossy: L('Eksik aktarıldı'),
+    trashed: L('Çöp kutusundaki not; atlandı'),
+  })[kind] ?? kind;
 
 /** @param {import('./sources.js').Entry[]} entries */
 export async function detectFormat(entries) {
@@ -58,8 +60,8 @@ export async function detectFormat(entries) {
 
 /** Kasada henüz olmayan bir hedef klasör yolu: "Ad", "Ad 2"… `exists(yol)` söyler. */
 export async function freeTarget(wanted, exists) {
-  const parts = String(wanted ?? '').split(/[\\/]/).filter((p) => p.trim()).slice(0, 10).map((p) => cleanName(p, 'İçe aktarılanlar'));
-  const base = parts.join('/') || 'İçe aktarılanlar';
+  const parts = String(wanted ?? '').split(/[\\/]/).filter((p) => p.trim()).slice(0, 10).map((p) => cleanName(p, L('İçe aktarılanlar')));
+  const base = parts.join('/') || L('İçe aktarılanlar');
   for (let i = 1; ; i++) {
     const path = i > 1 ? `${base} ${i}` : base;
     if (!(await exists(path))) return path;
@@ -83,10 +85,11 @@ export async function runImport({ inputs, format = 'auto', options = {}, fs = nu
   const out = new Output({ fs, stage, target, existing, progress });
   const entries = await openSources(inputs, { limits, warn: (kind, item) => out.warn(kind, item) });
   const kind = Object.hasOwn(FORMATS, format) ? format : await detectFormat(entries);
-  if (!entries.length) throw new ImportError('Kaynakta içe aktarılacak dosya bulunamadı.');
+  if (!entries.length) throw new ImportError(L('Kaynakta içe aktarılacak dosya bulunamadı.'));
   await FORMATS[kind].run(entries, out, options);
   if (!out.stats.notes && !out.stats.attachments) {
-    throw new ImportError(`Kaynakta ${FORMATS[kind].label} biçiminde not bulunamadı.${entries.some((e) => NOTE_RE.test(e.path)) ? ' Biçimi “Markdown / HTML” seçerek deneyebilirsin.' : ''}`);
+    const { label } = FORMATS[kind];
+    throw new ImportError(entries.some((e) => NOTE_RE.test(e.path)) ? L`Kaynakta ${label} biçiminde not bulunamadı. Biçimi “Markdown / HTML” seçerek deneyebilirsin.` : L`Kaynakta ${label} biçiminde not bulunamadı.`);
   }
   const result = {
     format: kind,
@@ -95,13 +98,14 @@ export async function runImport({ inputs, format = 'auto', options = {}, fs = nu
     bytes: out.stats.bytes,
     tags: out.tags.size,
     samples: out.samples,
-    issues: [...out.issues].map(([k, v]) => ({ kind: k, label: ISSUES[k] ?? k, count: v.count, items: v.items.slice(0, 5) })),
+    issues: [...out.issues].map(([k, v]) => ({ kind: k, label: issueLabel(k), count: v.count, items: v.items.slice(0, 5) })),
     report: null,
   };
   if (fs) {
     await fs.mkdir(stage);
-    await fs.writeText(`${stage}/${REPORT_NAME}`, report(out, { kind, source, now }), { exclusive: true });
-    result.report = REPORT_NAME;
+    const name = reportName();
+    await fs.writeText(`${stage}/${name}`, report(out, { kind, source, now }), { exclusive: true });
+    result.report = name;
   }
   return result;
 }
@@ -111,21 +115,21 @@ const code = (text) => '`' + String(text).replace(/`/g, "'").replace(/\s+/g, ' '
 
 function report(out, { kind, source, now }) {
   const lines = [
-    '# İçe aktarma raporu',
+    `# ${L('İçe aktarma raporu')}`,
     '',
-    `- Kaynak: ${code(source || '?')}`,
-    `- Biçim: ${FORMATS[kind].label}`,
-    `- Tarih: ${isoDate(now)}`,
-    `- Notlar: ${out.stats.notes}`,
-    `- Ek dosyalar: ${out.stats.attachments}`,
+    L`- Kaynak: ${code(source || '?')}`,
+    L`- Biçim: ${FORMATS[kind].label}`,
+    L`- Tarih: ${isoDate(now)}`,
+    L`- Notlar: ${out.stats.notes}`,
+    L`- Ek dosyalar: ${out.stats.attachments}`,
     '',
   ];
-  if (!out.issues.size) lines.push('Her şey aktarıldı; bildirilecek bir sorun yok.');
+  if (!out.issues.size) lines.push(L('Her şey aktarıldı; bildirilecek bir sorun yok.'));
   else {
-    lines.push('## Aktarılamayan ya da değişen içerik', '');
+    lines.push(L('## Aktarılamayan ya da değişen içerik'), '');
     for (const [k, issue] of out.issues) {
-      lines.push(`### ${ISSUES[k] ?? k} (${issue.count})`, '', ...issue.items.map((i) => `- ${code(i)}`));
-      if (issue.count > issue.items.length) lines.push(`- …ve ${issue.count - issue.items.length} tane daha`);
+      lines.push(`### ${issueLabel(k)} (${issue.count})`, '', ...issue.items.map((i) => `- ${code(i)}`));
+      if (issue.count > issue.items.length) lines.push(L`- …ve ${issue.count - issue.items.length} tane daha`);
       lines.push('');
     }
   }
@@ -137,7 +141,7 @@ function report(out, { kind, source, now }) {
  * taşıyabildiği için başka bir ad da seçilmez, hata verilir.
  */
 export async function commitStage(fs, stage, target) {
-  if (await fs.exists(target)) throw new ImportError(`“${target}” klasörü bu arada oluşturulmuş; içe aktarmayı yeniden dene.`);
+  if (await fs.exists(target)) throw new ImportError(L`“${target}” klasörü bu arada oluşturulmuş; içe aktarmayı yeniden dene.`);
   const at = target.lastIndexOf('/');
   if (at > 0) await fs.mkdir(target.slice(0, at));
   for (let i = 0; ; i++) {

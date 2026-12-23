@@ -6,6 +6,7 @@ import { createSamplePlugin, listPlugins, PLUGIN_DIR, readPluginFile } from '../
 import { listSnippets, SNIPPET_DIR } from '../../shared/core/snippets.js';
 import { TRASH_DIR, VaultCore } from '../../shared/core/vault.js';
 import { exportVault, importVault } from '../../shared/core/zip.js';
+import { L } from '../../shared/i18n.js';
 import type { Api, DataFile, ReplaceNote, TableRow, VaultInfo } from '../types';
 import { confirmDialog, h, openModal, promptText, toast } from '../ui';
 import { setUrlMappers } from '../vault-url';
@@ -13,10 +14,11 @@ import { mobileImporter } from './importer';
 import type { OpenedVault, Platform } from './platform';
 
 const LAST_VAULT = 'mobile:vault';
-const DEFAULT_VAULT = 'Notlarım';
+const DEFAULT_VAULT = 'Notlarım'; // i18n-ignore: klasör adı
+const WELCOME_NOTE = 'Hoş geldin.md'; // i18n-ignore: dosya adı
 const MAX_ATTACHMENT = 100 * 1024 * 1024;
 
-const WELCOME = `# Hoş geldin
+const welcome = () => L(`# Hoş geldin
 
 Bu, Defter'in mobil sürümü. Notların düz Markdown dosyalarıdır ve bu cihazda, uygulamanın kendi deposunda durur.
 
@@ -29,11 +31,11 @@ Bu, Defter'in mobil sürümü. Notların düz Markdown dosyalarıdır ve bu ciha
 
 Bilgisayardaki kasa klasörünü zip yap, telefona gönder ve **⋮ → Kasalar → Zip'ten içe aktar** de.
 Telefondaki notları bilgisayara almak için aynı pencerede **Zip olarak dışa aktar**.
-`;
+`);
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const invalidName = (v: string) =>
-  !v.trim() ? 'Bir ad yaz' : /[\\/:*?"<>|\n]/.test(v) || v.startsWith('.') ? 'Geçersiz karakter: \\ / : * ? " < > | (ad nokta ile başlayamaz)' : null;
+  !v.trim() ? L('Bir ad yaz') : /[\\/:*?"<>|\n]/.test(v) || v.startsWith('.') ? L('Geçersiz karakter: \\ / : * ? " < > | (ad nokta ile başlayamaz)') : null;
 
 /** Kullanıcıdan bir dosya seçmesini ister (sistem dosya seçicisi); vazgeçerse null. */
 function pickFile(accept: string): Promise<File | null> {
@@ -63,7 +65,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
 
   const info = (): VaultInfo | null => (vault ? { root: vault.root, name: vault.name } : null);
   const need = () => {
-    if (!vault) throw new Error('Açık kasa yok');
+    if (!vault) throw new Error(L('Açık kasa yok'));
     return vault;
   };
 
@@ -87,7 +89,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     // `main.js` çalışır; eklentinin kendi klasöründen göreli `import` yapması mobilde desteklenmez.
     async plugin(entry) {
       const file = await readPluginFile(need().fs, entry);
-      if (!file) throw new Error(`Eklenti dosyası okunamadı: ${entry}`);
+      if (!file) throw new Error(L`Eklenti dosyası okunamadı: ${entry}`);
       const old = pluginUrls.get(entry);
       if (old) URL.revokeObjectURL(old);
       const url = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: 'text/javascript' }));
@@ -104,7 +106,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
 
   async function exportZip() {
     const v = need();
-    toast('Kasa zip dosyasına yazılıyor…');
+    toast(L('Kasa zip dosyasına yazılıyor…'));
     const bytes = await exportVault(v.fs);
     const d = new Date();
     const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -116,21 +118,21 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     const file = await pickFile('.zip,application/zip,application/x-zip-compressed');
     if (!file) return null;
     const suggested = file.name.replace(/\.zip$/i, '').replace(/\s+\d{4}-\d\d-\d\d$/, '').replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Kasa';
-    const name = (await promptText('İçe aktarılacak kasanın adı (var olan bir kasa adı verirsen onunla birleştirilir)', suggested, invalidName))?.trim();
+    const name = (await promptText(L('İçe aktarılacak kasanın adı (var olan bir kasa adı verirsen onunla birleştirilir)'), suggested, invalidName))?.trim();
     if (!name) return null;
     if (existing.includes(name)) {
       const ok = await confirmDialog(
-        `“${name}” kasası zaten var. Zip'teki dosyalar bu kasaya eklenecek; aynı adlı dosyaların üzerine yazılacak (üzerine yazılan notların eski hâli Dosya kurtarma'da durmaz). Devam edilsin mi?`,
-        'Birleştir',
+        L`“${name}” kasası zaten var. Zip'teki dosyalar bu kasaya eklenecek; aynı adlı dosyaların üzerine yazılacak (üzerine yazılan notların eski hâli Dosya kurtarma'da durmaz). Devam edilsin mi?`,
+        L('Birleştir'),
       );
       if (!ok) return null;
     }
-    toast('Zip açılıyor…');
+    toast(L('Zip açılıyor…'));
     const bytes = new Uint8Array(await file.arrayBuffer());
     const target = name === vault?.name ? opened! : await platform.openVault(name);
     try {
       const res = await importVault(target.fs, bytes);
-      toast(`${res.files} dosya içe aktarıldı${res.skipped ? ` (${res.skipped} gizli/geçersiz yol atlandı)` : ''}.`);
+      toast(res.skipped ? L`${res.files} dosya içe aktarıldı (${res.skipped} gizli/geçersiz yol atlandı).` : L`${res.files} dosya içe aktarıldı.`);
     } finally {
       if (target !== opened) target.dispose?.();
     }
@@ -152,7 +154,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
               'div',
               { className: 'row' + (current ? ' sel' : ''), onclick: () => (current ? finish(null) : void open(name).then(finish, fail)) },
               h('span', {}, name),
-              h('span', { className: 'dir' }, current ? 'açık' : ''),
+              h('span', { className: 'dir' }, current ? L('açık@@kasa') : ''),
             );
             if (!current) {
               row.append(
@@ -160,15 +162,15 @@ export function createMobileBackend(platform: Platform): MobileBackend {
                   'button',
                   {
                     className: 'vault-del',
-                    title: 'Kasayı sil',
+                    title: L('Kasayı sil'),
                     onclick: async (e: MouseEvent) => {
                       e.stopPropagation();
-                      if (!(await confirmDialog(`“${name}” kasası ve içindeki bütün notlar bu cihazdan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`, 'Kalıcı olarak sil'))) return;
+                      if (!(await confirmDialog(L`“${name}” kasası ve içindeki bütün notlar bu cihazdan kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`, L('Kalıcı olarak sil')))) return;
                       await platform.deleteVault(name).catch(fail);
                       void draw();
                     },
                   },
-                  'Sil',
+                  L('Sil'),
                 ),
               );
             }
@@ -184,16 +186,16 @@ export function createMobileBackend(platform: Platform): MobileBackend {
           h(
             'div',
             { className: 'modal vaults' },
-            h('h4', {}, 'Kasalar'),
+            h('h4', {}, L('Kasalar')),
             list,
             h(
               'div',
               { className: 'vault-actions' },
-              action('Yeni kasa', async () => {
-                const name = (await promptText('Yeni kasanın adı', '', (v) => invalidName(v)))?.trim();
+              action(L('Yeni kasa'), async () => {
+                const name = (await promptText(L('Yeni kasanın adı'), '', (v) => invalidName(v)))?.trim();
                 if (name) finish(await open(name));
               }),
-              action("Zip'ten içe aktar", async () => {
+              action(L("Zip'ten içe aktar"), async () => {
                 const name = await importZip(await platform.listVaults());
                 if (!name) return;
                 if (name === vault?.name) {
@@ -201,10 +203,10 @@ export function createMobileBackend(platform: Platform): MobileBackend {
                   finish(null);
                 } else finish(await open(name));
               }),
-              action('Zip olarak dışa aktar', exportZip),
-              action('Yenile', async () => {
+              action(L('Zip olarak dışa aktar'), exportZip),
+              action(L('Yenile'), async () => {
                 await rescan();
-                toast('Kasa yeniden tarandı.');
+                toast(L('Kasa yeniden tarandı.'));
                 finish(null);
               }),
             ),
@@ -218,7 +220,6 @@ export function createMobileBackend(platform: Platform): MobileBackend {
 
   // ---------- window.api ----------
 
-  const unavailable = (what: string) => `${what} mobil sürümde yok.`;
   const noop = () => () => {};
 
   const impl: { [K in keyof Api]?: Api[K] } = {
@@ -230,9 +231,9 @@ export function createMobileBackend(platform: Platform): MobileBackend {
       if (names.length) return open(names[0]);
       // İlk açılış: karşılama notuyla hazır bir kasa.
       const first = await open(DEFAULT_VAULT);
-      await need().create('Hoş geldin.md', WELCOME);
+      await need().create(WELCOME_NOTE, welcome());
       // Karşılama notu açık gelsin (src/main.ts önceki oturumun sekmelerini bu anahtardan okur).
-      localStorage.setItem('tabs:' + first.root, JSON.stringify({ paths: ['Hoş geldin.md'], active: 0 }));
+      localStorage.setItem('tabs:' + first.root, JSON.stringify({ paths: [WELCOME_NOTE], active: 0 }));
       return first;
     },
     chooseVault: vaultDialog,
@@ -245,7 +246,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     createFolder: (rel) => need().mkdir(rel),
     async saveAttachment(name, bytes, dir) {
       const data = new Uint8Array(bytes);
-      if (data.length > MAX_ATTACHMENT) throw new Error('Dosya çok büyük (mobilde en çok 100 MB)');
+      if (data.length > MAX_ATTACHMENT) throw new Error(L('Dosya çok büyük (mobilde en çok 100 MB)'));
       const folder = typeof dir === 'string' ? dir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').trim() : '';
       return need().saveAttachment(name, data, folder || undefined);
     },
@@ -272,7 +273,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
       if (!res.ok) throw new Error(res.reason);
       return null;
     },
-    openExport: async () => unavailable('Dışa aktarılan dosyayı açma'),
+    openExport: async () => L('Dışa aktarılan dosyayı açma mobil sürümde yok.'),
     print: () => platform.print(),
     graph: async () => need().index.graph(),
     listHistory: (rel) => need().history.list(String(rel)),
@@ -286,7 +287,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     createSamplePlugin: () => createSamplePlugin(need().fs),
     // Klasörü sistemde açmak mümkün değil; nerede olduğu söylenir.
     async openPluginFolder() {
-      const text = `Eklentiler kasanın içindeki ${PLUGIN_DIR}/ klasöründedir; ${unavailable('Klasörü açma')} Klasör, kasa zip'iyle birlikte taşınır.`;
+      const text = L`Eklentiler kasanın içindeki ${PLUGIN_DIR}/ klasöründedir; Klasörü açma mobil sürümde yok. Klasör, kasa zip'iyle birlikte taşınır.`;
       toast(text);
       return text;
     },
@@ -303,7 +304,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     },
     listSnippets: () => listSnippets(need().fs),
     async openSnippetFolder() {
-      const text = `CSS parçacıkları kasanın içindeki ${SNIPPET_DIR}/ klasöründedir; ${unavailable('Klasörü açma')}`;
+      const text = L`CSS parçacıkları kasanın içindeki ${SNIPPET_DIR}/ klasöründedir; Klasörü açma mobil sürümde yok.`;
       toast(text);
       return text;
     },
@@ -311,7 +312,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     writeData: (name, value) => writeData(need().fs, String(name) as DataFile, value),
     // Ayrı pencere yok: not aynı pencerede zaten açık.
     async popout() {
-      toast(unavailable('Ayrı pencere'));
+      toast(L('Ayrı pencere mobil sürümde yok.'));
     },
     async closeWindow() {},
     ...mobileImporter(need, rescan),
@@ -331,7 +332,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
       if (typeof key !== 'string' || key === 'then') return undefined;
       if (/^on[A-Z]/.test(key)) return noop;
       return async () => {
-        throw new Error(unavailable(`Bu özellik (${key})`));
+        throw new Error(L`Bu özellik (${key}) mobil sürümde yok.`);
       };
     },
   });

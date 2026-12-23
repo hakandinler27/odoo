@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays, AGAIN, dayDiff, dayOf, describeDue, EASY, GOOD, HARD, intervalFor, isDue, nextMemory, retrievability, schedule } from '../shared/fsrs.js';
+import { setLang } from '../shared/i18n.js';
 
 const DAY = 86_400_000;
 const T0 = new Date(2026, 11, 22, 12, 0).getTime();
@@ -99,4 +100,15 @@ test('süre metni', () => {
   assert.equal(describeDue({ st: 'review', due: '2026-12-26' }, T0), '4 gün');
   assert.equal(describeDue({ st: 'review', due: addDays('2026-12-22', 76) }, T0), '2,5 ay');
   assert.equal(describeDue({ st: 'review', due: addDays('2026-12-22', 730) }, T0), '2 yıl');
+});
+
+test('sonraki zaman İngilizce arayüzde İngilizce yazılır', () => {
+  setLang('en');
+  try {
+    const due = (days) => describeDue({ st: 'review', due: addDays('2026-12-22', days) }, T0);
+    assert.equal(describeDue(schedule(null, AGAIN, T0), T0), '1 min');
+    assert.deepEqual([1, 4, 76, 365, 730].map(due), ['1 day', '4 days', '2.5 months', '1 year', '2 years']);
+  } finally {
+    setLang('tr');
+  }
 });

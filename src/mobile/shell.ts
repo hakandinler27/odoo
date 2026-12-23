@@ -1,6 +1,7 @@
 // Dokunmatik kabuk: masaüstü arayüzünün üstüne, yalnız `html.mobile` altında çalışan küçük bir katman.
 // src/main.ts'e dokunmaz; var olan düğmeleri (kimlikleriyle) tetikler ve kendi öğelerini ekler:
 // çekmeceler (sol/sağ panel), sekme değiştirici, ⋮ menüsü, klavye üstü araç çubuğu, uzun basma menüsü.
+import { L } from '../../shared/i18n.js';
 import { h, isModalOpen } from '../ui';
 import type { MobileBackend } from './api';
 import { setupToolbar } from './toolbar';
@@ -120,39 +121,39 @@ function openSheet(title: string, build: (close: () => void) => (HTMLElement | n
 }
 
 function moreSheet(backend: MobileBackend) {
-  openSheet('Menü', (close) => {
+  openSheet(L('Menü'), (close) => {
     const item = (label: string, run: () => unknown) => h('button', { className: 'm-item', onclick: () => (close(), void run()) }, label);
     const activeMode = document.querySelector<HTMLElement>('#mode-btns button.active')?.dataset.mode;
     const mode = (id: string, label: string) =>
       h('button', { className: id === activeMode ? 'active' : '', onclick: () => (close(), click(`#mode-btns [data-mode="${id}"]`)) }, label);
     return [
-      h('div', { className: 'm-modes segmented' }, mode('live', 'Canlı'), mode('edit', 'Kaynak'), mode('preview', 'Oku')),
-      item('Komut paleti', () => click('.empty-actions [data-cmd="palette"]')),
-      item('Nota git (hızlı geçiş)', () => click('#switch-btn')),
-      item('Notlarda ara', () => {
+      h('div', { className: 'm-modes segmented' }, mode('live', L('Canlı')), mode('edit', L('Kaynak')), mode('preview', L('Oku'))),
+      item(L('Komut paleti'), () => click('.empty-actions [data-cmd="palette"]')),
+      item(L('Nota git (hızlı geçiş)'), () => click('#switch-btn')),
+      item(L('Notlarda ara'), () => {
         setDrawer('left');
         click('#left .tabs [data-tab="search"]');
         setTimeout(() => $('search-input')?.focus(), 250);
       }),
-      item('Yeni not', () => click('#new-note')),
-      item('Bugünün notu', () => click('#daily')),
-      item('Görevler', () => {
+      item(L('Yeni not'), () => click('#new-note')),
+      item(L('Bugünün notu'), () => click('#daily')),
+      item(L('Görevler'), () => {
         setDrawer('left');
         if ($('tasks-pane')?.hidden) click('#tasks-btn');
       }),
-      item('Graf görünümü', () => click('#graph-btn')),
-      item('İleri', () => click('#nav-fwd')),
+      item(L('Graf görünümü'), () => click('#graph-btn')),
+      item(L('İleri'), () => click('#nav-fwd')),
       h('hr'),
-      item('Yenile (kasayı yeniden tara)', () => backend.rescan()),
-      item('Kasalar · zip içe / dışa aktar', () => click('#vault-btn')),
-      item('Ayarlar', () => click('#settings-btn')),
-      item('Açık / koyu tema', () => click('#theme-btn')),
+      item(L('Yenile (kasayı yeniden tara)'), () => backend.rescan()),
+      item(L('Kasalar · zip içe / dışa aktar'), () => click('#vault-btn')),
+      item(L('Ayarlar'), () => click('#settings-btn')),
+      item(L('Açık / koyu tema'), () => click('#theme-btn')),
     ];
   });
 }
 
 function tabsSheet() {
-  openSheet('Sekmeler', (close) => {
+  openSheet(L('Sekmeler'), (close) => {
     const tabs = [...document.querySelectorAll<HTMLElement>('#tabs .tab')];
     return [
       ...tabs.map((tab) => {
@@ -167,7 +168,7 @@ function tabsSheet() {
             'button',
             {
               className: 'm-tab-close',
-              title: 'Sekmeyi kapat',
+              title: L('Sekmeyi kapat'),
               onclick: (e: MouseEvent) => {
                 e.stopPropagation();
                 tab.querySelector<HTMLElement>('.tab-close')?.click();
@@ -179,7 +180,7 @@ function tabsSheet() {
         );
         return row;
       }),
-      h('button', { className: 'm-item', onclick: () => (close(), click('#tab-new')) }, '+ Yeni sekme'),
+      h('button', { className: 'm-item', onclick: () => (close(), click('#tab-new')) }, L('+ Yeni sekme')),
     ];
   });
 }
@@ -188,8 +189,8 @@ function setupTopbar(backend: MobileBackend) {
   const topbar = $('topbar');
   if (!topbar) return;
   const count = h('span', { className: 'm-tab-count' }, '1');
-  const tabsBtn = h('button', { id: 'm-tabs-btn', className: 'icon-btn', title: 'Sekmeler', onclick: tabsSheet }, count);
-  const moreBtn = h('button', { id: 'm-more', className: 'icon-btn', title: 'Menü', onclick: () => moreSheet(backend) });
+  const tabsBtn = h('button', { id: 'm-tabs-btn', className: 'icon-btn', title: L('Sekmeler'), onclick: tabsSheet }, count);
+  const moreBtn = h('button', { id: 'm-more', className: 'icon-btn', title: L('Menü'), onclick: () => moreSheet(backend) });
   moreBtn.append(svg('more'));
   // Bölmeler (ve başlıkları) düzen geri yüklenirken yeniden kurulabilir: düğmeler her seferinde güncel
   // başlığa geri konur, sekme sayısı güncel sekme çubuğundan okunur.
@@ -413,7 +414,7 @@ export function setupShell(backend: MobileBackend) {
   window.addEventListener('mouseover', (e) => e.stopPropagation(), true);
 
   // Yan bölme ve ek pencere telefonda yok: sağ tık menülerinden bu satırlar çıkarılır.
-  const HIDDEN = new Set(['Yan bölmede aç', 'Yeni pencerede aç', 'Sağa böl', 'Aşağı böl']);
+  const HIDDEN = new Set([L('Yan bölmede aç'), L('Yeni pencerede aç'), L('Sağa böl'), L('Aşağı böl')]);
   new MutationObserver((muts) => {
     for (const m of muts) for (const n of m.addedNodes) {
       if (!(n instanceof HTMLElement) || !n.classList.contains('ctx-menu')) continue;

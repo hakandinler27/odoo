@@ -2,6 +2,7 @@
 // base64 ekler hiçbir zaman büyük bir metne çevrilmez. XML bağışlayıcı okunur, DTD ve varlık tanımları yok sayılır.
 import { cleanText, descendants, findAll, findFirst, isElement, parseHtml, styleOf, textOf } from '../html.js';
 import { DONE, htmlToMarkdown, TODO } from '../html-md.js';
+import { L } from '../i18n.js';
 import { fold } from '../links.js';
 import { stemOf } from './generic.js';
 import { md5 } from './md5.js';
@@ -98,7 +99,7 @@ export async function importEvernote(entries, out) {
       const notes = [];
       for (const range of noteRanges(bytes)) {
         const head = parseHtml(decode(bytes.subarray(range.from, Math.min(range.to, range.from + 8000))), { xml: true });
-        const title = value(head, 'title') || 'Adsız';
+        const title = value(head, 'title') || L('Adsız');
         const path = out.placeNote(dir, title);
         if (!titles.has(fold(title))) titles.set(fold(title), path);
         notes.push({ ...range, title, path });
@@ -118,7 +119,7 @@ export async function importEvernote(entries, out) {
   await out.tick(total, total);
 
   async function convert(bytes, n, dir) {
-    if (n.broken) out.warn('corrupt', `${n.title} (dosya yarım kalmış)`);
+    if (n.broken) out.warn('corrupt', L`${n.title} (dosya yarım kalmış)`);
     const part = split(bytes, n);
     if (part.size > LIMITS.text) return out.warn('too-big', n.title);
     const note = child(parseHtml(part.text(), { xml: true }), 'note');
@@ -141,12 +142,12 @@ export async function importEvernote(entries, out) {
       const meta = parseHtml(r.meta, { xml: true });
       const name = value(meta, 'file-name');
       if (r.data && r.data.length > LIMITS.file * 1.4) {
-        out.warn('too-big', `${n.title}: ${name || 'ek'}`);
+        out.warn('too-big', `${n.title}: ${name || L('ek')}`);
         continue;
       }
       const data = r.data && fromBase64(new TextDecoder('latin1').decode(r.data));
       if (!data?.length) {
-        out.warn('corrupt', `${n.title}: ${name || 'adsız ek'}`);
+        out.warn('corrupt', `${n.title}: ${name || L('adsız ek')}`);
         continue;
       }
       const hash = md5(data);
@@ -162,13 +163,13 @@ export async function importEvernote(entries, out) {
       element(el) {
         if (el.tag === 'en-media') {
           const m = media.get((el.attrs.hash ?? '').toLowerCase());
-          if (!m) return out.warn('missing-file', `${n.title}: ${el.attrs.type ?? 'ek'}`), '';
+          if (!m) return out.warn('missing-file', `${n.title}: ${el.attrs.type ?? L('ek')}`), '';
           m.used = true;
           const width = /^\d{1,5}(?:\.\d+)?(?:px)?$/.test(el.attrs.width ?? '') ? String(Math.round(parseFloat(el.attrs.width))) : '';
           return out.link(m.path, { embed: true, size: width });
         }
         if (el.tag === 'en-todo') return el.attrs.checked === 'true' ? DONE : TODO;
-        if (el.tag === 'en-crypt') return out.warn('encrypted', n.title), `🔒 [Evernote'ta şifrelenmiş bölüm${el.attrs.hint ? `; ipucu: ${cleanText(el.attrs.hint)}` : ''}]`;
+        if (el.tag === 'en-crypt') return out.warn('encrypted', n.title), el.attrs.hint ? L`🔒 [Evernote'ta şifrelenmiş bölüm; ipucu: ${cleanText(el.attrs.hint)}]` : L("🔒 [Evernote'ta şifrelenmiş bölüm]");
         return undefined;
       },
       task(li, ul) {
@@ -189,7 +190,7 @@ export async function importEvernote(entries, out) {
     const head = frontmatter([
       ['tags', tags],
       ['tarih', dateProp(created)],
-      ['güncelleme', updated !== created ? dateProp(updated) : null],
+      ['güncelleme', updated !== created ? dateProp(updated) : null], // i18n-ignore
       ['kaynak', value(attrs, 'source-url')],
       ['yazar', value(attrs, 'author')],
     ]);

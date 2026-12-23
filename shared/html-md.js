@@ -1,6 +1,7 @@
 // HTML ağacını (shared/html.js) Defter'in Markdown'ına çevirir. Web sayfası kaydetme, biçimli yapıştırma,
 // Evernote ve HTML içe aktarma ortak kullanır. Çıktıda ham HTML bulunmaz; Markdown'da anlamı olan karakterler
 // kaçışlanır ki sayfadaki düz metin bağlantıya, etikete, formüle ya da yoruma dönüşmesin.
+import { L } from './i18n.js';
 import { cleanText, findFirst, hasClass, isElement, parseHtml, styleOf, textOf } from './html.js';
 
 const set = (s) => new Set(s.split(' '));
@@ -282,11 +283,11 @@ function inline(node, ctx) {
       const local = src && opts.image?.(src, '', el);
       if (typeof local === 'string') return local;
       const url = src && safeHref(src, opts.base);
-      return url ? `[${el.tag === 'video' ? 'Video' : 'Ses'}](${url})` : '';
+      return url ? `[${el.tag === 'video' ? 'Video' : L('Ses@@bağlantı')}](${url})` : '';
     }
     case 'iframe': {
       const url = safeHref(el.attrs.src || el.attrs['data-src'], opts.base);
-      return url && /^https?:/.test(url) && /youtu|vimeo|dailymotion|maps|spotify|soundcloud|codepen/i.test(url) ? `[${escapeMarkdown(cleanText(el.attrs.title) || 'Gömülü içerik').replace(/[[\]]/g, ' ')}](${url})` : '';
+      return url && /^https?:/.test(url) && /youtu|vimeo|dailymotion|maps|spotify|soundcloud|codepen/i.test(url) ? `[${escapeMarkdown(cleanText(el.attrs.title) || L('Gömülü içerik')).replace(/[[\]]/g, ' ')}](${url})` : '';
     }
     default: {
       if (opts.styles && el.attrs.style) {
@@ -461,7 +462,7 @@ function block(el, ctx) {
       const summary = el.children.find((c) => isElement(c) && c.tag === 'summary');
       const title = summary ? oneLine(inlineChildren(summary, ctx)) : '';
       const body = join(blocks({ ...el, children: el.children.filter((c) => c !== summary) }, ctx));
-      return title || body ? [{ k: 'quote', t: quote(`[!note]- ${title || 'Ayrıntılar'}${body ? '\n' + body : ''}`) }] : [];
+      return title || body ? [{ k: 'quote', t: quote(`[!note]- ${title || L('Ayrıntılar')}${body ? '\n' + body : ''}`) }] : [];
     }
     case 'ul':
     case 'ol':

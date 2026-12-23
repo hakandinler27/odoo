@@ -6,6 +6,7 @@ import {
   type Card,
   clozeMarkdown,
   countCards,
+  DEFAULT_DECK,
   deckList,
   deckOf,
   type Entry,
@@ -23,6 +24,7 @@ import {
   stats,
   type Store,
 } from '../shared/cards.js';
+import { L, lang, locale } from './i18n';
 import { dayOf, describeDue, schedule } from '../shared/fsrs.js';
 import { noteName } from '../shared/links.js';
 import { icon } from './icons';
@@ -43,10 +45,14 @@ export interface CardsHost {
 }
 
 const NAME = 'cards.json';
-const GRADES = ['Tekrar', 'Zor', 'İyi', 'Kolay'];
+const GRADES = [L('Tekrar@@yanıt'), L('Zor'), L('İyi'), L('Kolay')];
 const CARDS_ICON = '<rect x="7" y="3" width="13" height="14" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M11 8h5M11 12h3"/>';
 const message = (err: unknown) => String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 type Note = { path: string; tags: string[] };
+/** Adsız destenin kimliği (DEFAULT_DECK) her dilde aynıdır; yalnız görünen adı çevrilir. */
+const deckLabel = (name: string, label = name) => (name === DEFAULT_DECK ? L('Genel@@deste') : label);
+/** Çevrilmiş cümledeki {0}, {1}… yerlerine öğe koyar. */
+const withNodes = (text: string, ...nodes: HTMLElement[]) => text.split(/\{(\d+)\}/).map((part, i) => (i % 2 ? nodes[Number(part)] : part));
 
 export function createCards(host: CardsHost) {
   const api = window.api;
@@ -70,7 +76,7 @@ export function createCards(host: CardsHost) {
     store = fn(store);
     writing = writing
       .then(async () => api.writeData(NAME, fn(await readStore())))
-      .catch((err) => toast(`Kart ilerlemesi kaydedilemedi: ${message(err)}`, 'error'));
+      .catch((err) => toast(L`Kart ilerlemesi kaydedilemedi: ${message(err)}`, 'error'));
     return writing;
   }
 
@@ -106,12 +112,12 @@ export function createCards(host: CardsHost) {
     try {
       await load();
     } catch (err) {
-      return toast(`Kartlar okunamadı: ${message(err)}`, 'error');
+      return toast(L`Kartlar okunamadı: ${message(err)}`, 'error');
     }
     if (screen) return;
     screen = openScreen(
       'cards-screen',
-      'Kart tekrarı',
+      L('Kart tekrarı'),
       (e) => view?.key(e) ?? false,
       () => {
         clearInterval(timer);
@@ -133,14 +139,14 @@ export function createCards(host: CardsHost) {
     btn.append(icon(name));
     return btn;
   };
-  const closeBtn = () => iconBtn('x', 'Kapat (Esc)', () => screen?.close(), 'cards-close');
+  const closeBtn = () => iconBtn('x', L('Kapat (Esc)'), () => screen?.close(), 'cards-close');
   const plain = (e: KeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey;
 
   // ---------- Desteler ve istatistik ----------
 
   function home(tab: 'decks' | 'stats') {
     const tabs = h('div', { className: 'segmented' });
-    for (const [id, label] of [['decks', 'Desteler'], ['stats', 'İstatistik']] as const) {
+    for (const [id, label] of [['decks', L('Desteler')], ['stats', L('İstatistik')]] as const) {
       tabs.append(h('button', { className: id === tab ? 'active' : '', onclick: () => home(id) }, label));
     }
     const body = tab === 'decks' ? decksView() : statsView();
@@ -156,7 +162,7 @@ export function createCards(host: CardsHost) {
           return true;
         },
       },
-      h('header', { className: 'screen-head' }, h('h2', {}, 'Kart tekrarı'), tabs, h('span', { className: 'spacer' }), closeBtn()),
+      h('header', { className: 'screen-head' }, h('h2', {}, L('Kart tekrarı')), tabs, h('span', { className: 'spacer' }), closeBtn()),
       h('div', { className: 'screen-body' }, body),
     );
     body.querySelector<HTMLElement>('.deck-row')?.focus();
@@ -164,29 +170,30 @@ export function createCards(host: CardsHost) {
 
   const count = (n: number, kind: string, title: string) => h('span', { className: `n ${kind}${n ? '' : ' zero'}`, title }, String(n));
   const counts = (c: { new: number; learning: number; due: number }) => [
-    count(c.new, 'new', 'Yeni'),
-    count(c.learning, 'learning', 'Öğreniliyor'),
-    count(c.due, 'due', 'Tekrar'),
+    count(c.new, 'new', L('Yeni')),
+    count(c.learning, 'learning', L('Öğreniliyor')),
+    count(c.due, 'due', L('Tekrar@@kart')),
   ];
 
   function decksView() {
     const now = Date.now();
     if (!cards.length) {
-      const example = '#kart/coğrafya\n\nFransa’nın başkenti :: Paris\nköpek ::: dog\n\nSu kaç derecede kaynar?\n?\n100 °C (deniz düzeyinde)\n\nCumhuriyet {{c1::1923}} yılında ilan edildi.';
+      const code = (text: string) => h('code', {}, text);
+      const example = L('#kart/coğrafya\n\nFransa’nın başkenti :: Paris\nköpek ::: dog\n\nSu kaç derecede kaynar?\n?\n100 °C (deniz düzeyinde)\n\nCumhuriyet {{c1::1923}} yılında ilan edildi.');
       return h(
         'div',
         { className: 'cards-page cards-empty' },
-        h('p', {}, 'Bu kasada henüz kart yok. Kartlar notların içinde yazılır; bir nota (ya da başlığa) ', h('code', {}, '#kart'), ' etiketi koyup şöyle başlayabilirsin:'),
+        h('p', {}, ...withNodes(L('Bu kasada henüz kart yok. Kartlar notların içinde yazılır; bir nota (ya da başlığa) {0} etiketi koyup şöyle başlayabilirsin:'), code(lang() === 'en' ? '#card' : '#kart'))),
         h('pre', {}, example),
-        h('p', { className: 'muted' }, h('code', {}, '::'), ' tek yönlü, ', h('code', {}, ':::'), ' iki yönlü karttır; ', h('code', {}, '?'), ' satırı soruyu cevaptan ayırır; ', h('code', {}, '{{c1::…}}'), ' gizlenecek yeri gösterir.'),
+        h('p', { className: 'muted' }, ...withNodes(L('{0} tek yönlü, {1} iki yönlü karttır; {2} satırı soruyu cevaptan ayırır; {3} gizlenecek yeri gösterir.'), code('::'), code(':::'), code('?'), code('{{c1::…}}'))),
       );
     }
     const row = (deck: string, label: string, depth: number, c: ReturnType<typeof countCards>) => {
       const btn = h(
         'button',
-        { className: 'deck-row' + (deck ? '' : ' all'), dataset: { deck }, title: `${c.total} kart`, onclick: () => review(deck) },
+        { className: 'deck-row' + (deck ? '' : ' all'), dataset: { deck }, title: L`${c.total} kart@@deste`, onclick: () => review(deck) },
         h('span', { className: 'name' }, label),
-        h('span', { className: 'total' }, `${c.total} kart`),
+        h('span', { className: 'total' }, L`${c.total} kart@@deste`),
         ...counts(c),
       );
       btn.style.setProperty('--depth', String(depth));
@@ -198,45 +205,45 @@ export function createCards(host: CardsHost) {
       if (value.trim() && Number.isFinite(n)) void update((s) => normalizeStore({ ...s, settings: { ...s.settings, ...apply(Math.min(Math.max(n, min), max)) } }) as Store);
       home('decks');
     };
-    const perDay = h('input', { type: 'number', min: '0', max: '9999', value: String(store.settings.newPerDay), ariaLabel: 'Günde en çok yeni kart', className: 'cards-new-limit' });
+    const perDay = h('input', { type: 'number', min: '0', max: '9999', value: String(store.settings.newPerDay), ariaLabel: L('Günde en çok yeni kart'), className: 'cards-new-limit' });
     perDay.onchange = () => setNumber(perDay.value, 0, 9999, (n) => ({ newPerDay: n }));
-    const retention = h('input', { type: 'number', min: '70', max: '97', value: String(Math.round(store.settings.retention * 100)), ariaLabel: 'Hedef hatırlama yüzdesi', className: 'cards-retention' });
+    const retention = h('input', { type: 'number', min: '70', max: '97', value: String(Math.round(store.settings.retention * 100)), ariaLabel: L('Hedef hatırlama yüzdesi'), className: 'cards-retention' });
     retention.onchange = () => setNumber(retention.value, 70, 97, (n) => ({ retention: n / 100 }));
     return h(
       'div',
       { className: 'cards-page' },
-      h('div', { className: 'deck-head' }, h('span', { className: 'name' }, 'Deste'), h('span', { className: 'n' }, 'Yeni'), h('span', { className: 'n' }, 'Öğren.'), h('span', { className: 'n' }, 'Tekrar')),
-      row('', 'Tüm desteler', 0, countCards(cards, store, now)),
-      ...decks.map((d) => row(d.name, d.label!, d.depth, d)),
+      h('div', { className: 'deck-head' }, h('span', { className: 'name' }, L('Deste')), h('span', { className: 'n' }, L('Yeni')), h('span', { className: 'n' }, L('Öğren.')), h('span', { className: 'n' }, L('Tekrar@@kart'))),
+      row('', L('Tüm desteler'), 0, countCards(cards, store, now)),
+      ...decks.map((d) => row(d.name, deckLabel(d.name, d.label!), d.depth, d)),
       h(
         'div',
         { className: 'cards-settings' },
-        h('label', { title: 'Bütün desteler için toplam; bugün başlananlar sayılır.' }, 'Günde en çok yeni kart', perDay),
-        h('label', { title: 'Kart, hatırlama olasılığın bu orana inince sorulur. Yükseltmek aralıkları kısaltır, günlük yükü artırır.' }, 'Hedef hatırlama (%)', retention),
+        h('label', { title: L('Bütün desteler için toplam; bugün başlananlar sayılır.') }, L('Günde en çok yeni kart'), perDay),
+        h('label', { title: L('Kart, hatırlama olasılığın bu orana inince sorulur. Yükseltmek aralıkları kısaltır, günlük yükü artırır.') }, L('Hedef hatırlama (%)'), retention),
       ),
     );
   }
 
-  const dayLabel = (day: string) => new Date(day + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' });
+  const dateLabel = (day: string, opts: Intl.DateTimeFormatOptions) => new Date(day + 'T12:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...opts });
+  const dayLabel = (day: string) => dateLabel(day, { weekday: 'short' });
 
   /** Tek serili sütun grafik; değerler üzerine gelince (ya da odaklanınca) ve tabloda okunur. */
-  function bars(title: string, unit: string, data: { day: string; n: number }[]) {
+  function bars(title: string, tip: (day: string, n: number) => string, data: { day: string; n: number }[]) {
     const max = Math.max(1, ...data.map((d) => d.n));
     const plot = h('div', { className: 'bars' });
     for (const d of data) {
-      const text = `${dayLabel(d.day)}: ${d.n} ${unit}`;
+      const text = tip(dayLabel(d.day), d.n);
       const bar = h('div', { className: 'bar' + (d.n ? '' : ' zero') });
       bar.style.height = `${(d.n / max) * 100}%`;
       plot.append(h('div', { className: 'slot', tabIndex: 0, ariaLabel: text, dataset: { tip: text } }, bar));
     }
-    const short = (day: string) => dayLabel(day).replace(/\s*\S+$/, '');
     return h(
       'section',
       { className: 'chart' },
-      h('h3', {}, title, h('span', { className: 'max' }, `en çok ${Math.max(0, ...data.map((d) => d.n))}`)),
+      h('h3', {}, title, h('span', { className: 'max' }, L`en çok ${Math.max(0, ...data.map((d) => d.n))}`)),
       plot,
-      h('div', { className: 'axis' }, h('span', {}, short(data[0].day)), h('span', {}, short(data.at(-1)!.day))),
-      h('details', {}, h('summary', {}, 'Tablo'), h('table', {}, ...data.filter((d) => d.n).map((d) => h('tr', {}, h('td', {}, dayLabel(d.day)), h('td', {}, String(d.n)))))),
+      h('div', { className: 'axis' }, h('span', {}, dateLabel(data[0].day, {})), h('span', {}, dateLabel(data.at(-1)!.day, {}))),
+      h('details', {}, h('summary', {}, L('Tablo')), h('table', {}, ...data.filter((d) => d.n).map((d) => h('tr', {}, h('td', {}, dayLabel(d.day)), h('td', {}, String(d.n)))))),
     );
   }
 
@@ -249,21 +256,21 @@ export function createCards(host: CardsHost) {
       h(
         'div',
         { className: 'tiles' },
-        tile(String(s.today), 'bugünkü yanıt'),
-        tile(s.success == null ? '–' : `%${Math.round(s.success * 100)}`, 'başarı (30 gün)', '“Tekrar” dışındaki yanıtların oranı'),
-        tile(String(s.streak), 'gün üst üste'),
-        tile(String(cards.length), 'kart'),
+        tile(String(s.today), L('bugünkü yanıt')),
+        tile(s.success == null ? '–' : L`%${Math.round(s.success * 100)}`, L('başarı (30 gün)'), L('“Tekrar” dışındaki yanıtların oranı')),
+        tile(String(s.streak), L('gün üst üste')),
+        tile(String(cards.length), L('kart@@sayı', cards.length)),
       ),
       h(
         'div',
         { className: 'tiles' },
-        tile(String(s.stages.new), 'yeni'),
-        tile(String(s.stages.learning), 'öğreniliyor'),
-        tile(String(s.stages.young), 'genç', 'Aralığı 21 günden kısa'),
-        tile(String(s.stages.mature), 'olgun', 'Aralığı en az 21 gün'),
+        tile(String(s.stages.new), L('yeni')),
+        tile(String(s.stages.learning), L('öğreniliyor')),
+        tile(String(s.stages.young), L('genç'), L('Aralığı 21 günden kısa')),
+        tile(String(s.stages.mature), L('olgun'), L('Aralığı en az 21 gün')),
       ),
-      bars('Son 30 günün yanıtları', 'yanıt', s.history),
-      bars('Gelecek 14 günün tekrarları', 'kart', s.forecast),
+      bars(L('Son 30 günün yanıtları'), (day, n) => L`${day}: ${n} yanıt`, s.history),
+      bars(L('Gelecek 14 günün tekrarları'), (day, n) => L`${day}: ${n} kart`, s.forecast),
     );
   }
 
@@ -288,8 +295,8 @@ export function createCards(host: CardsHost) {
     const scroll = h('div', { className: 'card-scroll' }, contentEl);
     const status = h('div', { className: 'card-counts' });
     const foot = h('footer', { className: 'card-foot' });
-    const undoBtn = iconBtn('reset', 'Son yanıtı geri al (Ctrl+Z)', () => undo(), 'card-undo');
-    const sourceBtn = iconBtn('arrow-right', 'Kaynak nota git (K)', () => source(), 'card-source');
+    const undoBtn = iconBtn('reset', L('Son yanıtı geri al (Ctrl+Z)'), () => undo(), 'card-undo');
+    const sourceBtn = iconBtn('arrow-right', L('Kaynak nota git (K)'), () => source(), 'card-source');
 
     const fragment = (md: string, path: string) => {
       const el = h('div', { className: 'card-part', dataset: { path } });
@@ -320,7 +327,7 @@ export function createCards(host: CardsHost) {
       }
       if (!revealed) {
         scroll.scrollTop = 0;
-        foot.replaceChildren(h('button', { className: 'primary card-reveal', onclick: () => reveal() }, 'Cevabı göster', h('kbd', {}, 'Boşluk')));
+        foot.replaceChildren(h('button', { className: 'primary card-reveal', onclick: () => reveal() }, L('Cevabı göster'), h('kbd', {}, L('Boşluk'))));
       } else {
         const options = { retention: store.settings.retention, seed: current.key };
         foot.replaceChildren(
@@ -342,12 +349,12 @@ export function createCards(host: CardsHost) {
       const later = nextLearning(mine, store);
       const fresh = countCards(mine, store, now).fresh;
       const lines = [
-        done.length ? `Bu oturumda ${done.length} yanıt verdin.` : mine.length ? 'Şu an sorulacak kart yok.' : 'Bu destede kart yok.',
-        later != null && dayOf(later) === dayOf(now) ? `Öğrenmekte olduğun bir kart ${describeDue({ st: 'learn', due: new Date(later).toISOString() } as Entry, now)} sonra yeniden gelecek.` : '',
-        fresh && !newLeft(store, now) ? `Günlük yeni kart sınırı doldu; ${fresh} yeni kart sırada bekliyor.` : '',
+        done.length ? L`Bu oturumda ${done.length} yanıt verdin.` : mine.length ? L('Şu an sorulacak kart yok.') : L('Bu destede kart yok.'),
+        later != null && dayOf(later) === dayOf(now) ? L`Öğrenmekte olduğun bir kart ${describeDue({ st: 'learn', due: new Date(later).toISOString() } as Entry, now)} sonra yeniden gelecek.` : '',
+        fresh && !newLeft(store, now) ? L`Günlük yeni kart sınırı doldu; ${fresh} yeni kart sırada bekliyor.` : '',
       ];
-      contentEl.replaceChildren(h('div', { className: 'card-done' }, h('h2', {}, done.length ? 'Bugünlük bu kadar' : 'Her şey güncel'), ...lines.filter(Boolean).map((l) => h('p', {}, l))));
-      foot.replaceChildren(h('button', { className: 'primary', onclick: () => home('decks') }, 'Destelere dön'));
+      contentEl.replaceChildren(h('div', { className: 'card-done' }, h('h2', {}, done.length ? L('Bugünlük bu kadar') : L('Her şey güncel')), ...lines.filter(Boolean).map((l) => h('p', {}, l))));
+      foot.replaceChildren(h('button', { className: 'primary', onclick: () => home('decks') }, L('Destelere dön')));
       // Bekleyen öğrenme kartının zamanı gelince kendiliğinden sorulur.
       timer = setInterval(() => nextCard(mine, store, Date.now(), recent) && advance(), 15_000);
       screen!.el.focus();
@@ -412,8 +419,8 @@ export function createCards(host: CardsHost) {
       h(
         'header',
         { className: 'screen-head' },
-        iconBtn('arrow-left', 'Desteler (Esc)', () => home('decks')),
-        h('h2', {}, deck || 'Tüm desteler'),
+        iconBtn('arrow-left', L('Desteler (Esc)'), () => home('decks')),
+        h('h2', {}, deck ? deckLabel(deck) : L('Tüm desteler')),
         status,
         h('span', { className: 'spacer' }),
         undoBtn,
@@ -429,13 +436,13 @@ export function createCards(host: CardsHost) {
   // ---------- Bağlantılar ----------
 
   // Şerit düğmesi yalnız kasada kart etiketi varken görünür.
-  const button = h('button', { id: 'cards-btn', className: 'icon-btn', title: 'Kart tekrarı', hidden: true, onclick: () => void open() });
+  const button = h('button', { id: 'cards-btn', className: 'icon-btn', title: L('Kart tekrarı'), hidden: true, onclick: () => void open() });
   button.append(icon('', 16));
   button.querySelector('svg')!.innerHTML = CARDS_ICON;
   document.getElementById('graph-btn')?.after(button);
 
   return {
-    commands: [{ id: 'cards', label: 'Kart tekrarı: desteleri aç', run: () => open() }],
+    commands: [{ id: 'cards', label: L('Kart tekrarı: desteleri aç'), run: () => open() }],
     /** Kasa indeksi yenilendi. */
     vaultChanged: (notes: Note[]) => void (button.hidden = !notes.some(isCardNote)),
     /** cards.json dışarıdan (başka pencere, eşitleme) değişti. */

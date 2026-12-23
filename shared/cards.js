@@ -1,7 +1,7 @@
 // Kartlarla çalışma (aralıklı tekrar): notlardaki kartların ayrıştırılması, kartların kayıtlı durumla
 // eşleştirilmesi, sıradaki kartın seçimi ve `.defter/cards.json` biçimi. Yan etkisizdir.
 //
-// Sözdizimi (yalnız `#kart` ya da `#kart/deste` etiketinin kapsamında):
+// Sözdizimi (yalnız `#kart` ya da `#kart/deste` etiketinin kapsamında; `#card` ve `#flashcard` aynı işi görür):
 //   soru :: cevap          tek yönlü          soru ::: cevap      iki yönlü
 //   soru / ? / cevap       çok satırlı        soru / ?? / cevap   çok satırlı, iki yönlü
 //   {{c1::gizli}}, {{c1::gizli::ipucu}}       boşluk doldurma (her numara bir kart)
@@ -10,14 +10,16 @@ import { stripComments } from './extras.js';
 import { addDays, dayDiff, dayOf, isLearning } from './fsrs.js';
 import { BLOCK_ID_RE, fold, parseNote, splitFrontmatter } from './links.js';
 
-export const CARD_TAG = 'kart';
+/** Kart etiketleri arayüz dilinden bağımsızdır: üçü de her dilde geçerlidir. */
+export const CARD_TAGS = ['kart', 'card', 'flashcard'];
 export const DEFAULT_DECK = 'Genel';
 export const DEFAULT_SETTINGS = { newPerDay: 20, retention: 0.9 };
 
 /**
  * @typedef {{ kind: 'basic' | 'reverse' | 'cloze', deck: string, front: string, back: string, cloze?: number,
- *   line: number, group: number, base: string, backHash: string, excerpt: string }} ParsedCard
- *   front/back: Markdown (boşluk doldurmada ikisi de işaretli özgün metindir), group: aynı kaynaktan üretilen kartlar
+ *   line: number, group: number, base: string, backHash: string, excerpt: string, was?: { base: string, backHash: string } }} ParsedCard
+ *   front/back: Markdown (boşluk doldurmada ikisi de işaretli özgün metindir), group: aynı kaynaktan üretilen kartlar,
+ *   was: `#card` / `#flashcard` kart etiketi sayılmadan önceki kimlik (yalnız metninde bunlar geçen kartlarda)
  * @typedef {ParsedCard & { path: string, key: string }} Card
  */
 
@@ -29,7 +31,7 @@ const HEADING_RE = /^ {0,3}(#{1,6})\s+(.*)$/;
 /** Etiket bir kart etiketiyse deste adı, değilse null. */
 export function deckOf(tag) {
   const parts = tag.split('/').filter(Boolean);
-  if (!parts.length || fold(parts[0]) !== CARD_TAG) return null;
+  if (!parts.length || !CARD_TAGS.includes(fold(parts[0]))) return null;
   return parts.slice(1).join('/') || DEFAULT_DECK;
 }
 
@@ -115,13 +117,13 @@ function tagsIn(line) {
   for (const m of masked.matchAll(TAG_RE)) deck ??= deckOf(m[2]);
   return { deck, only: deck != null && !line.replace(TAG_RE, '$1').trim() };
 }
-/** Karttan `#kart…` etiketlerini, blok kimliğini ve gereksiz boşluğu atar. */
-function clean(text) {
+/** Karttan `#kart…` etiketlerini, blok kimliğini ve gereksiz boşluğu atar. isTag: hangi etiketlerin atılacağı. */
+function clean(text, isTag = (tag) => deckOf(tag) != null) {
   const lines = text.split('\n').map((l) => {
     const masked = mask(l);
     let out = l;
     for (const m of [...masked.matchAll(TAG_RE)].reverse()) {
-      if (deckOf(m[2]) == null) continue;
+      if (!isTag(m[2])) continue;
       const at = m.index + m[1].length;
       out = out.slice(0, at).trimEnd() + (out.slice(at + m[2].length + 1).trim() ? ' ' + out.slice(at + m[2].length + 1).trimStart() : '');
     }
@@ -129,6 +131,9 @@ function clean(text) {
   });
   return lines.join('\n').replace(/^\s*\n/, '').trim();
 }
+
+/** `#card` / `#flashcard` eklenmeden önceki temizlik: kartın o zamanki kimliği bununla bulunur. */
+const cleanOld = (text) => clean(text, (tag) => deckOf(tag) != null && fold(tag.split('/').find(Boolean) ?? '') === CARD_TAGS[0]);
 
 // ---------- Kimlik ----------
 
@@ -149,11 +154,18 @@ export function hash(text) {
 const canon = (text) => text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 const excerptOf = (text) => canon(text).slice(0, 100);
 
-function make(kind, deck, front, back, line, group, cloze) {
+function identity(kind, front, back, cloze) {
   const plain = kind === 'cloze' ? unclozed(front) : front;
   const answer = kind === 'cloze' ? findClozes(front).filter((c) => c.n === cloze).map((c) => c.text).join('\n') : back;
   const prefix = kind === 'basic' ? 'q' : kind === 'reverse' ? 'r' : `c${cloze}-`;
-  return { kind, deck, front, back, ...(cloze ? { cloze } : {}), line, group, base: prefix + hash(canon(plain)), backHash: hash(canon(answer)), excerpt: excerptOf(plain) };
+  return { base: prefix + hash(canon(plain)), backHash: hash(canon(answer)), excerpt: excerptOf(plain) };
+}
+/** old: kartın `cleanOld` ile temizlenmiş yüzleri. */
+function make(kind, deck, front, back, line, group, old, cloze) {
+  const id = identity(kind, front, back, cloze);
+  const { base, backHash } = identity(kind, old[0], old[1], cloze);
+  const was = base !== id.base || backHash !== id.backHash ? { was: { base, backHash } } : {};
+  return { kind, deck, front, back, ...(cloze ? { cloze } : {}), line, group, ...id, ...was };
 }
 
 // ---------- Ayrıştırma ----------
@@ -225,13 +237,13 @@ export function parseCards(content) {
   flush();
 
   // 2) Her bloktan kart taslakları; kart içermeyen etiketli paragraflar bölümün destesini belirler.
-  /** @type {{ kind: string, own: string | null, front: string, back: string, line: number, section: number, two?: boolean }[]} */
+  /** @type {{ kind: string, own: string | null, front: string, back: string, line: number, section: number, old: string[], two?: boolean }[]} */
   const drafts = [];
   for (const { rows, section } of blocks) {
     const before = drafts.length;
     const add = (kind, own, front, back, line, two = false) => {
       const [f, b] = [clean(front), clean(back)];
-      if (f && b) drafts.push({ kind, own, front: f, back: b, line, section, two });
+      if (f && b) drafts.push({ kind, own, front: f, back: b, line, section, old: [cleanOld(front), cleanOld(back)], two });
     };
     const own = (list) => list.filter((r) => !r.fenced).map((r) => tagsIn(r.text).deck).find((d) => d != null) ?? null;
     const at = rows.findIndex((r) => !r.fenced && /^\s*\?\??\s*$/.test(r.text));
@@ -290,11 +302,11 @@ export function parseCards(content) {
     if (deck == null) continue;
     if (d.kind === 'cloze') {
       const numbers = [...new Set(findClozes(d.front).map((c) => c.n))].sort((a, b) => a - b);
-      for (const n of numbers) out.push(make('cloze', deck, d.front, d.front, d.line, d.line, n));
+      for (const n of numbers) out.push(make('cloze', deck, d.front, d.front, d.line, d.line, d.old, n));
       continue;
     }
-    out.push(make('basic', deck, d.front, d.back, d.line, d.line));
-    if (d.two) out.push(make('reverse', deck, d.back, d.front, d.line, d.line));
+    out.push(make('basic', deck, d.front, d.back, d.line, d.line, d.old));
+    if (d.two) out.push(make('reverse', deck, d.back, d.front, d.line, d.line, [d.old[1], d.old[0]]));
   }
   return out;
 }
@@ -440,11 +452,22 @@ export function assignKeys(parsed, entries, { complete = true } = {}) {
     groups.get(c.base).push(card);
   }
   const used = new Set();
+  const take = (card, key) => ((card.key = key), used.add(key));
+  // `#card` / `#flashcard` geçen kartların önceden kalmış kaydı: anahtarı değişmeden kullanılmaya devam eder.
+  const free = (key) => !!entries[key] && !used.has(key);
+  for (const c of cards) {
+    if (!c.was || free(c.base) || free(`${c.base}~${c.backHash}`)) continue;
+    const { base, backHash } = c.was;
+    if (free(`${base}~${backHash}`)) take(c, `${base}~${backHash}`);
+    else if (free(base) && (entries[base].b === backHash || entries[base].b === c.backHash)) take(c, base);
+  }
+  // Cevabı da değişmiş olanlar (kaydı tam tutanlar yukarıda yerini aldıktan sonra).
+  for (const c of cards) if (c.was && !c.key && c.was.base !== c.base && !free(c.base) && free(c.was.base)) take(c, c.was.base);
   for (const [base, list] of groups) {
-    const take = (card, key) => ((card.key = key), used.add(key));
     const alt = (card) => `${base}~${card.backHash}`;
     // Önce cevabı da tutan kayıtlar, sonra kalanlar (cevabı değişmiş kart) ana anahtarı alır.
     for (const c of list) {
+      if (c.key) continue;
       if (entries[alt(c)] && !used.has(alt(c))) take(c, alt(c));
       else if (entries[base]?.b === c.backHash && !used.has(base)) take(c, base);
     }

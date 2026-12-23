@@ -3,6 +3,7 @@
 import { noteName } from '../shared/links.js';
 import { fitScale, parseSlides, slideAt } from '../shared/slides.js';
 import { actionToast, printRoot, settle } from './export';
+import { L } from './i18n';
 import { icon } from './icons';
 import { openScreen } from './screen';
 import './styles/slides.css';
@@ -64,9 +65,9 @@ type Built = ReturnType<typeof buildSlide>;
 export function createSlides(host: SlidesHost) {
   function current(): { path: string; slides: Slide[]; line: number } | null {
     const note = host.note();
-    if (!note) return toast('Önce bir not aç.'), null;
+    if (!note) return toast(L('Önce bir not aç.')), null;
     const slides = parseSlides(note.text) as Slide[];
-    if (!slides.length) return toast('Bu not boş; gösterilecek slayt yok.'), null;
+    if (!slides.length) return toast(L('Bu not boş; gösterilecek slayt yok.')), null;
     return { path: note.path, slides, line: note.line };
   }
 
@@ -87,7 +88,7 @@ export function createSlides(host: SlidesHost) {
     const counter = h('span', { className: 'slide-counter' });
     const notesBody = h('div', { className: 'markdown', dataset: { path } });
     const clock = h('span', { className: 'slide-clock' });
-    const notesEl = h('aside', { className: 'slide-notes', hidden: true }, h('div', { className: 'slide-notes-head' }, 'Konuşmacı notları', clock), notesBody);
+    const notesEl = h('aside', { className: 'slide-notes', hidden: true }, h('div', { className: 'slide-notes-head' }, L('Konuşmacı notları'), clock), notesBody);
     const button = (el: SVGElement, title: string, run: () => void) => {
       const btn = h('button', { className: 'icon-btn', title, ariaLabel: title, onclick: () => (run(), screen.el.focus()) });
       btn.append(el);
@@ -129,7 +130,7 @@ export function createSlides(host: SlidesHost) {
       if (notesEl.hidden) return;
       const text = slides[at].notes;
       if (text) notesBody.innerHTML = host.render(text, path);
-      else notesBody.replaceChildren(h('p', { className: 'muted' }, 'Bu slaytta not yok. Slayta “not: …” satırı ekleyebilirsin.'));
+      else notesBody.replaceChildren(h('p', { className: 'muted' }, L('Bu slaytta not yok. Slayta “not: …” satırı ekleyebilirsin.')));
       tick();
     }
     const tick = () => {
@@ -185,7 +186,7 @@ export function createSlides(host: SlidesHost) {
 
     const screen = openScreen(
       'slides-screen',
-      `Sunum: ${noteName(path)}`,
+      L`Sunum: ${noteName(path)}`,
       (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return false;
         const onButton = !!(document.activeElement as HTMLElement | null)?.closest('button');
@@ -218,11 +219,11 @@ export function createSlides(host: SlidesHost) {
         full = false;
       },
     );
-    const prev = button(icon('arrow-left', 18), 'Önceki (←)', back);
-    const stepsBtn = button(glyph('steps'), 'Maddeleri tek tek göster (M)', toggleSteps);
-    const notesBtn = button(glyph('notes'), 'Konuşmacı notları (N)', toggleNotes);
+    const prev = button(icon('arrow-left', 18), L('Önceki (←)'), back);
+    const stepsBtn = button(glyph('steps'), L('Maddeleri tek tek göster (M)'), toggleSteps);
+    const notesBtn = button(glyph('notes'), L('Konuşmacı notları (N)'), toggleNotes);
     stepsBtn.classList.toggle('on', steps);
-    const controls = h('div', { className: 'slide-controls' }, prev, counter, button(icon('arrow-right', 18), 'Sonraki (→ ya da Boşluk)', next), stepsBtn, notesBtn, button(glyph('full'), 'Tam ekran (F)', toggleFull), button(icon('x', 18), 'Sunumu bitir (Esc)', () => screen.close()));
+    const controls = h('div', { className: 'slide-controls' }, prev, counter, button(icon('arrow-right', 18), L('Sonraki (→ ya da Boşluk)'), next), stepsBtn, notesBtn, button(glyph('full'), L('Tam ekran (F)'), toggleFull), button(icon('x', 18), L('Sunumu bitir (Esc)'), () => screen.close()));
 
     // Boş yere tıklama ilerletir (sol dörtte bir: geri); bağlantı ve denetimler kendi işini yapar.
     wrap.addEventListener('click', (e) => {
@@ -263,12 +264,12 @@ export function createSlides(host: SlidesHost) {
       for (const b of built) b.fit();
       const file = await window.api.exportPdf(`${noteName(doc.path)} - sunum`, { slides: true });
       if (!file) return;
-      actionToast(`PDF kaydedildi: ${file.split(/[\\/]/).pop()}`, 'Aç', async () => {
+      actionToast(L`PDF kaydedildi: ${file.split(/[\\/]/).pop()}`, L('Aç'), async () => {
         const problem = await window.api.openExport();
-        if (problem) toast(`Açılamadı: ${problem}`, 'error');
+        if (problem) toast(L`Açılamadı: ${problem}`, 'error');
       });
     } catch (err) {
-      toast(`PDF oluşturulamadı: ${String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`, 'error');
+      toast(L`PDF oluşturulamadı: ${String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`, 'error');
     } finally {
       root.replaceChildren();
       root.classList.remove('slides-print');
@@ -277,9 +278,9 @@ export function createSlides(host: SlidesHost) {
 
   return {
     commands: [
-      { id: 'slides', label: 'Sunum: notu slayt olarak göster', run: () => present(false) },
-      { id: 'slides-here', label: 'Sunum: imlecin olduğu slayttan başlat', run: () => present(true) },
-      { id: 'slides-pdf', label: 'Sunum: slaytları PDF olarak dışa aktar', run: () => exportPdf() },
+      { id: 'slides', label: L('Sunum: notu slayt olarak göster'), run: () => present(false) },
+      { id: 'slides-here', label: L('Sunum: imlecin olduğu slayttan başlat'), run: () => present(true) },
+      { id: 'slides-pdf', label: L('Sunum: slaytları PDF olarak dışa aktar'), run: () => exportPdf() },
     ],
   };
 }

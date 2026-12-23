@@ -1,10 +1,11 @@
 // İçe aktarmanın çıktısı: yol tahsisi (benzersiz, güvenli adlar), bağlantı metni, sayım, sorun kaydı ve yazma.
 // Önizlemede aynı dönüştürücüler `fs` olmadan çalışır; böylece gösterilen sayılar gerçek sonuçla aynıdır.
+import { L } from '../i18n.js';
 import { fold } from '../links.js';
 import { extensionOf, isMediaPath } from '../media.js';
 import { cleanFileName, cleanName, escapeTablePipes } from './util.js';
 
-export const REPORT_NAME = 'İçe aktarma raporu.md';
+export const reportName = () => L('İçe aktarma raporu') + '.md';
 const MAX_ITEMS = 300;
 
 /** Çift tıklanınca kod çalıştırabilen türler: içerik korunur ama uzantı etkisizleştirilir. */
@@ -28,7 +29,7 @@ export class Output {
     this.target = target;
     this.existing = new Set([...existing].map((n) => fold(n)));
     this.onProgress = progress;
-    this.taken = new Set([fold(REPORT_NAME)]);
+    this.taken = new Set([fold(reportName())]);
     /** fold(ad) -> kaç dosyada geçtiği (bağlantı kısa adla mı yazılacak). */
     this.names = new Map();
     this.dirs = new Map([['', '']]);
@@ -49,7 +50,7 @@ export class Output {
     if (this.dirs.has(key)) return this.dirs.get(key);
     const at = key.lastIndexOf('/');
     const parent = at < 0 ? '' : this.dir(key.slice(0, at));
-    const path = this.#unique(parent, cleanName(key.slice(at + 1), 'Klasör'), '', this.dirKeys);
+    const path = this.#unique(parent, cleanName(key.slice(at + 1), L('Klasör')), '', this.dirKeys);
     this.dirKeys.add(fold(path));
     this.dirs.set(key, path);
     return path;
@@ -65,11 +66,11 @@ export class Output {
   }
 
   /** dir: `dir()` ile alınmış klasör; name: ham ad. */
-  placeNote(dir, name, fallback = 'Adsız') {
+  placeNote(dir, name, fallback = L('Adsız')) {
     return this.#take(this.#unique(dir, cleanName(name, fallback), '.md'));
   }
 
-  placeFile(dir, name, fallback = 'dosya') {
+  placeFile(dir, name, fallback = L('dosya')) {
     let clean = cleanFileName(name, fallback);
     if (EXECUTABLE.has(extensionOf(clean)) || /\.md$/i.test(clean)) {
       if (!/\.md$/i.test(clean)) this.warn('blocked', clean);

@@ -1,5 +1,6 @@
 // Notion dışa aktarması (Markdown & CSV; HTML dışa aktarması da okunur). Sayfa adlarının sonundaki 32 haneli kimlikler
 // atılır, bağlantılar yeni adlara yazılır, veritabanı CSV'leri frontmatter'lı notlara ve bir ```tablo bloğuna dönüşür.
+import { L } from '../i18n.js';
 import { splitFrontmatter } from '../links.js';
 import { cleanKey } from '../props.js';
 import { resolveColumn } from '../table-view.js';
@@ -9,7 +10,7 @@ import { readText } from './sources.js';
 import { cleanTag, decodePath, frontmatter, isoDate, isoDateTime, mapProse, rewriteMdLinks } from './util.js';
 
 const ID = /[ _-]?([\da-f]{32})$/i;
-const stripId = (name) => name.replace(ID, '').trim() || 'Adsız';
+const stripId = (name) => name.replace(ID, '').trim() || L('Adsız');
 const idOf = (name) => ID.exec(name)?.[1].toLowerCase() ?? null;
 
 const MONTHS = 'january february march april may june july august september october november december'.split(' ');
@@ -213,11 +214,12 @@ export async function importNotion(source, out) {
   }
   for (const r of extra) {
     await out.tick(done++, total, r.title);
-    await out.guard(r.title || r.to, () => out.note(r.to, `${frontmatter(r.props.map(value(r.from)))}# ${r.title || 'Adsız'}\n`));
+    await out.guard(r.title || r.to, () => out.note(r.to, `${frontmatter(r.props.map(value(r.from)))}# ${r.title || L('Adsız')}\n`));
   }
   for (const t of tables) {
     await out.tick(done++, total, t.title);
     const folder = (out.target ? out.target + '/' : '') + t.rowDir;
+    // i18n-ignore: blok sözdizimi
     const lines = ['```tablo', `kaynak: path:"${folder}/"`, `filtre: klasör = "${folder}"`, `sütunlar: ${['dosya', ...t.columns.slice(0, 20)].join(', ')}`, 'görünüm: tablo', '```'];
     await out.guard(t.title, () => out.note(t.to, `# ${t.title}\n\n${lines.join('\n')}\n`));
   }
@@ -239,7 +241,7 @@ function joinPath(dir, rel) {
 export function propKeys(headers) {
   const used = new Set();
   return headers.map((h, i) => {
-    let key = TAGS.test(h.trim()) ? 'tags' : cleanKey(h.replace(/[,"`]/g, ' ')) || `Sütun ${i + 1}`;
+    let key = TAGS.test(h.trim()) ? 'tags' : cleanKey(h.replace(/[,"`]/g, ' ')) || `Sütun ${i + 1}`; // i18n-ignore: özellik adı
     if (resolveColumn(key).id !== 'prop') key += ' (Notion)';
     const base = key;
     for (let n = 2; used.has(key.toLowerCase()); n++) key = `${base} ${n}`;

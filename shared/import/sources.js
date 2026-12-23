@@ -3,6 +3,7 @@
 // açılırken denetlenir, iç içe açma derinliği ve girdi sayısı sınırlıdır.
 import { untar } from '../core/tar.js';
 import { unzip } from '../core/zip.js';
+import { L } from '../i18n.js';
 
 const MB = 1024 * 1024;
 export const LIMITS = {
@@ -60,13 +61,13 @@ export async function openSources(inputs, { limits: custom = {}, warn = () => {}
   let count = 0;
 
   const account = (size) => {
-    if (++count > limits.entries) throw new ImportError(`Kaynakta çok fazla dosya var (en çok ${limits.entries}).`);
+    if (++count > limits.entries) throw new ImportError(L`Kaynakta çok fazla dosya var (en çok ${limits.entries}).`);
     total += size;
-    if (total > limits.total) throw new ImportError(`Kaynak açılınca çok büyük oluyor (en çok ${mb(limits.total)}).`);
+    if (total > limits.total) throw new ImportError(L`Kaynak açılınca çok büyük oluyor (en çok ${mb(limits.total)}).`);
   };
 
   async function expand(entry, depth, prefix) {
-    if (entry.size > limits.archive) throw new ImportError(`Arşiv çok büyük: ${entry.path} (en çok ${mb(limits.archive)}).`);
+    if (entry.size > limits.archive) throw new ImportError(L`Arşiv çok büyük: ${entry.path} (en çok ${mb(limits.archive)}).`);
     if (depth > limits.depth) return warn('nested', entry.path);
     const bytes = await entry.read();
     let list;
@@ -74,13 +75,13 @@ export async function openSources(inputs, { limits: custom = {}, warn = () => {}
       list = /\.jex$/i.test(entry.path) ? untar(bytes) : unzip(bytes);
     } catch (err) {
       // En dıştaki arşiv okunamıyorsa içe aktarılacak bir şey yoktur; içtekiler rapora yazılır.
-      if (depth === 1) throw new ImportError(`“${entry.path}” açılamadı: ${err instanceof RangeError ? 'arşiv bozuk' : err.message}`);
+      if (depth === 1) throw new ImportError(L`“${entry.path}” açılamadı: ${err instanceof RangeError ? L('arşiv bozuk') : err.message}`);
       return warn('corrupt', entry.path);
     }
     const files = list.filter((e) => !e.dir);
     const unpacked = files.reduce((n, e) => n + e.size, 0);
     if (unpacked > limits.ratioFrom && unpacked > bytes.length * limits.ratio) {
-      throw new ImportError(`“${entry.path}” güvenli değil: ${mb(bytes.length)} arşiv ${mb(unpacked)} olarak açılıyor (zip bombası olabilir).`);
+      throw new ImportError(L`“${entry.path}” güvenli değil: ${mb(bytes.length)} arşiv ${mb(unpacked)} olarak açılıyor (zip bombası olabilir).`);
     }
     const onlyZips = files.length > 0 && files.every((e) => /\.zip$/i.test(e.path) || JUNK.test(e.path));
     for (const e of files) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyMoves, assignKeys, clozeMarkdown, countCards, deckList, deckOf, findClozes, MARK_CLOSE, MARK_OPEN, mergeStores, nextCard, normalizeStore,
+  applyMoves, assignKeys, clozeMarkdown, countCards, deckList, deckOf, findClozes, hash, MARK_CLOSE, MARK_OPEN, mergeStores, nextCard, normalizeStore,
   parseCards, putEntry, similarity, stats, groupId, nextLearning,
 } from '../shared/cards.js';
 import { AGAIN, addDays, EASY, GOOD, schedule } from '../shared/fsrs.js';
@@ -185,4 +185,29 @@ test('istatistik: aşamalar, öngörü, seri, başarı', () => {
   assert.deepEqual([r.forecast[0].n, r.forecast[8].n, r.streak, r.today, r.success], [1, 1, 3, 0, 0.75]);
   assert.equal(r.history.length, 30);
   assert.equal(r.history.at(-1).day, '2026-12-22');
+});
+
+test('#card ve #flashcard, #kart ile aynı işi görür; dilden bağımsızdır', () => {
+  assert.deepEqual(['card', 'Card/Dil', 'flashcard', 'FLASHCARD/a/b', 'cards', 'flashcards', 'x/card'].map(deckOf), ['Genel', 'Dil', 'Genel', 'a/b', null, null, null]);
+  const keys = (tag) => assignKeys(at('A.md', `#${tag}/x\n\na ::: 1\n\n{{c1::su}} içilir\n\nsoru #${tag}/y\n?\ncevap\n`), {}).cards.map((c) => `${c.deck}|${c.key}|${c.front}|${c.backHash}`);
+  assert.deepEqual(keys('card'), keys('kart'));
+  assert.deepEqual(keys('flashcard'), keys('kart'));
+});
+
+test('metninde #card geçen eski kart kaydını aynı anahtarla sürdürür', () => {
+  // Kayıtlar, #card tanınmadan önceki kimliklerle: etiket metnin parçasıydı.
+  const entry = (b, q) => ({ st: 'review', step: 0, s: 5, d: 5, due: '2027-01-01', last: '2026-12-20T10:00:00.000Z', first: '2026-12-20', n: 1, lapses: 0, b, q });
+  const oldKey = 'q' + hash('nedir #card');
+  const parsed = at('A.md', '#kart\n\nnedir #card :: şu\n\nbaşka :: bu #card/z\n');
+  const entries = { [oldKey]: entry(hash('şu'), 'nedir #card'), ['q' + hash('başka')]: entry(hash('bu #card/z'), 'başka') };
+  const res = assignKeys(parsed, entries);
+  assert.deepEqual(res.moves, []);
+  assert.deepEqual(res.cards.map((c) => [c.front, c.back, c.key]), [['nedir', 'şu', oldKey], ['başka', 'bu', 'q' + hash('başka')]]);
+  // Yanıt verilince (b yenilenir) ya da cevap düzeltilince de aynı anahtar sürer.
+  const edited = assignKeys(at('A.md', '#kart\n\nnedir #card :: yepyeni\n'), entries);
+  assert.equal(edited.cards[0].key, oldKey);
+  const after = assignKeys(parsed, { [oldKey]: entry(parsed[0].backHash, 'nedir') });
+  assert.equal(after.cards[0].key, oldKey);
+  // Etiket metinden silinirse kayıt devredilir.
+  assert.deepEqual(assignKeys(at('A.md', '#kart\n\nnedir :: şu\n'), { [oldKey]: entry(hash('şu'), 'nedir') }).moves, [{ from: oldKey, to: 'q' + hash('nedir') }]);
 });

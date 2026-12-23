@@ -4,6 +4,7 @@
 // Dosyalar bellekte tutulur (shared/core/fs.js: MemoryFs) ve her değişiklik IndexedDB'ye yazılır;
 // kasa açılırken tamamı belleğe okunur. Büyük kasalar için uygun değildir.
 import { MemoryFs } from '../../shared/core/fs.js';
+import { L } from '../../shared/i18n.js';
 import { mediaKind } from '../../shared/media.js';
 import type { OpenedVault, Platform } from './platform';
 
@@ -87,7 +88,7 @@ async function openVault(name: string): Promise<OpenedVault> {
   };
   return {
     fs,
-    root: `tarayıcı:/${name}`,
+    root: `tarayıcı:/${name}`, // i18n-ignore: ayar anahtarı
     fileUrl(path) {
       let url = urls.get(path);
       const file = fs.files.get(path);
@@ -106,7 +107,7 @@ async function openVault(name: string): Promise<OpenedVault> {
 export function webPlatform(): Platform {
   return {
     native: false,
-    storageNote: 'Notlar bu tarayıcının yerel deposunda (IndexedDB) durur; tarayıcı verileri silinirse kaybolur. Yedek için kasayı zip olarak dışa aktar.',
+    storageNote: L('Notlar bu tarayıcının yerel deposunda (IndexedDB) durur; tarayıcı verileri silinirse kaybolur. Yedek için kasayı zip olarak dışa aktar.'),
     async listVaults() {
       const rows = (await req((await db()).transaction(VAULTS).objectStore(VAULTS).getAll())) as { name: string }[];
       return rows.map((r) => r.name).sort((a, b) => a.localeCompare(b, 'tr'));

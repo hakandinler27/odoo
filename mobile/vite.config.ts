@@ -22,6 +22,7 @@ const CSP = [
 function mobileHtml(): Plugin {
   const must = (html: string, from: RegExp | string, to: string) => {
     const next = html.replace(from, to);
+    // i18n-ignore: derleme hatası
     if (next === html) throw new Error(`mobil index.html dönüşümü: beklenen parça bulunamadı: ${from}`);
     return next;
   };

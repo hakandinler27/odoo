@@ -2,6 +2,7 @@
 // kaydeder. defter:// bağlantıları yalnız bekletilir ve pencereye bildirilir; burada hiçbiri indirme başlatmaz.
 import { safeFences } from '../shared/html-md.js';
 import { linkFromArgv, parseClipLink, PROTOCOL, sniffImage } from '../shared/clip/request.js';
+import { L } from '../shared/i18n.js';
 import { cleanName } from '../shared/import/util.js';
 import { decodeHtml, safeFetch } from './safe-fetch.js';
 import { startWorker } from './worker.js';
@@ -75,7 +76,8 @@ export function registerClipIpc({ ipcMain, requireVault, testAllow = null }) {
           const { bytes } = await safeFetch(url, { signal, maxBytes: 20 * MB, timeout: 20_000, accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif', allowHost: testAllow });
           const ext = sniffImage(bytes);
           total += bytes.length;
-          if (!ext || total > IMAGES_TOTAL) throw new Error('Görsel kaydedilemedi');
+          if (!ext || total > IMAGES_TOTAL) throw new Error(L('Görsel kaydedilemedi'));
+          // i18n-ignore: üretilen dosya adı
           saved.push([url, await vault.saveAttachment(`${cleanName(s.title, 'Web görseli').slice(0, 60)}.${ext}`, bytes, folder)]);
         } catch {
           failed++;

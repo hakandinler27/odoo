@@ -6,6 +6,7 @@ import { AppLauncher } from '@capacitor/app-launcher';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { L } from '../../shared/i18n.js';
 import type { OpenedVault, Platform, VaultFs } from '../../src/mobile/platform';
 
 const DIR = Directory.Data;
@@ -111,7 +112,7 @@ export function capacitorPlatform(): Platform {
   return {
     native: true,
     storageNote:
-      'Notlar bu cihazda, uygulamanın kendi deposunda durur: başka uygulamalar göremez ve uygulama kaldırılırsa silinir. Yedeklemek ya da bilgisayara almak için kasayı zip olarak dışa aktar.',
+      L('Notlar bu cihazda, uygulamanın kendi deposunda durur: başka uygulamalar göremez ve uygulama kaldırılırsa silinir. Yedeklemek ya da bilgisayara almak için kasayı zip olarak dışa aktar.'),
     async listVaults() {
       await root.mkdir('');
       return (await root.readdir('')).filter((e) => e.isDir && !e.name.startsWith('.')).map((e) => e.name).sort((a, b) => a.localeCompare(b, 'tr'));
@@ -133,7 +134,7 @@ export function capacitorPlatform(): Platform {
         return '';
       } catch (err) {
         const text = String((err as Error)?.message ?? err);
-        return /cancel/i.test(text) ? '' : `Dosya paylaşılamadı: ${text}`;
+        return /cancel/i.test(text) ? '' : L`Dosya paylaşılamadı: ${text}`;
       }
     },
     async openExternal(url) {
@@ -141,7 +142,7 @@ export function capacitorPlatform(): Platform {
     },
     // Android WebView'de window.print() çalışmaz; yazdırma ve PDF masaüstünde.
     async print() {
-      return { ok: false, reason: 'Yazdırma ve PDF dışa aktarma mobil sürümde yok; masaüstü sürümünü kullan.' };
+      return { ok: false, reason: L('Yazdırma ve PDF dışa aktarma mobil sürümde yok; masaüstü sürümünü kullan.') };
     },
     onResume(cb) {
       void App.addListener('resume', cb);

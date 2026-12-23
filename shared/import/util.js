@@ -1,5 +1,6 @@
 // İçe aktarıcıların ortak yardımcıları: güvenli adlar, frontmatter, tarihler, Markdown bağlantılarını yeniden yazma.
 import { isElement, parseHtml } from '../html.js';
+import { L } from '../i18n.js';
 import { cleanKey, formatProp } from '../props.js';
 
 const RESERVED = /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i;
@@ -9,7 +10,7 @@ const utf8 = new TextEncoder();
  * Metinden dosya/klasör adı üretir: işletim sistemlerinin ve [[bağlantı]] sözdiziminin kabul etmediği
  * karakterler, baştaki noktalar (gizli dosya) ve sondaki nokta/boşluklar atılır, uzunluk sınırlanır.
  */
-export function cleanName(name, fallback = 'Adsız') {
+export function cleanName(name, fallback = L('Adsız')) {
   let s = String(name ?? '')
     .normalize('NFC')
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\ufffd]/g, '')
@@ -26,7 +27,7 @@ export function cleanName(name, fallback = 'Adsız') {
 }
 
 /** Dosya adı: gövde ve uzantı ayrı temizlenir (uzun adlarda uzantı kaybolmasın). */
-export function cleanFileName(name, fallback = 'dosya') {
+export function cleanFileName(name, fallback = L('dosya')) {
   const m = /^(.*?)(\.[A-Za-z\d]{1,12})?$/s.exec(String(name ?? '').trim());
   return cleanName(m?.[1], fallback) + (m?.[2] ?? '').toLowerCase();
 }
