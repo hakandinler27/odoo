@@ -1,5 +1,6 @@
 // Ayarlar: uygulama genelindeki tercihler (localStorage), özelleştirilebilir kısayollar,
 // kasadaki CSS parçacıkları ve bunların düzenlendiği pencere.
+import { changeLanguage, lang, LANGUAGES } from './i18n';
 import {
   assign,
   buildTable,
@@ -104,6 +105,8 @@ export interface SettingsHost {
   themeChanged(): void;
   /** Tercihler değişti: editör seçenekleri ve klasör adları yeniden okunsun. */
   changed(): void;
+  /** Dil değişince pencere yenilenmeden önce bekleyen değişiklikler kaydedilir. */
+  save(): Promise<void>;
 }
 
 const KEY = 'settings';
@@ -480,6 +483,8 @@ function appearanceSection(redraw: () => void): HTMLElement[] {
   const width = slider('lineWidth', 480, 1400, 20, 'Satır genişliği', !current.readable);
 
   return [
+    // Adlar bilerek iki dilde: yanlış dili seçen de satırı bulabilsin.
+    setting('Dil / Language', 'Menüler, ayarlar ve iletiler. Notların ve klasör adların değişmez.', select(lang(), LANGUAGES as [string, string][], (next) => void changeLanguage(next, () => host!.save()), 'Dil / Language')),
     setting(
       'Tema',
       'Sistem seçiliyken işletim sisteminin açık / koyu ayarı izlenir.',

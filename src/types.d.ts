@@ -221,6 +221,8 @@ export interface Api {
   /** Yazım denetimini açar/kapatır; etkin dilleri döndürür. Mobilde yoktur (sistem klavyesi denetler). */
   setSpellcheck?(enabled: boolean): Promise<string[]>;
   openExternal(url: string): Promise<void>;
+  /** Ana sürecin menü, pencere ve hata iletilerinin dili ('tr' | 'en'). */
+  setLanguage(lang: string): Promise<void>;
   openFile(path: string): Promise<string>;
   listSnippets(): Promise<SnippetInfo[]>;
   openSnippetFolder(): Promise<string>;

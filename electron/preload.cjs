@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('api', {
   obsidian: call('obsidian:call'),
   setSpellcheck: call('spell:set'),
   openExternal: call('shell:openExternal'),
+  setLanguage: call('app:setLanguage'),
   openFile: call('shell:openFile'),
   listSnippets: call('snippets:list'),
   openSnippetFolder: call('snippets:openFolder'),

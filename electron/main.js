@@ -15,6 +15,7 @@ import { initClipProtocol, registerClipIpc } from './clipper.js';
 import { registerImportIpc } from './importer.js';
 import { attachSpellMenu, setSpellcheck } from './spell.js';
 import { Vault } from './vault.js';
+import { lang, setLang, validLang } from '../shared/i18n.js';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
 const here = import.meta.dirname;
@@ -235,6 +236,12 @@ function registerIpc() {
   // Yazım denetimi (electron/spell.js): ayar arayüzdedir; açılışta ve değişince bildirilir.
   handleFrom('spell:set', (from, enabled) => setSpellcheck(from.webContents.session, enabled));
 
+  handle('app:setLanguage', async (next) => {
+    if (validLang(next) === lang()) return;
+    setLang(next);
+    Menu.setApplicationMenu(buildMenu());
+    await writeConfig({ language: lang() });
+  });
   handle('shell:openExternal', (url) => {
     if (/^(https?|mailto):/i.test(url)) return shell.openExternal(url);
   });
@@ -377,6 +384,7 @@ const primary = initClipProtocol({
 
 app.whenReady().then(async () => {
   if (!primary) return;
+  setLang((await readConfig()).language);
   registerIpc();
   setSpellcheck(session.defaultSession, false); // Arayüz ayara göre açar; kapalıyken sözlük indirilmez.
   registerProtocol();

@@ -292,6 +292,7 @@ export function createMobileBackend(platform: Platform): MobileBackend {
     },
     // Yazımı ekran klavyesi denetler; WebView'in sözlüğü seçilemez.
     setSpellcheck: async () => [],
+    setLanguage: async () => {}, // Tek süreç: dil shared/i18n.js'te zaten ayarlı.
     async openExternal(url) {
       if (/^(https?|mailto):/i.test(url)) await platform.openExternal(url);
     },

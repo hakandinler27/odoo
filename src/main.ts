@@ -1,3 +1,4 @@
+import { followLanguage } from './i18n';
 import type { EditorState } from '@codemirror/state';
 import {
   basename,
@@ -2560,6 +2561,7 @@ initSettings({
   commands: allCommands,
   vaultRoot: () => vault?.root ?? null,
   themeChanged: () => (applyTheme(), rerender()), // Diyagramlar temaya göre çizilir.
+  save,
   changed: () => (applyPrefs(), tasks.prefsChanged()), // Takvim de yenilenir (günlük not klasörü, hafta numaraları).
 });
 $('settings-btn').onclick = () => openSettings();
@@ -2793,5 +2795,6 @@ window.addEventListener('beforeunload', (e) => {
   if (!leaving && locked.pending() && !document.documentElement.classList.contains('mobile')) holdForSealed(e);
 });
 
+followLanguage(save);
 renderLayout();
 void api.getVault().then(start);
