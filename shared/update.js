@@ -1,5 +1,6 @@
 // Otomatik güncellemenin saf mantığı: durum makinesi, hata iletileri, etiket/sürüm denetimi.
 // Ana süreç (electron/updater.js), arayüz (src/update.ts) ve yayın betiği (scripts/check-tag.js) paylaşır.
+import { L } from './i18n.js';
 
 /** @typedef {'idle'|'checking'|'available'|'downloading'|'ready'|'none'|'error'} UpdateState */
 /** @typedef {{ state: UpdateState, version?: string, percent?: number, message?: string }} UpdateStatus */
@@ -21,11 +22,12 @@ const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 export function checkTag(tag, version) {
   const name = String(tag ?? '').trim().replace(/^refs\/tags\//, '');
   const ver = String(version ?? '').trim();
-  if (!SEMVER.test(ver)) return { ok: false, error: `package.json sürümü geçersiz: "${ver}" (X.Y.Z olmalı)` };
-  if (!name) return { ok: false, error: 'Etiket adı boş' };
+  if (!SEMVER.test(ver)) return { ok: false, error: `package.json sürümü geçersiz: "${ver}" (X.Y.Z olmalı)` }; // i18n-ignore: yayın betiğinin iletisi
+  if (!name) return { ok: false, error: 'Etiket adı boş' }; // i18n-ignore
   if (name !== 'v' + ver) {
     return {
       ok: false,
+      // i18n-ignore
       error: `Etiket "${name}" package.json sürümüyle ("${ver}") uyuşmuyor; beklenen etiket "v${ver}". Önce package.json içindeki version alanını güncelleyip işle, sonra etiketi yeniden at.`,
     };
   }
@@ -41,18 +43,18 @@ export function errorMessage(err) {
   const code = String((err && err.code) ?? '');
   const text = code + ' ' + raw;
   if (/ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK|ERR_CONNECTION|ERR_TIMED_OUT|ERR_PROXY|ENOTFOUND|ECONNRE|ETIMEDOUT|EAI_AGAIN/i.test(text)) {
-    return 'Sunucuya ulaşılamadı (internet bağlantısını denetle).';
+    return L('Sunucuya ulaşılamadı (internet bağlantısını denetle).');
   }
   if (/ERR_UPDATER_INVALID_SIGNATURE|not signed by the application owner/i.test(text)) {
-    return 'İndirilen sürümün imzası doğrulanamadı.';
+    return L('İndirilen sürümün imzası doğrulanamadı.');
   }
-  if (/sha512 checksum mismatch|ERR_CHECKSUM_MISMATCH/i.test(text)) return 'İndirilen dosya bozuk (sağlama uyuşmadı).';
+  if (/sha512 checksum mismatch|ERR_CHECKSUM_MISMATCH/i.test(text)) return L('İndirilen dosya bozuk (sağlama uyuşmadı).');
   if (/\b404\b|ERR_UPDATER_(LATEST_VERSION_NOT_FOUND|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND)|Unable to find latest|Cannot find latest|No published versions|Cannot find channel/i.test(text)) {
-    return 'Yayınlanmış bir sürüm bulunamadı.';
+    return L('Yayınlanmış bir sürüm bulunamadı.');
   }
-  if (/app-update\.yml|ENOENT/i.test(text)) return 'Bu kurulumda güncelleme bilgisi yok.';
+  if (/app-update\.yml|ENOENT/i.test(text)) return L('Bu kurulumda güncelleme bilgisi yok.');
   const first = raw.split('\n')[0].trim();
-  return first ? (first.length > 160 ? first.slice(0, 159) + '…' : first) : 'Bilinmeyen hata';
+  return first ? (first.length > 160 ? first.slice(0, 159) + '…' : first) : L('Bilinmeyen hata');
 }
 
 const versionOf = (info) => (info && typeof info.version === 'string' ? info.version : undefined);
@@ -95,17 +97,17 @@ export function describe(status) {
   const v = status.version ? ' ' + status.version : '';
   switch (status.state) {
     case 'checking':
-      return 'Denetleniyor…';
+      return L('Denetleniyor…');
     case 'available':
-      return `Yeni sürüm${v} var.`;
+      return L`Yeni sürüm${v} var.`;
     case 'downloading':
-      return `Sürüm${v} indiriliyor… %${status.percent ?? 0}`;
+      return L`Sürüm${v} indiriliyor… %${status.percent ?? 0}`;
     case 'ready':
-      return `Sürüm${v} indirildi; yeniden başlatınca kurulur.`;
+      return L`Sürüm${v} indirildi; yeniden başlatınca kurulur.`;
     case 'none':
-      return 'Defter güncel.';
+      return L('Defter güncel.');
     case 'error':
-      return 'Denetlenemedi: ' + (status.message || 'Bilinmeyen hata');
+      return L`Denetlenemedi: ${status.message || L('Bilinmeyen hata')}`;
     default:
       return '';
   }

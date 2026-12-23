@@ -1,5 +1,6 @@
 // Notu PDF olarak dışa aktarma ve yazdırma. İşlenmiş not, ekranda görünmeyen #print-root içine
 // çizilir; yazdırma stilleri (styles/export-replace.css) kâğıda yalnız onu çıkarır.
+import { L } from './i18n';
 import { noteName } from '../shared/links.js';
 import './styles/export-replace.css';
 import { h, openModal, toast } from './ui';
@@ -62,10 +63,10 @@ function askOptions(kind: ExportKind, name: string, can: Options): Promise<Optio
               resolve(saved);
             },
           },
-          kind === 'pdf' ? 'PDF oluştur' : 'Yazdır',
+          kind === 'pdf' ? L('PDF oluştur') : L('Yazdır'),
         );
         queueMicrotask(() => go.focus());
-        const cancel = h('button', {}, 'Vazgeç');
+        const cancel = h('button', {}, L('Vazgeç'));
         cancel.onclick = () => {
           close();
           resolve(null);
@@ -73,10 +74,10 @@ function askOptions(kind: ExportKind, name: string, can: Options): Promise<Optio
         return h(
           'div',
           { className: 'modal export-dialog' },
-          h('h4', {}, kind === 'pdf' ? 'PDF olarak dışa aktar' : 'Yazdır'),
+          h('h4', {}, kind === 'pdf' ? L('PDF olarak dışa aktar') : L('Yazdır')),
           h('div', { className: 'note' }, name),
-          can.title && check('title', 'Not adını başlık olarak ekle'),
-          can.props && check('props', 'Özellikleri (frontmatter) göster'),
+          can.title && check('title', L('Not adını başlık olarak ekle')),
+          can.props && check('props', L('Özellikleri (frontmatter) göster')),
           h('div', { className: 'actions' }, cancel, go),
         );
       },
@@ -152,16 +153,16 @@ export async function exportNote(kind: ExportKind, path: string, text: string, d
     if (kind === 'pdf') {
       const file = await api.exportPdf(name);
       if (!file) return;
-      actionToast(`PDF kaydedildi: ${file.split(/[\\/]/).pop()}`, 'Aç', async () => {
+      actionToast(L`PDF kaydedildi: ${file.split(/[\\/]/).pop()}`, L('Aç'), async () => {
         const problem = await api.openExport();
-        if (problem) toast(`Açılamadı: ${problem}`, 'error');
+        if (problem) toast(L`Açılamadı: ${problem}`, 'error');
       });
     } else {
       const res = await api.print();
-      if (!res.ok && res.reason && !/cancel/i.test(res.reason)) toast(`Yazdırılamadı: ${res.reason}`, 'error');
+      if (!res.ok && res.reason && !/cancel/i.test(res.reason)) toast(L`Yazdırılamadı: ${res.reason}`, 'error');
     }
   } catch (err) {
-    toast(`${kind === 'pdf' ? 'PDF oluşturulamadı' : 'Yazdırılamadı'}: ${message(err)}`, 'error');
+    toast(kind === 'pdf' ? L`PDF oluşturulamadı: ${message(err)}` : L`Yazdırılamadı: ${message(err)}`, 'error');
   } finally {
     root.replaceChildren();
     busy = false;

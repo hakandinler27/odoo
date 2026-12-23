@@ -1,3 +1,5 @@
+import { fold } from '../shared/links.js';
+import { L } from './i18n';
 type Child = Node | string | null | undefined | false;
 
 /** Küçük DOM yardımcı işlevi. */
@@ -58,7 +60,7 @@ export function promptText(
           if (e.key !== 'Enter') return;
           e.preventDefault(); // Pencere kapanınca Enter editöre düşüp satır eklemesin.
           const value = input.value.trim();
-          const problem = !value ? 'Boş olamaz' : (validate?.(value) ?? null);
+          const problem = !value ? L('Boş olamaz') : (validate?.(value) ?? null);
           if (problem) return void (error.textContent = problem);
           close();
           resolve(value);
@@ -74,7 +76,7 @@ export function promptText(
   });
 }
 
-export function confirmDialog(message: string, okLabel = 'Tamam'): Promise<boolean> {
+export function confirmDialog(message: string, okLabel = L('Tamam')): Promise<boolean> {
   return new Promise((resolve) => {
     openModal(
       (close) => {
@@ -88,7 +90,7 @@ export function confirmDialog(message: string, okLabel = 'Tamam'): Promise<boole
           'div',
           { className: 'modal' },
           h('div', { className: 'message' }, message),
-          h('div', { className: 'actions' }, h('button', { onclick: () => done(false) }, 'Vazgeç'), ok),
+          h('div', { className: 'actions' }, h('button', { onclick: () => done(false) }, L('Vazgeç')), ok),
         );
       },
       () => resolve(false),
@@ -100,6 +102,8 @@ export interface PickItem {
   label: string;
   detail: string;
   value: string;
+  /** Listede görünmeyen ikinci ad: komutlar İngilizce arayüzde Türkçe adlarıyla da bulunur. */
+  alt?: string;
 }
 
 function fuzzyScore(query: string, text: string): number {
@@ -140,7 +144,7 @@ export function quickPick(
           shown = (
             q
               ? items
-                  .map((it) => ({ it, score: Math.max(fuzzyScore(q, it.label), fuzzyScore(q, it.detail) - 200) }))
+                  .map((it) => ({ it, score: Math.max(fuzzyScore(q, it.label), fuzzyScore(q, it.detail) - 200, it.alt && fold(it.alt).includes(fold(q)) ? 400 : -1) }))
                   .filter((x) => x.score >= 0)
                   .sort((a, b) => b.score - a.score)
                   .map((x) => x.it)
@@ -160,8 +164,8 @@ export function quickPick(
           if (!shown.length && q) {
             list.append(
               canCreate
-                ? h('div', { className: 'row sel' }, `“${input.value.trim()}” notunu oluştur (Enter)`)
-                : h('div', { className: 'row' }, 'Eşleşme yok'),
+                ? h('div', { className: 'row sel' }, L`“${input.value.trim()}” notunu oluştur (Enter)`)
+                : h('div', { className: 'row' }, L('Eşleşme yok')),
             );
           }
           list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
@@ -185,7 +189,7 @@ export function quickPick(
         render();
         queueMicrotask(() => input.focus());
         const hint = (keys: string, text: string) => h('span', {}, h('kbd', {}, keys), ' ' + text);
-        const hints = h('div', { className: 'hints' }, hint('↑↓', 'gezin'), hint('Enter', canCreate ? 'aç' : 'seç'), canCreate && hint('Shift+Enter', 'oluştur'), hint('Esc', 'kapat'));
+        const hints = h('div', { className: 'hints' }, hint('↑↓', L('gezin')), hint('Enter', canCreate ? L('aç') : L('seç')), canCreate && hint('Shift+Enter', L('oluştur')), hint('Esc', L('kapat')));
         return h('div', { className: 'modal' }, input, list, hints);
       },
       () => resolve(null),

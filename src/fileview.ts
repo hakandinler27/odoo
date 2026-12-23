@@ -1,4 +1,5 @@
 // Ek dosyalar (görsel, ses, video, PDF): gömme öğeleri ve sekmede açılan görüntüleyici.
+import { L } from './i18n';
 import { basename } from '../shared/links.js';
 import { mediaKind, parseEmbedSize, pdfPage } from '../shared/media.js';
 import type { PdfView, PdfViewHost } from './pdfview';
@@ -31,10 +32,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 };
 
 /** Dosyayı sistemdeki varsayılan uygulamayla açan düğme. */
-function openButton(path: string, label = 'Aç') {
+function openButton(path: string, label = L('Aç')) {
   const btn = el('button', 'media-open', label);
   btn.type = 'button';
-  btn.title = 'Sistemdeki varsayılan uygulamayla aç';
+  btn.title = L('Sistemdeki varsayılan uygulamayla aç');
   btn.onclick = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -70,7 +71,7 @@ export function mediaElement(path: string, opts: MediaOptions = {}): HTMLElement
     img.alt = basename(path);
     img.style.width = px(opts.width);
     img.style.height = px(opts.height);
-    fail(img, 'Görsel yüklenemedi');
+    fail(img, L('Görsel yüklenemedi'));
     img.src = url;
     return img;
   }
@@ -81,7 +82,7 @@ export function mediaElement(path: string, opts: MediaOptions = {}): HTMLElement
     media.dataset.path = path;
     media.style.width = px(opts.width);
     if (kind === 'video') media.style.height = px(opts.height);
-    fail(media, 'Bu dosya burada oynatılamıyor');
+    fail(media, L('Bu dosya burada oynatılamıyor'));
     media.src = url;
     return media;
   }
@@ -96,7 +97,7 @@ export function mediaElement(path: string, opts: MediaOptions = {}): HTMLElement
     box.style.width = px(opts.width);
     frame.style.height = px(opts.height);
     const bar = el('span', 'media-pdf-bar');
-    bar.append(el('span', 'media-name', basename(path) + (opts.page ? ` — sayfa ${opts.page}` : '')), openButton(path));
+    bar.append(el('span', 'media-name', basename(path) + (opts.page ? L` — sayfa ${opts.page}` : '')), openButton(path));
     box.append(bar, frame);
     return box;
   }
@@ -164,7 +165,7 @@ export function createFileView(stage: HTMLElement, pdfHost: () => PdfViewHost) {
     root.dataset.path = path;
     name.textContent = basename(path);
     tools.replaceChildren();
-    bar.replaceChildren(tools, name, openButton(path, 'Sistemde aç'));
+    bar.replaceChildren(tools, name, openButton(path, L('Sistemde aç')));
     if (mediaKind(path) === 'pdf') {
       void import('./pdfview').then(
         (m) => {
@@ -172,7 +173,7 @@ export function createFileView(stage: HTMLElement, pdfHost: () => PdfViewHost) {
           pdf = m.openPdf(body, tools, shown, wanted, pdfHost());
           if (wantFocus) pdf.focus();
         },
-        () => path === shown && body.replaceChildren(mediaCard(shown, 'PDF görüntüleyici yüklenemedi')),
+        () => path === shown && body.replaceChildren(mediaCard(shown, L('PDF görüntüleyici yüklenemedi'))),
       );
       return;
     }

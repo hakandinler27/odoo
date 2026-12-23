@@ -1,5 +1,6 @@
 // Dosya ağacının üstündeki araç çubuğu: sıralama menüsü ile "tümünü daralt / genişlet".
 // Sıralamanın kendisi shared/tree-sort.js içindedir; seçim kasa başına localStorage'da tutulur.
+import { L } from './i18n';
 import { DEFAULT_TREE_SORT, isTreeSort, sortTree, TREE_SORTS } from '../shared/tree-sort.js';
 import { icon } from './icons';
 import './styles/bookmarks.css';
@@ -47,7 +48,7 @@ export function createTreeTools(tree: HTMLElement, host: TreeToolsHost) {
     b.append(glyph(paths));
     return b;
   };
-  const sortBtn = button('tree-sort', 'Sıralama', ICONS.sort, (e) =>
+  const sortBtn = button('tree-sort', L('Sıralama'), ICONS.sort, (e) =>
     contextMenu(
       e,
       TREE_SORTS.map(([id, text]) => ({ label: (id === current() ? '✓ ' : '\u2003 ') + text, run: () => set(id) })),
@@ -57,8 +58,8 @@ export function createTreeTools(tree: HTMLElement, host: TreeToolsHost) {
     'div',
     { id: 'tree-tools' },
     label,
-    button('tree-collapse', 'Tümünü daralt', ICONS.collapse, () => host.collapseAll()),
-    button('tree-expand', 'Tümünü genişlet', ICONS.expand, () => host.expandAll()),
+    button('tree-collapse', L('Tümünü daralt'), ICONS.collapse, () => host.collapseAll()),
+    button('tree-expand', L('Tümünü genişlet'), ICONS.expand, () => host.expandAll()),
     sortBtn,
   );
   tree.before(bar);
@@ -79,18 +80,18 @@ export function createTreeTools(tree: HTMLElement, host: TreeToolsHost) {
     commands: [
       {
         id: 'tree-sort',
-        label: 'Dosya ağacı: sıralamayı değiştir…',
+        label: L('Dosya ağacı: sıralamayı değiştir…'),
         async run() {
           const res = await quickPick(
-            'Sıralama…',
-            TREE_SORTS.map(([id, text]) => ({ label: text, detail: id === current() ? 'seçili' : '', value: id })),
+            L('Sıralama…'),
+            TREE_SORTS.map(([id, text]) => ({ label: text, detail: id === current() ? L('seçili') : '', value: id })),
             { create: false },
           );
           if (res && 'value' in res) set(res.value);
         },
       },
-      { id: 'tree-collapse', label: 'Dosya ağacı: tümünü daralt', run: () => host.collapseAll() },
-      { id: 'tree-expand', label: 'Dosya ağacı: tümünü genişlet', run: () => host.expandAll() },
+      { id: 'tree-collapse', label: L('Dosya ağacı: tümünü daralt'), run: () => host.collapseAll() },
+      { id: 'tree-expand', label: L('Dosya ağacı: tümünü genişlet'), run: () => host.expandAll() },
     ],
   };
 }

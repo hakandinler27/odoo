@@ -1,6 +1,7 @@
 // Kasa genelinde bul ve değiştir: eşleşmeleri bulma ve yeni içeriği hesaplama (saf işlevler).
 // Arama sorgusunun TEK bir metin / "ifade" / /regex/ koşulu değiştirilir; tag:, path:, file: ve
 // -hariç koşulları yalnızca HANGİ notların etkileneceğini belirler.
+import { L } from './i18n.js';
 import { matchNote, parseQuery } from './search.js';
 
 /**
@@ -11,14 +12,14 @@ import { matchNote, parseQuery } from './search.js';
  */
 export function replaceTarget(query) {
   const groups = parseQuery(query);
-  if (!groups.length) return { clause: null, reason: 'Önce aranacak metni yaz.' };
-  if (groups.length > 1) return { clause: null, reason: 'OR içeren sorgularda değiştirme yapılamaz.' };
+  if (!groups.length) return { clause: null, reason: L('Önce aranacak metni yaz.') };
+  if (groups.length > 1) return { clause: null, reason: L('OR içeren sorgularda değiştirme yapılamaz.') };
   const targets = groups[0].filter((c) => !c.neg && (c.kind === 'text' || c.kind === 'regex'));
   if (!targets.length) {
-    return { clause: null, reason: 'Değiştirilecek metin yok: sorguya bir kelime, "ifade" ya da /regex/ ekle.' };
+    return { clause: null, reason: L('Değiştirilecek metin yok: sorguya bir kelime, "ifade" ya da /regex/ ekle.') };
   }
   if (targets.length > 1) {
-    return { clause: null, reason: 'Sorguda tek bir kelime, "ifade" ya da /regex/ olmalı. Birden çok kelimeyi "tırnak içine" al.' };
+    return { clause: null, reason: L('Sorguda tek bir kelime, "ifade" ya da /regex/ olmalı. Birden çok kelimeyi "tırnak içine" al.') };
   }
   return { clause: targets[0], groups };
 }
@@ -44,7 +45,7 @@ export function foldWithMap(text) {
       i = next;
       continue;
     }
-    if (low === 'i\u0307' || low === 'ı') low = 'i';
+    if (low === 'i\u0307' || low === 'ı') low = 'i'; // i18n-ignore
     else if (low === 'ς') low = 'σ'; // Sözcük sonu sigması bağlama göre değişir; tek biçime indir.
     for (let k = 0; k < low.length; k++) {
       folded += low[k];

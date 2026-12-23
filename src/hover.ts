@@ -1,4 +1,5 @@
 // Sayfa önizleme: fare bir iç bağlantının üzerinde beklerse hedef not küçük bir kartta gösterilir.
+import { L } from './i18n';
 import { icon } from './icons';
 import './styles/hover.css';
 import { h, isModalOpen } from './ui';
@@ -115,12 +116,12 @@ export function setupHover(host: HoverHost) {
     if (!data || stale()) return;
     close();
 
-    const title = h('a', { className: 'wikilink', title: 'Notu aç', dataset: { target: raw } }, data.title);
+    const title = h('a', { className: 'wikilink', title: L('Notu aç'), dataset: { target: raw } }, data.title);
     const head = h('div', { className: 'hover-head', dataset: { path: from } }, icon('file-plus', 13), title);
     const body = h('div', { className: 'hover-body markdown', dataset: { path: data.path } });
     body.innerHTML = data.html;
     if (!body.childElementCount && !body.textContent?.trim()) {
-      body.replaceChildren(h('p', { className: 'hover-empty' }, 'Bu not boş.'));
+      body.replaceChildren(h('p', { className: 'hover-empty' }, L('Bu not boş.')));
     }
     lockTasks(body);
     const el = h('div', { className: 'hover-card' }, head, body);

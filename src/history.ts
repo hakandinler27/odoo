@@ -1,3 +1,4 @@
+import { L, locale } from './i18n';
 import './styles/history.css';
 import type { DeletedNote, HistoryEntry } from './types';
 import { confirmDialog, h, openModal, toast } from './ui';
@@ -21,23 +22,23 @@ const message = (err: unknown) =>
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
 const dirName = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
-const dateTime = (time: number) => new Date(time).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+const dateTime = (time: number) => new Date(time).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** "12 dk önce" gibi göreli yaş. */
 export function ago(time: number, now = Date.now()): string {
   const min = Math.floor(Math.max(0, now - time) / 60000);
-  if (min < 1) return 'az önce';
-  if (min < 60) return `${min} dk önce`;
+  if (min < 1) return L('az önce');
+  if (min < 60) return L`${min} dk önce`;
   const hours = Math.floor(min / 60);
-  if (hours < 24) return `${hours} sa önce`;
-  return `${Math.floor(hours / 24)} gün önce`;
+  if (hours < 24) return L`${hours} sa önce`;
+  return L`${Math.floor(hours / 24)} gün önce`;
 }
 
 function size(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} KB`;
-  return `${(kb / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`;
+  if (kb < 1024) return `${kb.toLocaleString(locale(), { maximumFractionDigits: 1 })} KB`;
+  return `${(kb / 1024).toLocaleString(locale(), { maximumFractionDigits: 1 })} MB`;
 }
 
 /**
@@ -115,7 +116,7 @@ function listKeys(el: HTMLElement, count: () => number, current: () => number, p
 /** Açık notun saklanan eski sürümleri. */
 export function noteHistoryDialog(host: HistoryHost) {
   const path = host.currentPath();
-  if (!path) return toast('Önce bir not aç.');
+  if (!path) return toast(L('Önce bir not aç.'));
   openHistory(host, path);
 }
 
@@ -134,7 +135,7 @@ function openHistory(host: HistoryHost, notePath: string | null) {
       const modal = h('div', { className: 'modal history' }, title, body, actions);
       // Pencerede odak hep içeride kalsın ki Esc çalışsın.
       modal.tabIndex = -1;
-      const closeBtn = () => h('button', { onclick: close }, 'Kapat');
+      const closeBtn = () => h('button', { onclick: close }, L('Kapat'));
       const grow = () => h('span', { className: 'history-grow' });
       const empty = (text: string, hint: string) =>
         h('div', { className: 'history-empty' }, h('div', {}, text), h('div', { className: 'hint' }, hint));
@@ -143,7 +144,7 @@ function openHistory(host: HistoryHost, notePath: string | null) {
 
       async function showNotes() {
         const mine = ++turn;
-        title.replaceChildren('Dosya kurtarma — silinen notlar');
+        title.replaceChildren(L('Dosya kurtarma — silinen notlar'));
         actions.replaceChildren(closeBtn());
         let notes: DeletedNote[] = [];
         try {
@@ -154,7 +155,7 @@ function openHistory(host: HistoryHost, notePath: string | null) {
         if (mine !== turn) return;
         if (!notes.length) {
           body.replaceChildren(
-            empty('Silinmiş not yok.', 'Uygulamadan çöp kutusuna taşınan notların son hâli burada tutulur ve buradan geri getirilebilir.'),
+            empty(L('Silinmiş not yok.'), L('Uygulamadan çöp kutusuna taşınan notların son hâli burada tutulur ve buradan geri getirilebilir.')),
           );
           return modal.focus();
         }
@@ -173,7 +174,7 @@ function openHistory(host: HistoryHost, notePath: string | null) {
                 },
                 h('span', { className: 'name' }, baseName(n.path)),
                 h('span', { className: 'dir' }, dirName(n.path)),
-                h('span', { className: 'meta', title: new Date(n.time).toLocaleString('tr-TR') }, `${ago(n.time)} · ${n.count} sürüm`),
+                h('span', { className: 'meta', title: new Date(n.time).toLocaleString(locale()) }, L`${ago(n.time)} · ${n.count} sürüm`),
               ),
             ),
           );
@@ -189,8 +190,8 @@ function openHistory(host: HistoryHost, notePath: string | null) {
         const mine = ++turn;
         fill(
           title,
-          deletedMode ? h('button', { className: 'history-back', title: 'Silinen notlara dön', onclick: () => void showNotes() }, '‹ Geri') : null,
-          h('span', {}, deletedMode ? 'Silinen not' : 'Dosya kurtarma'),
+          deletedMode ? h('button', { className: 'history-back', title: L('Silinen notlara dön'), onclick: () => void showNotes() }, L('‹ Geri')) : null,
+          h('span', {}, deletedMode ? L('Silinen not') : L('Dosya kurtarma')),
           h('span', { className: 'history-name' }, baseName(path)),
           h('span', { className: 'history-dir' }, dirName(path)),
         );
@@ -205,8 +206,8 @@ function openHistory(host: HistoryHost, notePath: string | null) {
         if (!entries.length) {
           body.replaceChildren(
             empty(
-              'Bu notun saklanmış eski sürümü yok.',
-              'Notu düzenledikçe önceki hâlleri kendiliğinden saklanır: her yazma oturumunun başında ve uzun yazmalarda 5 dakikada bir (en çok 50 sürüm, 30 gün).',
+              L('Bu notun saklanmış eski sürümü yok.'),
+              L('Notu düzenledikçe önceki hâlleri kendiliğinden saklanır: her yazma oturumunun başında ve uzun yazmalarda 5 dakikada bir (en çok 50 sürüm, 30 gün).'),
             ),
           );
           return modal.focus();
@@ -218,8 +219,8 @@ function openHistory(host: HistoryHost, notePath: string | null) {
         const list = h('div', { className: 'history-list' });
         const info = h('div', { className: 'history-info' });
         const preview = h('div', { className: 'history-preview' });
-        const restoreBtn = h('button', { className: 'history-restore', onclick: () => void restore() }, deletedMode ? 'Notu geri getir' : 'Geri yükle');
-        const copyBtn = h('button', { className: 'history-copy', onclick: () => void copy() }, 'Kopyala');
+        const restoreBtn = h('button', { className: 'history-restore', onclick: () => void restore() }, deletedMode ? L('Notu geri getir') : L('Geri yükle'));
+        const copyBtn = h('button', { className: 'history-copy', onclick: () => void copy() }, L('Kopyala'));
         const selectedText = () => texts.get(entries[sel].id);
 
         const drawList = () => {
@@ -230,7 +231,7 @@ function openHistory(host: HistoryHost, notePath: string | null) {
                 'div',
                 {
                   className: 'history-row' + (i === sel ? ' sel' : ''),
-                  title: new Date(s.time).toLocaleString('tr-TR'),
+                  title: new Date(s.time).toLocaleString(locale()),
                   dataset: { id: s.id },
                   onclick: () => {
                     select(i);
@@ -249,10 +250,10 @@ function openHistory(host: HistoryHost, notePath: string | null) {
           const s = entries[sel];
           const text = selectedText();
           restoreBtn.disabled = copyBtn.disabled = text === undefined;
-          const head = h('span', {}, `${new Date(s.time).toLocaleString('tr-TR')} · ${ago(s.time)} · ${size(s.size)}`);
+          const head = h('span', {}, `${new Date(s.time).toLocaleString(locale())} · ${ago(s.time)} · ${size(s.size)}`);
           if (text === undefined) {
             info.replaceChildren(head);
-            preview.replaceChildren(h('div', { className: 'history-loading' }, 'Yükleniyor…'));
+            preview.replaceChildren(h('div', { className: 'history-loading' }, L('Yükleniyor…')));
             return;
           }
           const lines = text.split('\n');
@@ -260,15 +261,15 @@ function openHistory(host: HistoryHost, notePath: string | null) {
           let summary: HTMLElement | null = null;
           if (!deletedMode) {
             const current = host.currentText();
-            if (current === text) summary = h('span', { className: 'same' }, 'Şimdiki metinle aynı');
+            if (current === text) summary = h('span', { className: 'same' }, L('Şimdiki metinle aynı'));
             else {
               const d = diffLines(lines, current.split('\n'));
               const gone = d.only.filter(Boolean).length;
               if (showDiff) marks = d.only;
               summary = h(
                 'span',
-                { className: 'changes', title: 'Vurgulu satırlar bu sürümde var, şimdiki metinde yok.' },
-                `Şimdiki metinde olmayan ${gone} satır · sonradan eklenen ${d.missing} satır`,
+                { className: 'changes', title: L('Vurgulu satırlar bu sürümde var, şimdiki metinde yok.') },
+                L`Şimdiki metinde olmayan ${gone} satır · sonradan eklenen ${d.missing} satır`,
               );
             }
           }
@@ -301,7 +302,7 @@ function openHistory(host: HistoryHost, notePath: string | null) {
           if (text === undefined) return;
           try {
             await navigator.clipboard.writeText(text);
-            toast('Sürüm panoya kopyalandı');
+            toast(L('Sürüm panoya kopyalandı'));
           } catch (err) {
             toast(message(err), 'error');
           }
@@ -317,37 +318,37 @@ function openHistory(host: HistoryHost, notePath: string | null) {
               const made = await api.createNote(path, text);
               if ((await api.readNote(made)) !== text) {
                 restoreBtn.disabled = false;
-                return toast(`“${path}” adında bir not zaten var; üzerine yazılmadı.`, 'error');
+                return toast(L`“${path}” adında bir not zaten var; üzerine yazılmadı.`, 'error');
               }
               close();
               await host.refresh();
               await host.open(made);
-              toast(`“${baseName(made)}” geri getirildi`);
+              toast(L`“${baseName(made)}” geri getirildi`);
             } catch (err) {
               restoreBtn.disabled = false;
               toast(message(err), 'error');
             }
             return;
           }
-          if (host.currentPath() !== path) return toast('Açık not değişti; pencereyi yeniden aç.', 'error');
+          if (host.currentPath() !== path) return toast(L('Açık not değişti; pencereyi yeniden aç.'), 'error');
           const current = host.currentText();
-          if (current === text) return toast('Bu sürüm şimdiki metinle aynı.');
+          if (current === text) return toast(L('Bu sürüm şimdiki metinle aynı.'));
           // Geri yüklemenin kendisi de geri alınabilsin: şimdiki metin önce sürüm olarak saklanır.
           await api.snapshotNote(path, current).catch(() => {});
           close();
           host.replaceText(text);
-          toast('Eski sürüm geri yüklendi. Vazgeçmek için Ctrl+Z.');
+          toast(L('Eski sürüm geri yüklendi. Vazgeçmek için Ctrl+Z.'));
         }
 
         async function forget() {
           const ok = await confirmDialog(
-            `“${baseName(path)}” notunun saklanan ${entries.length} sürümü kalıcı olarak silinsin mi?`,
-            'Geçmişi sil',
+            L`“${baseName(path)}” notunun saklanan ${entries.length} sürümü kalıcı olarak silinsin mi?`,
+            L('Geçmişi sil'),
           );
           if (!ok) return;
           try {
             await api.removeHistory(path);
-            toast('Geçmiş silindi');
+            toast(L('Geçmiş silindi'));
           } catch (err) {
             toast(message(err), 'error');
           }
@@ -364,8 +365,8 @@ function openHistory(host: HistoryHost, notePath: string | null) {
         body.replaceChildren(list, h('div', { className: 'history-view' }, info, preview));
         fill(
           actions,
-          h('button', { className: 'history-forget', onclick: () => void forget() }, 'Geçmişi sil'),
-          deletedMode ? null : h('label', { className: 'history-difftoggle' }, diffBox, 'Farkları vurgula'),
+          h('button', { className: 'history-forget', onclick: () => void forget() }, L('Geçmişi sil')),
+          deletedMode ? null : h('label', { className: 'history-difftoggle' }, diffBox, L('Farkları vurgula')),
           grow(),
           closeBtn(),
           copyBtn,

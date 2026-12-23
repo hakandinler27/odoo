@@ -1,5 +1,6 @@
 // Eklenti yöneticisi: kasadaki eklentileri yükler, onlara `defter` API'sini verir ve
 // kaydettikleri her şeyi (komut, işleyici, öğe, stil) eklenti kapatılınca geri alır.
+import { L } from './i18n';
 import { comboOf, normalizeKeys } from '../shared/hotkeys.js';
 import type { PluginInfo } from './types';
 import { pluginModuleUrl } from './vault-url';
@@ -51,7 +52,7 @@ export function createPlugins(host: PluginHost) {
   const message = (err: unknown) => String((err as Error)?.message ?? err);
   /** Eklenti kodunu çağırır; hata uygulamayı düşürmez, bildirim olarak gösterilir. */
   function guard(plugin: string, what: string, fn: () => unknown) {
-    const fail = (err: unknown) => host.notice(`Eklenti hatası (${loaded.get(plugin)?.info.name ?? plugin}, ${what}): ${message(err)}`, 'error');
+    const fail = (err: unknown) => host.notice(L`Eklenti hatası (${loaded.get(plugin)?.info.name ?? plugin}, ${what}): ${message(err)}`, 'error');
     try {
       const res = fn();
       if (res instanceof Promise) res.catch(fail);
@@ -79,7 +80,7 @@ export function createPlugins(host: PluginHost) {
     return {
       id,
       addCommand(cmd: { id: string; name: string; keys?: string; run: Fn; available?: () => boolean }) {
-        if (!cmd?.id || !cmd.name || typeof cmd.run !== 'function') throw new Error('addCommand: id, name ve run gerekli');
+        if (!cmd?.id || !cmd.name || typeof cmd.run !== 'function') throw new Error(L('addCommand: id, name ve run gerekli'));
         const full = { plugin: id, id: `${id}:${cmd.id}`, name: String(cmd.name), keys: cmd.keys ? normalizeKeys(cmd.keys) : undefined, run: cmd.run, available: cmd.available };
         commands = [...commands.filter((c) => c.id !== full.id), full];
       },
@@ -106,7 +107,7 @@ export function createPlugins(host: PluginHost) {
       /** ```dil kod bloklarını kendi çizdiğin içerikle değiştirir (okuma görünümü ve canlı önizleme). */
       registerCodeBlock(lang: string, fn: (source: string, el: HTMLElement, ctx: BlockContext) => unknown) {
         const key = String(lang).toLowerCase();
-        if (!/^[\p{L}\p{N}_-]+$/u.test(key) || key === 'mermaid') throw new Error(`registerCodeBlock: geçersiz dil "${lang}"`);
+        if (!/^[\p{L}\p{N}_-]+$/u.test(key) || key === 'mermaid') throw new Error(L`registerCodeBlock: geçersiz dil "${lang}"`);
         codeBlocks.set(key, { plugin: id, fn });
         host.changed();
       },
@@ -168,14 +169,14 @@ export function createPlugins(host: PluginHost) {
       const url = await pluginModuleUrl(info.entry);
       const mod = await import(/* @vite-ignore */ url);
       const activate = mod.activate ?? mod.default;
-      if (typeof activate !== 'function') throw new Error('"activate" adlı bir işlev dışa aktarılmalı');
+      if (typeof activate !== 'function') throw new Error(L('"activate" adlı bir işlev dışa aktarılmalı'));
       const api = apiFor(info, dispose);
       if (info.css) api.addStyle(info.css);
       await activate(api);
     } catch (err) {
       errors.set(info.id, message(err));
       unload(info.id);
-      host.notice(`Eklenti yüklenemedi (${info.name}): ${message(err)}`, 'error');
+      host.notice(L`Eklenti yüklenemedi (${info.name}): ${message(err)}`, 'error');
     }
   }
 
@@ -215,16 +216,16 @@ export function createPlugins(host: PluginHost) {
     codeBlock(lang: string, path: string) {
       const block = codeBlocks.get(lang.toLowerCase());
       if (!block) return null;
-      return (el: HTMLElement, source: string) => guard(block.plugin, `kod bloğu ${lang}`, () => block.fn(source, el, { path }));
+      return (el: HTMLElement, source: string) => guard(block.plugin, L`kod bloğu ${lang}`, () => block.fn(source, el, { path }));
     },
     /** İşlenmiş Markdown'daki eklenti kod bloklarını doldurur ve son işleyicileri çalıştırır. */
     process(root: HTMLElement, path: string) {
       for (const el of root.querySelectorAll<HTMLElement>('.plugin-block[data-lang]:not([data-done])')) {
         el.dataset.done = '1';
         const block = codeBlocks.get(el.dataset.lang!);
-        if (block) guard(block.plugin, `kod bloğu ${el.dataset.lang}`, () => block.fn(el.dataset.source ?? '', el, { path }));
+        if (block) guard(block.plugin, L`kod bloğu ${el.dataset.lang}`, () => block.fn(el.dataset.source ?? '', el, { path }));
       }
-      for (const p of processors) guard(p.plugin, 'son işleyici', () => p.fn(root, { path }));
+      for (const p of processors) guard(p.plugin, L('son işleyici'), () => p.fn(root, { path }));
     },
   };
 }

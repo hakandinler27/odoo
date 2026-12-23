@@ -1,13 +1,14 @@
 // Dosya ağacı sıralaması: klasörler her zaman önce, dosyalar seçilen ölçüte göre. Saf işlev.
+import { L } from './i18n.js';
 
 /** [kimlik, menüde görünen ad] */
 export const TREE_SORTS = [
-  ['name-asc', 'Ad (A→Z)'],
-  ['name-desc', 'Ad (Z→A)'],
-  ['mtime-desc', 'Değiştirilme (yeni→eski)'],
-  ['mtime-asc', 'Değiştirilme (eski→yeni)'],
-  ['ctime-desc', 'Oluşturulma (yeni→eski)'],
-  ['ctime-asc', 'Oluşturulma (eski→yeni)'],
+  ['name-asc', L('Ad (A→Z)')],
+  ['name-desc', L('Ad (Z→A)')],
+  ['mtime-desc', L('Değiştirilme (yeni→eski)')],
+  ['mtime-asc', L('Değiştirilme (eski→yeni)')],
+  ['ctime-desc', L('Oluşturulma (yeni→eski)')],
+  ['ctime-asc', L('Oluşturulma (eski→yeni)')],
 ];
 export const DEFAULT_TREE_SORT = 'name-asc';
 export const isTreeSort = (v) => TREE_SORTS.some(([id]) => id === v);

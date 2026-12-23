@@ -1,11 +1,12 @@
 // Güncelleme arayüzü: Ayarlar > Hakkında bölümü, "güncelleme hazır" bildirimi ve palet komutu.
 // Denetim ve indirme ana süreçte yapılır (electron/updater.js); burada yalnız durum gösterilir.
+import { L } from './i18n';
 import { describe } from '../shared/update.js';
 import type { UpdateInfo, UpdateStatus } from './types';
 import { h, toast } from './ui';
 
 export const RELEASES_URL = 'https://github.com/hakandinler27/odoo/releases/latest';
-const UNSUPPORTED = 'Güncellemeler yalnızca kurulu Windows uygulamasında çalışır.';
+const UNSUPPORTED = L('Güncellemeler yalnızca kurulu Windows uygulamasında çalışır.');
 
 let info: UpdateInfo = { version: '', supported: false, auto: true, status: { state: 'idle' } };
 /** Kurulumdan önce çalışır (açık notu kaydetmek için). */
@@ -24,15 +25,15 @@ function setStatus(status: UpdateStatus, notify: boolean) {
 async function install() {
   try {
     await beforeInstall?.();
-    if (!(await window.api.installUpdate())) toast('Kurulacak bir güncelleme yok.', 'error');
+    if (!(await window.api.installUpdate())) toast(L('Kurulacak bir güncelleme yok.'), 'error');
   } catch (err) {
-    toast(`Güncelleme kurulamadı: ${message(err)}`, 'error');
+    toast(L`Güncelleme kurulamadı: ${message(err)}`, 'error');
   }
 }
 
 function readyToast() {
   const { version } = info.status;
-  const el = h('div', { className: 'toast toast-action update-toast' }, h('span', {}, `Defter ${version ?? ''} indirildi. Kapatınca ya da yeniden başlatınca kurulur.`));
+  const el = h('div', { className: 'toast toast-action update-toast' }, h('span', {}, L`Defter ${version ?? ''} indirildi. Kapatınca ya da yeniden başlatınca kurulur.`));
   el.append(
     h(
       'button',
@@ -42,7 +43,7 @@ function readyToast() {
           void install();
         },
       },
-      'Şimdi yeniden başlat',
+      L('Şimdi yeniden başlat'),
     ),
   );
   document.getElementById('toasts')?.append(el);
@@ -53,17 +54,17 @@ async function check(announce: boolean) {
   if (!info.supported) return void (announce && toast(UNSUPPORTED));
   if (info.status.state === 'ready') return void (announce && readyToast());
   try {
-    if (announce) toast('Güncellemeler denetleniyor…');
+    if (announce) toast(L('Güncellemeler denetleniyor…'));
     const status = await window.api.checkUpdate();
     // Hazır sürümün bildirimi durum olayıyla zaten gösterilir.
-    if (announce && status.state !== 'ready') toast(describe(status) || 'Denetlendi.', status.state === 'error' ? 'error' : 'info');
+    if (announce && status.state !== 'ready') toast(describe(status) || L('Denetlendi.'), status.state === 'error' ? 'error' : 'info');
   } catch (err) {
-    if (announce) toast(`Denetlenemedi: ${message(err)}`, 'error');
+    if (announce) toast(L`Denetlenemedi: ${message(err)}`, 'error');
   }
 }
 
 /** Palete ve kısayol ayarlarına eklenen komut. */
-export const updateCommands = [{ id: 'update-check', label: 'Güncellemeleri denetle', run: () => check(true) }];
+export const updateCommands = [{ id: 'update-check', label: L('Güncellemeleri denetle'), run: () => check(true) }];
 
 /** notify: "güncelleme hazır" bildirimi bu pencerede gösterilsin mi (ek pencerelerde hayır). */
 export function initUpdate(opts: { notify: boolean; beforeInstall?: () => unknown }) {
@@ -88,10 +89,10 @@ export function updateSection(): HTMLElement[] {
   const version = h('span', { className: 'value update-version' });
   const status = h('div', { className: 'desc update-status' });
   status.setAttribute('aria-live', 'polite');
-  const checkBtn = h('button', { className: 'update-check', onclick: () => void check(false) }, 'Güncellemeleri denetle');
-  const downloadBtn = h('button', { className: 'update-download', onclick: () => void window.api.downloadUpdate().catch(() => {}) }, 'İndir');
-  const installBtn = h('button', { className: 'update-install primary', onclick: () => void install() }, 'Yeniden başlat ve güncelle');
-  const auto = h('input', { type: 'checkbox', className: 'switch update-auto', ariaLabel: 'Güncellemeleri kendiliğinden indir' });
+  const checkBtn = h('button', { className: 'update-check', onclick: () => void check(false) }, L('Güncellemeleri denetle'));
+  const downloadBtn = h('button', { className: 'update-download', onclick: () => void window.api.downloadUpdate().catch(() => {}) }, L('İndir'));
+  const installBtn = h('button', { className: 'update-install primary', onclick: () => void install() }, L('Yeniden başlat ve güncelle'));
+  const auto = h('input', { type: 'checkbox', className: 'switch update-auto', ariaLabel: L('Güncellemeleri kendiliğinden indir') });
   auto.onchange = async () => {
     try {
       info = { ...(await window.api.setAutoUpdate(auto.checked)), status: info.status };
@@ -100,7 +101,7 @@ export function updateSection(): HTMLElement[] {
     }
     draw();
   };
-  const unsupported = h('div', { className: 'settings-note update-unsupported' }, UNSUPPORTED + ' Bu çalıştırmada denetim yapılmaz.');
+  const unsupported = h('div', { className: 'settings-note update-unsupported' }, UNSUPPORTED + ' ' + L('Bu çalıştırmada denetim yapılmaz.'));
   const row = (name: string, desc: Node | string | null, ...control: Node[]) =>
     h(
       'div',
@@ -120,7 +121,7 @@ export function updateSection(): HTMLElement[] {
     const s = info.status;
     version.textContent = info.version ? `Defter ${info.version}` : 'Defter';
     unsupported.hidden = info.supported;
-    status.textContent = info.supported ? describe(s) || 'Açılışta ve birkaç saatte bir kendiliğinden denetlenir.' : 'Bu çalıştırmada kullanılamaz.';
+    status.textContent = info.supported ? describe(s) || L('Açılışta ve birkaç saatte bir kendiliğinden denetlenir.') : L('Bu çalıştırmada kullanılamaz.');
     status.classList.toggle('bad', info.supported && s.state === 'error');
     checkBtn.disabled = !info.supported || s.state === 'checking' || s.state === 'downloading';
     checkBtn.hidden = s.state === 'ready';
@@ -134,16 +135,16 @@ export function updateSection(): HTMLElement[] {
   listeners.add(draw);
 
   return [
-    row('Sürüm', 'Bu bilgisayarda çalışan Defter sürümü.', version),
+    row(L('Sürüm'), L('Bu bilgisayarda çalışan Defter sürümü.'), version),
     unsupported,
-    row('Güncellemeler', status, checkBtn, downloadBtn, installBtn),
-    row('Güncellemeleri kendiliğinden indir', 'Yeni sürüm arka planda iner ve uygulama kapanırken kurulur. Kapalıysa yalnızca haber verilir.', auto),
+    row(L('Güncellemeler'), status, checkBtn, downloadBtn, installBtn),
+    row(L('Güncellemeleri kendiliğinden indir'), L('Yeni sürüm arka planda iner ve uygulama kapanırken kurulur. Kapalıysa yalnızca haber verilir.'), auto),
     h(
       'div',
       { className: 'settings-note' },
-      'Güncellemeler projenin herkese açık GitHub sürümlerinden alınır: ',
+      L('Güncellemeler projenin herkese açık GitHub sürümlerinden alınır: '),
       link,
-      '. Kurulum dosyası imzalı değildir; Windows SmartScreen ilk kurulumda uyarı gösterebilir.',
+      L('. Kurulum dosyası imzalı değildir; Windows SmartScreen ilk kurulumda uyarı gösterebilir.'),
     ),
   ];
 }

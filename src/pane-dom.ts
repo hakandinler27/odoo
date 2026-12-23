@@ -1,5 +1,6 @@
 // Bir bölmenin (yaprağın) iskeleti: sekme çubuğu, başlık (gezinme, not adı, görünüm düğmeleri) ve sahne
 // (editör + önizleme, boş ekran, bırakma katmanı). Davranışı main.ts bağlar.
+import { L } from './i18n';
 import { icon, logo } from './icons';
 import { h } from './ui';
 
@@ -13,27 +14,27 @@ const btn = (cls: string, name: string, title: string) => {
 
 export function buildPaneDom(id: string) {
   const tabsEl = h('div', { className: 'tabs-strip' });
-  const tabNew = btn('tab-new', 'plus', 'Yeni sekme (Ctrl+T)');
+  const tabNew = btn('tab-new', 'plus', L('Yeni sekme (Ctrl+T)'));
   const tabbar = h('div', { className: 'tabbar' }, tabsEl, tabNew, h('span', { className: 'spacer' }));
 
-  const navBack = btn('nav-back', 'arrow-left', 'Geri (Alt+←)');
-  const navFwd = btn('nav-fwd', 'arrow-right', 'İleri (Alt+→)');
+  const navBack = btn('nav-back', 'arrow-left', L('Geri (Alt+←)'));
+  const navFwd = btn('nav-fwd', 'arrow-right', L('İleri (Alt+→)'));
   const dirEl = h('span', { className: 'note-dir' });
-  const titleEl = h('span', { className: 'note-title', title: 'Yeniden adlandırmak için tıkla' });
+  const titleEl = h('span', { className: 'note-title', title: L('Yeniden adlandırmak için tıkla') });
   const stateEl = h('span', { className: 'save-state' });
   const crumbs = h('div', { className: 'crumbs' }, dirEl, titleEl, stateEl);
   const mode = (m: string, label: string, title: string) => h('button', { title, dataset: { mode: m } }, label);
   const modeBtns = h(
     'div',
     { className: 'mode-btns segmented' },
-    mode('live', 'Canlı', 'Canlı önizleme: yazarken işlenmiş görünüm (Ctrl+E ile değiştir)'),
-    mode('edit', 'Kaynak', 'Ham Markdown'),
-    mode('split', 'Bölünmüş', 'Editör ve önizleme yan yana'),
-    mode('preview', 'Oku', 'Yalnız okuma'),
+    mode('live', L('Canlı'), L('Canlı önizleme: yazarken işlenmiş görünüm (Ctrl+E ile değiştir)')),
+    mode('edit', L('Kaynak'), L('Ham Markdown')),
+    mode('split', L('Bölünmüş'), L('Editör ve önizleme yan yana')),
+    mode('preview', L('Oku'), L('Yalnız okuma')),
   );
-  const splitBtn = btn('pane-split', 'columns', 'Sağa böl: bu notu yeni bir bölmede aç');
-  const menuBtn = btn('pane-menu', 'more', 'Bölme menüsü');
-  const closeBtn = btn('pane-close', 'x', 'Bölmeyi kapat');
+  const splitBtn = btn('pane-split', 'columns', L('Sağa böl: bu notu yeni bir bölmede aç'));
+  const menuBtn = btn('pane-menu', 'more', L('Bölme menüsü'));
+  const closeBtn = btn('pane-close', 'x', L('Bölmeyi kapat'));
   const head = h('div', { className: 'pane-head' }, navBack, navFwd, crumbs, modeBtns, splitBtn, menuBtn, closeBtn);
 
   const editorEl = h('div', { className: 'editor' });
@@ -46,14 +47,14 @@ export function buildPaneDom(id: string) {
   const emptyActions = h(
     'div',
     { className: 'empty-actions' },
-    action('new', 'Yeni not', 'Ctrl', 'N'),
-    action('switch', 'Nota git', 'Ctrl', 'O'),
-    action('tab', 'Yeni sekme', 'Ctrl', 'T'),
-    action('palette', 'Komut paleti', 'Ctrl', 'P'),
-    action('daily', 'Bugünün notu', 'Ctrl', 'Shift', 'D'),
-    action('graph', 'Graf görünümü', 'Ctrl', 'Shift', 'G'),
+    action('new', L('Yeni not'), 'Ctrl', 'N'),
+    action('switch', L('Nota git'), 'Ctrl', 'O'),
+    action('tab', L('Yeni sekme'), 'Ctrl', 'T'),
+    action('palette', L('Komut paleti'), 'Ctrl', 'P'),
+    action('daily', L('Bugünün notu'), 'Ctrl', 'Shift', 'D'),
+    action('graph', L('Graf görünümü'), 'Ctrl', 'Shift', 'G'),
   );
-  const emptyEl = h('div', { className: 'empty' }, emptyLogo, h('h2', {}, 'Açık not yok'), emptyActions);
+  const emptyEl = h('div', { className: 'empty' }, emptyLogo, h('h2', {}, L('Açık not yok')), emptyActions);
   // Sekme sürüklenirken sahneyi örter: kenara bırakınca böler, ortaya bırakınca sekmeyi bu bölmeye taşır.
   const dropEl = h('div', { className: 'drop-zone' });
   const stage = h('div', { className: 'stage' }, workspace, emptyEl, dropEl);

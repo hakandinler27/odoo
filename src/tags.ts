@@ -1,4 +1,5 @@
 // Sol paneldeki etiket bölmesi ile sağ paneldeki "Bağlantısız anmalar" bölümü.
+import { L } from './i18n';
 import { fold, noteName } from '../shared/links.js';
 import { icon } from './icons';
 import './styles/tags-mentions.css';
@@ -68,7 +69,7 @@ function flatten(nodes: TagNode[], out: TagNode[] = []): TagNode[] {
 export function createTagPane(pane: HTMLElement, onPick: (tag: string) => void) {
   const open = new Set<string>(load<string[]>('tagsExpanded', []));
   let tree: TagNode[] = [];
-  const filter = h('input', { className: 'tag-filter', type: 'search', placeholder: 'Etiket süz…', spellcheck: false });
+  const filter = h('input', { className: 'tag-filter', type: 'search', placeholder: L('Etiket süz…'), spellcheck: false });
   const list = h('div', { id: 'tag-tree' });
   const total = h('div', { className: 'tag-total' });
   pane.replaceChildren(filter, list, total);
@@ -86,7 +87,7 @@ export function createTagPane(pane: HTMLElement, onPick: (tag: string) => void) 
     const caret = parent
       ? h('span', {
           className: 'caret',
-          title: isOpen ? 'Daralt' : 'Genişlet',
+          title: isOpen ? L('Daralt') : L('Genişlet'),
           onclick: (e: MouseEvent) => {
             e.stopPropagation();
             toggle(node);
@@ -99,7 +100,7 @@ export function createTagPane(pane: HTMLElement, onPick: (tag: string) => void) 
       'div',
       {
         className: 'tree-row tag-row ' + (parent ? 'dir' + (isOpen ? ' open' : '') : 'file'),
-        title: `#${node.full} — ${node.notes.size} not\nTıkla: bu etiketi taşıyan notları ara`,
+        title: L`#${node.full} — ${node.notes.size} not\nTıkla: bu etiketi taşıyan notları ara`,
         tabIndex: 0,
         dataset: { tag: fold(node.full) },
         onclick: () => onPick(node.full),
@@ -136,19 +137,19 @@ export function createTagPane(pane: HTMLElement, onPick: (tag: string) => void) 
   function draw(focus?: string) {
     const all = flatten(tree);
     filter.hidden = all.length === 0;
-    total.textContent = all.length ? `${all.length} etiket` : '';
+    total.textContent = all.length ? L`${all.length} etiket` : '';
     if (!all.length) {
       return list.replaceChildren(
         h(
           'div',
           { className: 'tag-empty' },
-          'Bu kasada henüz etiket yok.',
+          L('Bu kasada henüz etiket yok.'),
           h('br'),
-          'Bir notta ',
-          h('code', {}, '#etiket'),
-          ' yazınca burada görünür; ',
-          h('code', {}, '#proje/defter'),
-          ' gibi iç içe de olabilir.',
+          L('Bir notta '),
+          h('code', {}, L('#etiket')),
+          L(' yazınca burada görünür; '),
+          h('code', {}, L('#proje/defter')),
+          L(' gibi iç içe de olabilir.'),
         ),
       );
     }
@@ -159,7 +160,7 @@ export function createTagPane(pane: HTMLElement, onPick: (tag: string) => void) 
       list.replaceChildren(
         ...(hits.length
           ? hits.map((n) => row(n, true))
-          : [h('div', { className: 'tag-empty' }, `“${filter.value.trim()}” ile eşleşen etiket yok.`)]),
+          : [h('div', { className: 'tag-empty' }, L`“${filter.value.trim()}” ile eşleşen etiket yok.`)]),
       );
     } else {
       list.replaceChildren(...build(tree));
@@ -229,7 +230,7 @@ export function renderMentions(
     return list.replaceChildren();
   }
   count.textContent = items.length >= MAX_NOTES ? `${MAX_NOTES}+` : items.length ? String(items.length) : '';
-  if (!items.length) return list.replaceChildren(h('div', { className: 'none' }, 'Bağlantısız anma yok.'));
+  if (!items.length) return list.replaceChildren(h('div', { className: 'none' }, L('Bağlantısız anma yok.')));
   list.replaceChildren(
     ...items.map((m) =>
       h(
@@ -242,14 +243,14 @@ export function renderMentions(
             'button',
             {
               className: 'mention-link',
-              title: 'Bu anmayı bağlantıya çevir',
+              title: L('Bu anmayı bağlantıya çevir'),
               onclick: (e: MouseEvent) => {
                 e.stopPropagation();
                 btn.disabled = true;
                 void on.link(m.path, hit).finally(() => (btn.disabled = false));
               },
             },
-            'Bağla',
+            L('Bağla'),
           );
           return h(
             'div',
@@ -274,6 +275,6 @@ export function renderMentions(
     ),
   );
   if (items.length >= MAX_NOTES) {
-    list.append(h('div', { className: 'mention-more' }, `İlk ${MAX_NOTES} not gösteriliyor.`));
+    list.append(h('div', { className: 'mention-more' }, L`İlk ${MAX_NOTES} not gösteriliyor.`));
   }
 }

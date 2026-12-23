@@ -1,5 +1,6 @@
 // Yer imleri: sol paneldeki "Yer imleri" bölmesi, not başlığındaki yıldız ve arama bölmesindeki düğme.
 // Liste kasanın içinde, `.defter/bookmarks.json` dosyasında durur; saf işlemler shared/bookmarks.js içindedir.
+import { L } from './i18n';
 import {
   addBookmark,
   bookmarkTitle,
@@ -77,7 +78,7 @@ export function vaultData<T>(name: DataFile, normalize: (raw: unknown) => T[], c
         (err) => {
           if (mine !== gen) return;
           failed = true;
-          toast(`${name} okunamadı: ${message(err)}`, 'error');
+          toast(L`${name} okunamadı: ${message(err)}`, 'error');
         },
       );
       return ready;
@@ -85,7 +86,7 @@ export function vaultData<T>(name: DataFile, normalize: (raw: unknown) => T[], c
     /** fn yeni listeyi döndürür; aynı diziyi döndürürse hiçbir şey yazılmaz. */
     async update(fn: (items: T[]) => T[]): Promise<boolean> {
       await ready;
-      if (failed) return toast(`${name} okunamadığı için değişiklik kaydedilmedi.`, 'error'), false;
+      if (failed) return toast(L`${name} okunamadığı için değişiklik kaydedilmedi.`, 'error'), false;
       const next = fn(items);
       if (next === items) return false;
       items = next;
@@ -93,7 +94,7 @@ export function vaultData<T>(name: DataFile, normalize: (raw: unknown) => T[], c
       const mine = gen;
       writing = writing
         .then(() => (mine === gen ? window.api.writeData(name, { version: 1, items: next }) : undefined))
-        .catch((err) => toast(`${name} kaydedilemedi: ${message(err)}`, 'error'));
+        .catch((err) => toast(L`${name} kaydedilemedi: ${message(err)}`, 'error'));
       return true;
     },
   };
@@ -113,7 +114,7 @@ function glyph(name: keyof typeof ICONS, size = 15) {
   svg.innerHTML = ICONS[name];
   return svg;
 }
-const KIND_LABEL: Record<BookmarkKind, string> = { note: 'Not', heading: 'Başlık', folder: 'Klasör', search: 'Arama', canvas: 'Canvas' };
+const KIND_LABEL: Record<BookmarkKind, string> = { note: L('Not'), heading: L('Başlık@@bölüm'), folder: L('Klasör'), search: L('Arama'), canvas: L('Canvas') };
 const DRAG_TYPE = 'application/x-defter-bookmark';
 
 export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
@@ -126,7 +127,7 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
   async function add(probe: Probe) {
     const before = data.get().length;
     await data.update((list) => addBookmark(list, probe).list as Bookmark[]);
-    toast(data.get().length > before ? `Yer imlerine eklendi: ${defaultTitle(probe)}` : 'Zaten yer imlerinde.');
+    toast(data.get().length > before ? L`Yer imlerine eklendi: ${defaultTitle(probe)}` : L('Zaten yer imlerinde.'));
   }
   const remove = (id: string) => data.update((list) => removeBookmark(list, id) as Bookmark[]);
   async function toggle(probe: Probe) {
@@ -135,7 +136,7 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
     else await add(probe);
   }
   async function rename(b: Bookmark) {
-    const next = await promptText('Yer iminin adı', title(b));
+    const next = await promptText(L('Yer iminin adı'), title(b));
     if (next != null) await data.update((list) => renameBookmark(list, b.id, next) as Bookmark[]);
   }
 
@@ -155,7 +156,7 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
   const missing = (b: Bookmark) => isMissing(b, existsIn(host.snapshot())) as boolean;
 
   function open(b: Bookmark, inNewTab = false) {
-    if (missing(b)) return toast(`Hedef artık yok: ${describe(b)}`, 'error');
+    if (missing(b)) return toast(L`Hedef artık yok: ${describe(b)}`, 'error');
     host.open(b, inNewTab);
   }
 
@@ -163,15 +164,15 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
 
   const toggleCurrent = () => {
     const path = host.currentPath();
-    return path ? toggle(fileProbe(path)) : toast('Önce bir not aç.');
+    return path ? toggle(fileProbe(path)) : toast(L('Önce bir not aç.'));
   };
   async function addHeading() {
     const note = host.activeNote();
-    if (!note) return toast('Önce bir not aç.');
+    if (!note) return toast(L('Önce bir not aç.'));
     const headings = parseHeadings(note.text) as { text: string; level: number }[];
-    if (!headings.length) return toast('Bu notta başlık yok.');
+    if (!headings.length) return toast(L('Bu notta başlık yok.'));
     const res = await quickPick(
-      'Yer imi eklenecek başlık…',
+      L('Yer imi eklenecek başlık…'),
       headings.map((hd) => ({ label: hd.text, detail: 'H' + hd.level, value: hd.text })),
       { create: false },
     );
@@ -179,14 +180,14 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
   }
   async function addBlock() {
     const note = host.activeNote();
-    if (!note) return toast('Önce bir not aç.');
+    if (!note) return toast(L('Önce bir not aç.'));
     const id = note.blockId();
-    if (!id) return toast('İmleci bir paragrafa ya da liste öğesine koy.');
+    if (!id) return toast(L('İmleci bir paragrafa ya da liste öğesine koy.'));
     await add({ kind: 'heading', path: note.path, sub: '^' + id });
   }
   const addSearch = () => {
     const query = host.searchQuery();
-    return query ? add({ kind: 'search', query }) : toast('Önce bir arama yaz.');
+    return query ? add({ kind: 'search', query }) : toast(L('Önce bir arama yaz.'));
   };
 
   // ---------- Not başlığındaki yıldız ve arama bölmesindeki düğme ----------
@@ -194,7 +195,7 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
   const star = h('button', { id: 'bookmark-btn', className: 'icon-btn', onclick: () => void toggleCurrent() });
   star.append(glyph('star', 16)); // Etkin bölmenin başlığına main.ts yerleştirir (host.star).
 
-  const searchBtn = h('button', { id: 'search-bookmark', onclick: () => void addSearch() }, 'Bu aramayı yer imlerine ekle');
+  const searchBtn = h('button', { id: 'search-bookmark', onclick: () => void addSearch() }, L('Bu aramayı yer imlerine ekle'));
   searchBtn.prepend(glyph('star', 13));
   document.getElementById('search-results')?.before(searchBtn);
 
@@ -204,18 +205,18 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
   const addBtn = h('button', {
     id: 'bookmark-add',
     className: 'icon-btn',
-    title: 'Yer imi ekle',
+    title: L('Yer imi ekle'),
     onclick: (e: MouseEvent) =>
       contextMenu(e, [
-        { label: 'Etkin notu ekle / kaldır', run: () => void toggleCurrent() },
-        { label: 'Etkin nottan başlık ekle…', run: () => void addHeading() },
-        { label: 'İmleçteki bloğu ekle', run: () => void addBlock() },
-        { label: 'Geçerli aramayı ekle', run: () => void addSearch() },
+        { label: L('Etkin notu ekle / kaldır'), run: () => void toggleCurrent() },
+        { label: L('Etkin nottan başlık ekle…'), run: () => void addHeading() },
+        { label: L('İmleçteki bloğu ekle'), run: () => void addBlock() },
+        { label: L('Geçerli aramayı ekle'), run: () => void addSearch() },
       ]),
   });
   addBtn.append(icon('plus', 15));
   const list = h('div', { id: 'bookmark-list' });
-  pane.replaceChildren(h('div', { className: 'bm-head' }, h('span', {}, 'Yer imleri'), count, addBtn), list);
+  pane.replaceChildren(h('div', { className: 'bm-head' }, h('span', {}, L('Yer imleri')), count, addBtn), list);
   if (host.footer) pane.append(host.footer);
 
   let dragId: string | null = null;
@@ -238,7 +239,7 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
   });
 
   function row(b: Bookmark, gone: boolean, current: string | null) {
-    const x = h('button', { className: 'bm-remove', title: 'Yer imini kaldır' });
+    const x = h('button', { className: 'bm-remove', title: L('Yer imini kaldır') });
     x.append(icon('x', 12));
     x.onclick = (e) => {
       e.stopPropagation();
@@ -251,18 +252,18 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
       {
         className:
           'tree-row bm-row' + (gone ? ' missing' : '') + (!b.sub && b.path != null && b.path === current ? ' active' : ''),
-        title: `${KIND_LABEL[b.kind]}: ${describe(b)}${gone ? '\nHedef artık yok' : ''}`,
+        title: `${KIND_LABEL[b.kind]}: ${describe(b)}${gone ? `\n${L('Hedef artık yok')}` : ''}`,
         dataset: { id: b.id, kind: b.kind },
         draggable: true,
         onclick: (e: MouseEvent) => open(b, e.ctrlKey || e.metaKey),
         onauxclick: (e: MouseEvent) => e.button === 1 && open(b, true),
         oncontextmenu: (e: MouseEvent) =>
           contextMenu(e, [
-            { label: 'Aç', run: () => open(b) },
-            ...(b.kind === 'folder' || b.kind === 'search' ? [] : [{ label: 'Yeni sekmede aç', run: () => open(b, true) }]),
+            { label: L('Aç'), run: () => open(b) },
+            ...(b.kind === 'folder' || b.kind === 'search' ? [] : [{ label: L('Yeni sekmede aç'), run: () => open(b, true) }]),
             null,
-            { label: 'Yeniden adlandır', run: () => void rename(b) },
-            { label: 'Yer imini kaldır', danger: true, run: () => void remove(b.id) },
+            { label: L('Yeniden adlandır'), run: () => void rename(b) },
+            { label: L('Yer imini kaldır'), danger: true, run: () => void remove(b.id) },
           ]),
       },
       mark,
@@ -315,23 +316,23 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
             h(
               'div',
               { className: 'tree-empty bm-empty' },
-              'Henüz yer imi yok. Not başlığındaki yıldızla ya da dosya ağacındaki sağ tık menüsüyle ekleyebilirsin.',
+              L('Henüz yer imi yok. Not başlığındaki yıldızla ya da dosya ağacındaki sağ tık menüsüyle ekleyebilirsin.'),
             ),
           ]),
     );
     const on = !!current && !!find(fileProbe(current));
     star.classList.toggle('on', on);
     star.disabled = !current;
-    star.title = on ? 'Yer imini kaldır' : 'Bu notu yer imlerine ekle';
+    star.title = on ? L('Yer imini kaldır') : L('Bu notu yer imlerine ekle');
     star.setAttribute('aria-pressed', String(on));
   }
   render();
 
   async function pick() {
     const items = data.get();
-    if (!items.length) return toast('Henüz yer imi yok.');
+    if (!items.length) return toast(L('Henüz yer imi yok.'));
     const res = await quickPick(
-      'Yer imine git…',
+      L('Yer imine git…'),
       items.map((b) => ({ label: title(b), detail: KIND_LABEL[b.kind], value: b.id })),
       { create: false },
     );
@@ -351,12 +352,12 @@ export function createBookmarks(pane: HTMLElement, host: BookmarksHost) {
     hasEntry: (n: TreeNode) => !!find(n.type === 'dir' ? { kind: 'folder', path: n.path } : fileProbe(n.path)),
     toggleEntry: (n: TreeNode) => toggle(n.type === 'dir' ? { kind: 'folder', path: n.path } : fileProbe(n.path)),
     commands: [
-      { id: 'bookmarks', label: 'Yer imlerini göster', run: () => host.show() },
-      { id: 'bookmark-open', label: 'Yer imine git…', run: pick },
-      { id: 'bookmark-toggle', label: 'Yer imi: bu notu ekle / kaldır', run: toggleCurrent },
-      { id: 'bookmark-heading', label: 'Yer imi: bu nottan başlık ekle…', run: addHeading },
-      { id: 'bookmark-block', label: 'Yer imi: imleçteki bloğu ekle', run: addBlock },
-      { id: 'bookmark-search', label: 'Yer imi: geçerli aramayı ekle', run: addSearch },
+      { id: 'bookmarks', label: L('Yer imlerini göster'), run: () => host.show() },
+      { id: 'bookmark-open', label: L('Yer imine git…'), run: pick },
+      { id: 'bookmark-toggle', label: L('Yer imi: bu notu ekle / kaldır'), run: toggleCurrent },
+      { id: 'bookmark-heading', label: L('Yer imi: bu nottan başlık ekle…'), run: addHeading },
+      { id: 'bookmark-block', label: L('Yer imi: imleçteki bloğu ekle'), run: addBlock },
+      { id: 'bookmark-search', label: L('Yer imi: geçerli aramayı ekle'), run: addSearch },
     ],
   };
 }

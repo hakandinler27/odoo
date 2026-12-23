@@ -1,5 +1,6 @@
 // Kasa genelinde bul ve değiştir: Ara sekmesindeki "Değiştir" satırı ve onay penceresi.
 // Eşleştirme kuralları shared/replace.js içindedir; dosyalara yalnız ana süreç yazar.
+import { L } from './i18n';
 import { dirname, noteName } from '../shared/links.js';
 import { replaceTarget } from '../shared/replace.js';
 import './styles/export-replace.css';
@@ -30,7 +31,7 @@ function marked(text: string, marks: [number, number][], tag: 'del' | 'ins'): No
   return out;
 }
 
-const counts = (matches: number, notes: number) => `${matches} eşleşme · ${notes} not`;
+const counts = (matches: number, notes: number) => L`${matches} eşleşme · ${notes} not`;
 
 /** Önizlemeyi gösterir; onaylanırsa seçili not yollarını döndürür. */
 function confirmReplace(notes: ReplaceNote[], shown: string, replacement: string, flags: string[]): Promise<string[] | null> {
@@ -48,10 +49,10 @@ function confirmReplace(notes: ReplaceNote[], shown: string, replacement: string
           total.textContent =
             chosen.length === notes.length
               ? counts(matches, chosen.length)
-              : `${counts(matches, chosen.length)} seçili (toplam ${notes.length} not)`;
-          ok.textContent = matches ? `${matches} eşleşmeyi değiştir` : 'Değiştir';
+              : L`${counts(matches, chosen.length)} seçili (toplam ${notes.length} not)`;
+          ok.textContent = matches ? L`${matches} eşleşmeyi değiştir` : L('Değiştir');
           ok.disabled = !matches;
-          toggleAll.textContent = chosen.length === notes.length ? 'Hiçbirini seçme' : 'Tümünü seç';
+          toggleAll.textContent = chosen.length === notes.length ? L('Hiçbirini seçme') : L('Tümünü seç');
           for (const [path, { row, box }] of rows) {
             box.checked = picked.has(path);
             row.classList.toggle('off', !box.checked);
@@ -107,7 +108,7 @@ function confirmReplace(notes: ReplaceNote[], shown: string, replacement: string
                   ),
                 ),
               ),
-              n.lineCount > n.lines.length && h('div', { className: 'replace-more' }, `+${n.lineCount - n.lines.length} satır daha`),
+              n.lineCount > n.lines.length && h('div', { className: 'replace-more' }, L`+${n.lineCount - n.lines.length} satır daha`),
             );
             rows.set(n.path, { row, box });
             return row;
@@ -118,19 +119,19 @@ function confirmReplace(notes: ReplaceNote[], shown: string, replacement: string
         return h(
           'div',
           { className: 'modal replace-dialog' },
-          h('h4', {}, 'Tümünü değiştir'),
+          h('h4', {}, L('Tümünü değiştir')),
           h(
             'div',
             { className: 'replace-summary' },
             h('del', {}, shown),
             h('span', { className: 'arrow' }, '→'),
-            replacement ? h('ins', {}, replacement) : h('span', { className: 'empty' }, 'silinecek'),
+            replacement ? h('ins', {}, replacement) : h('span', { className: 'empty' }, L('silinecek')),
             ...flags.map((f) => h('span', { className: 'chip' }, f)),
           ),
           h('div', { className: 'replace-bar' }, total, notes.length > 1 && toggleAll),
           list,
-          h('div', { className: 'replace-warn' }, 'Değişiklikler doğrudan dosyalara yazılır ve buradan geri alınamaz.'),
-          h('div', { className: 'actions' }, h('button', { onclick: () => done(null) }, 'Vazgeç'), ok),
+          h('div', { className: 'replace-warn' }, L('Değişiklikler doğrudan dosyalara yazılır ve buradan geri alınamaz.')),
+          h('div', { className: 'actions' }, h('button', { onclick: () => done(null) }, L('Vazgeç')), ok),
         );
       },
       () => resolve(null),
@@ -163,7 +164,7 @@ export function initReplace(deps: Deps) {
     if (plan.reason) return setHint(plan.reason, true);
     const matches = plan.notes.reduce((sum, n) => sum + n.count, 0);
     button.disabled = busy || !matches;
-    setHint(matches ? counts(matches, plan.notes.length) : 'Eşleşme yok.', !matches);
+    setHint(matches ? counts(matches, plan.notes.length) : L('Eşleşme yok.'), !matches);
   }, 180);
 
   /** Sorgu, seçenekler ya da kasa değişince düğmeyi ve açıklamayı günceller. */
@@ -172,7 +173,7 @@ export function initReplace(deps: Deps) {
     const id = ++seq;
     const query = search.value.trim();
     const target = replaceTarget(query);
-    input.placeholder = target.clause?.kind === 'regex' ? 'Yerine… ($1, $2 ile gruplar)' : 'Yerine yazılacak metin…';
+    input.placeholder = target.clause?.kind === 'regex' ? L('Yerine… ($1, $2 ile gruplar)') : L('Yerine yazılacak metin…');
     if (!target.clause) {
       button.disabled = true;
       return setHint(target.reason, true);
@@ -194,23 +195,23 @@ export function initReplace(deps: Deps) {
       await deps.save(); // Önizleme, açık notların son hâlini görsün.
       const plan = await api.replacePreview(query, replacement, sensitive);
       if (plan.reason) return toast(plan.reason, 'error');
-      if (!plan.notes.length) return toast('Değiştirilecek eşleşme yok.');
+      if (!plan.notes.length) return toast(L('Değiştirilecek eşleşme yok.'));
       const isRegex = target.clause.kind === 'regex';
       const shown = isRegex ? `/${target.clause.value}/` : (target.clause.raw ?? target.clause.value);
-      const flags = [isRegex ? 'düzenli ifade' : '', sensitive ? 'büyük/küçük harfe duyarlı' : ''].filter(Boolean);
+      const flags = [isRegex ? L('düzenli ifade') : '', sensitive ? L('büyük/küçük harfe duyarlı') : ''].filter(Boolean);
       const paths = await confirmReplace(plan.notes, shown, replacement, flags);
       if (!paths?.length) return;
       await deps.save();
       const res = await api.replaceApply(query, replacement, sensitive, paths);
       if (res.reason) toast(res.reason, 'error');
-      else if (res.matches) toast(`${res.matches} eşleşme ${res.notes} notta değiştirildi.`);
-      else toast('Hiçbir şey değişmedi; notlar bu arada değişmiş olabilir.');
+      else if (res.matches) toast(L`${res.matches} eşleşme ${res.notes} notta değiştirildi.`);
+      else toast(L('Hiçbir şey değişmedi; notlar bu arada değişmiş olabilir.'));
       if (res.failed.length) {
-        toast(`${res.failed.length} not yazılamadı: ${res.failed.map((f) => noteName(f.path)).slice(0, 3).join(', ')}`, 'error');
+        toast(L`${res.failed.length} not yazılamadı: ${res.failed.map((f) => noteName(f.path)).slice(0, 3).join(', ')}`, 'error');
       }
       await deps.done(res.changed);
     } catch (err) {
-      toast(`Değiştirilemedi: ${message(err)}`, 'error');
+      toast(L`Değiştirilemedi: ${message(err)}`, 'error');
     } finally {
       busy = false;
       sync();

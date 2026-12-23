@@ -3,6 +3,7 @@
 //
 // Bileşimin standart yazımı "Ctrl+Alt+Shift+Tuş" sırasındadır; Cmd (Meta) Ctrl sayılır.
 // Tuş adı tek karakterse büyük harfle, değilse KeyboardEvent.key adıyla yazılır (Tab, ArrowLeft, F5…).
+import { L } from './i18n.js';
 
 /**
  * @typedef {{ key: string, code?: string, ctrlKey?: boolean, metaKey?: boolean, altKey?: boolean, shiftKey?: boolean, getModifierState?: (name: string) => boolean }} KeyLike
@@ -47,7 +48,7 @@ const KEY_NAMES = {
 };
 
 /** @type {Record<string, string>} */
-const DISPLAY = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Plus: '+', Space: 'Boşluk' };
+const DISPLAY = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Plus: '+', Space: L('Boşluk') };
 
 /** @param {string} key */
 function keyName(key) {
@@ -125,61 +126,61 @@ function splitCombo(combo) {
 
 /** Değiştirilemeyen kısayollar: pano ve geri alma her yerde aynı kalmalı. @type {Record<string, string>} */
 export const RESERVED_KEYS = {
-  'Ctrl+C': 'Kopyala',
-  'Ctrl+X': 'Kes',
-  'Ctrl+V': 'Yapıştır',
-  'Ctrl+Shift+V': 'Düz metin olarak yapıştır',
-  'Ctrl+A': 'Tümünü seç',
-  'Ctrl+Z': 'Geri al',
-  'Ctrl+Y': 'Yinele',
-  'Ctrl+Shift+Z': 'Yinele',
+  'Ctrl+C': L('Kopyala'),
+  'Ctrl+X': L('Kes'),
+  'Ctrl+V': L('Yapıştır'),
+  'Ctrl+Shift+V': L('Düz metin olarak yapıştır'),
+  'Ctrl+A': L('Tümünü seç'),
+  'Ctrl+Z': L('Geri al'),
+  'Ctrl+Y': L('Yinele@@geri al'),
+  'Ctrl+Shift+Z': L('Yinele@@geri al'),
 };
 
 /** Editörün ve uygulama menüsünün kendi kısayolları: atanabilir ama o işlev kısayolsuz kalır. @type {Record<string, string>} */
 export const EDITOR_KEYS = {
-  'Ctrl+F': 'Notta bul',
-  'Ctrl+G': 'Sonraki eşleşme',
-  'Ctrl+Shift+G': 'Önceki eşleşme',
-  'Ctrl+Alt+G': 'Satıra git',
-  'Ctrl+D': 'Sonraki eşleşmeyi seç',
-  'Ctrl+Shift+L': 'Tüm eşleşmeleri seç',
-  'Ctrl+Enter': 'Bağlantıyı aç / alta satır ekle',
-  'Ctrl+Shift+Enter': 'Üste satır ekle',
-  'Ctrl+Space': 'Tamamlama önerileri',
-  'Ctrl+/': 'Yorum satırı',
-  'Ctrl+[': 'Girintiyi azalt',
-  'Ctrl+]': 'Girintiyi artır',
-  'Ctrl+I': 'Üst öğeyi seç',
-  'Ctrl+U': 'Seçimi geri al',
-  'Ctrl+Shift+K': 'Satırı sil',
-  'Ctrl+Shift+\\': 'Eşleşen ayraca git',
-  'Alt+ArrowUp': 'Satırı / liste öğesini yukarı taşı',
-  'Alt+ArrowDown': 'Satırı / liste öğesini aşağı taşı',
-  'Alt+Shift+ArrowUp': 'Satırı yukarı kopyala',
-  'Alt+Shift+ArrowDown': 'Satırı aşağı kopyala',
-  'Alt+Shift+ArrowLeft': 'Seçimi sola genişlet',
-  'Alt+Shift+ArrowRight': 'Seçimi sağa genişlet',
-  'Ctrl+ArrowLeft': 'Önceki kelime',
-  'Ctrl+ArrowRight': 'Sonraki kelime',
-  'Ctrl+Shift+ArrowLeft': 'Önceki kelimeye kadar seç',
-  'Ctrl+Shift+ArrowRight': 'Sonraki kelimeye kadar seç',
-  'Ctrl+Home': 'Notun başı',
-  'Ctrl+End': 'Notun sonu',
-  'Ctrl+Shift+Home': 'Notun başına kadar seç',
-  'Ctrl+Shift+End': 'Notun sonuna kadar seç',
-  'Ctrl+Backspace': 'Önceki kelimeyi sil',
-  'Ctrl+Delete': 'Sonraki kelimeyi sil',
-  'Ctrl+R': 'Pencereyi yeniden yükle',
-  'Ctrl+Shift+I': 'Geliştirici araçları',
-  'Ctrl+0': 'Yakınlaştırmayı sıfırla',
-  'Ctrl+Plus': 'Yakınlaştır',
-  'Ctrl+=': 'Yakınlaştır',
-  'Ctrl+-': 'Uzaklaştır',
-  'Ctrl+M': 'Pencereyi küçült',
-  'Ctrl+Q': 'Uygulamadan çık',
-  F11: 'Tam ekran',
-  F3: 'Sonraki eşleşme',
-  'Shift+F3': 'Önceki eşleşme',
+  'Ctrl+F': L('Notta bul'),
+  'Ctrl+G': L('Sonraki eşleşme'),
+  'Ctrl+Shift+G': L('Önceki eşleşme'),
+  'Ctrl+Alt+G': L('Satıra git'),
+  'Ctrl+D': L('Sonraki eşleşmeyi seç'),
+  'Ctrl+Shift+L': L('Tüm eşleşmeleri seç'),
+  'Ctrl+Enter': L('Bağlantıyı aç / alta satır ekle'),
+  'Ctrl+Shift+Enter': L('Üste satır ekle'),
+  'Ctrl+Space': L('Tamamlama önerileri'),
+  'Ctrl+/': L('Yorum satırı'),
+  'Ctrl+[': L('Girintiyi azalt'),
+  'Ctrl+]': L('Girintiyi artır'),
+  'Ctrl+I': L('Üst öğeyi seç'),
+  'Ctrl+U': L('Seçimi geri al'),
+  'Ctrl+Shift+K': L('Satırı sil'),
+  'Ctrl+Shift+\\': L('Eşleşen ayraca git'),
+  'Alt+ArrowUp': L('Satırı / liste öğesini yukarı taşı'),
+  'Alt+ArrowDown': L('Satırı / liste öğesini aşağı taşı'),
+  'Alt+Shift+ArrowUp': L('Satırı yukarı kopyala'),
+  'Alt+Shift+ArrowDown': L('Satırı aşağı kopyala'),
+  'Alt+Shift+ArrowLeft': L('Seçimi sola genişlet'),
+  'Alt+Shift+ArrowRight': L('Seçimi sağa genişlet'),
+  'Ctrl+ArrowLeft': L('Önceki kelime'),
+  'Ctrl+ArrowRight': L('Sonraki kelime'),
+  'Ctrl+Shift+ArrowLeft': L('Önceki kelimeye kadar seç'),
+  'Ctrl+Shift+ArrowRight': L('Sonraki kelimeye kadar seç'),
+  'Ctrl+Home': L('Notun başı'),
+  'Ctrl+End': L('Notun sonu'),
+  'Ctrl+Shift+Home': L('Notun başına kadar seç'),
+  'Ctrl+Shift+End': L('Notun sonuna kadar seç'),
+  'Ctrl+Backspace': L('Önceki kelimeyi sil'),
+  'Ctrl+Delete': L('Sonraki kelimeyi sil'),
+  'Ctrl+R': L('Pencereyi yeniden yükle'),
+  'Ctrl+Shift+I': L('Geliştirici araçları'),
+  'Ctrl+0': L('Yakınlaştırmayı sıfırla'),
+  'Ctrl+Plus': L('Yakınlaştır'),
+  'Ctrl+=': L('Yakınlaştır'),
+  'Ctrl+-': L('Uzaklaştır'),
+  'Ctrl+M': L('Pencereyi küçült'),
+  'Ctrl+Q': L('Uygulamadan çık'),
+  F11: L('Tam ekran'),
+  F3: L('Sonraki eşleşme'),
+  'Shift+F3': L('Önceki eşleşme'),
 };
 
 /**

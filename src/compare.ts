@@ -1,4 +1,5 @@
 // İki notu yan yana, farkları vurgulayarak karşılaştırma penceresi.
+import { L } from './i18n';
 import './styles/compare.css';
 import { diffTexts } from '../shared/diff.js';
 import { h, openModal, quickPick, toast } from './ui';
@@ -38,10 +39,10 @@ function fillText(cell: HTMLElement, text: string | null, marks?: [number, numbe
 
 /** left verilmezse önce o, sonra karşılaştırılacak not sorulur. */
 export async function compareNotes(host: CompareHost, left?: string | null, right?: string | null) {
-  if (host.notes().length < 2) return toast('Karşılaştırmak için en az iki not gerekir.');
-  left ??= await pick(host, 'Karşılaştırılacak ilk not…');
+  if (host.notes().length < 2) return toast(L('Karşılaştırmak için en az iki not gerekir.'));
+  left ??= await pick(host, L('Karşılaştırılacak ilk not…'));
   if (!left) return;
-  right ??= await pick(host, `“${nameOf(left)}” şununla karşılaştırılsın…`, left);
+  right ??= await pick(host, L`“${nameOf(left)}” şununla karşılaştırılsın…`, left);
   if (!right) return;
   let a: string = left;
   let b: string = right;
@@ -52,8 +53,8 @@ export async function compareNotes(host: CompareHost, left?: string | null, righ
       const head = h('div', { className: 'cmp-head' });
       const summary = h('div', { className: 'cmp-summary' });
       const body = h('div', { className: 'cmp-body', tabIndex: 0 });
-      const prev = h('button', { className: 'cmp-prev', title: 'Önceki fark (Shift+F7)' }, '↑ Önceki');
-      const next = h('button', { className: 'cmp-next', title: 'Sonraki fark (F7)' }, '↓ Sonraki');
+      const prev = h('button', { className: 'cmp-prev', title: L('Önceki fark (Shift+F7)') }, L('↑ Önceki'));
+      const next = h('button', { className: 'cmp-next', title: L('Sonraki fark (F7)') }, L('↓ Sonraki'));
       const only = h('input', { type: 'checkbox' });
       let blocks: HTMLElement[] = [];
       let at = -1;
@@ -82,29 +83,29 @@ export async function compareNotes(host: CompareHost, left?: string | null, righ
             'button',
             {
               className: 'cmp-change',
-              title: 'Başka bir not seç',
+              title: L('Başka bir not seç'),
               onclick: async () => {
                 const other = which === 'left' ? b : a;
-                const chosen = await pick(host, 'Not seç…', other);
+                const chosen = await pick(host, L('Not seç…'), other);
                 if (!chosen) return;
                 if (which === 'left') a = chosen;
                 else b = chosen;
                 void draw();
               },
             },
-            'değiştir',
+            L('değiştir'),
           ),
           h(
             'button',
             {
               className: 'cmp-open',
-              title: 'Notu aç (Ctrl: yeni sekme)',
+              title: L('Notu aç (Ctrl: yeni sekme)'),
               onclick: (e: MouseEvent) => {
                 close();
                 host.open(path, e.ctrlKey || e.metaKey);
               },
             },
-            'aç',
+            L('aç'),
           ),
         );
 
@@ -115,7 +116,7 @@ export async function compareNotes(host: CompareHost, left?: string | null, righ
             'button',
             {
               className: 'cmp-swap',
-              title: 'Yer değiştir',
+              title: L('Yer değiştir'),
               onclick: () => {
                 [a, b] = [b, a];
                 void draw();
@@ -129,17 +130,17 @@ export async function compareNotes(host: CompareHost, left?: string | null, righ
         try {
           texts = await Promise.all([host.read(a), host.read(b)]);
         } catch (err) {
-          body.replaceChildren(h('div', { className: 'cmp-empty' }, `Not okunamadı: ${err instanceof Error ? err.message : String(err)}`));
+          body.replaceChildren(h('div', { className: 'cmp-empty' }, L`Not okunamadı: ${err instanceof Error ? err.message : String(err)}`));
           return;
         }
         const d = diffTexts(texts[0], texts[1]);
         summary.replaceChildren(
           ...(d.identical
-            ? [h('span', { className: 'cmp-same' }, 'İki not aynı.')]
+            ? [h('span', { className: 'cmp-same' }, L('İki not aynı.'))]
             : [
-                h('span', { className: 'cmp-count add', title: 'Yalnız sağdaki notta olan satırlar' }, `+${d.added}`),
-                h('span', { className: 'cmp-count del', title: 'Yalnız soldaki notta olan satırlar' }, `−${d.removed}`),
-                h('span', { className: 'cmp-count change', title: 'Değişen satırlar' }, `~${d.changed}`),
+                h('span', { className: 'cmp-count add', title: L('Yalnız sağdaki notta olan satırlar') }, `+${d.added}`),
+                h('span', { className: 'cmp-count del', title: L('Yalnız soldaki notta olan satırlar') }, `−${d.removed}`),
+                h('span', { className: 'cmp-count change', title: L('Değişen satırlar') }, `~${d.changed}`),
               ]),
         );
         prev.disabled = next.disabled = d.identical;
@@ -161,7 +162,7 @@ export async function compareNotes(host: CompareHost, left?: string | null, righ
         let skipped = 0;
         let inBlock = false;
         const flush = () => {
-          if (skipped) frag.append(h('div', { className: 'cmp-gap' }, `${skipped} aynı satır`));
+          if (skipped) frag.append(h('div', { className: 'cmp-gap' }, L`${skipped} aynı satır`));
           skipped = 0;
         };
         d.rows.forEach((r, i) => {
@@ -184,7 +185,7 @@ export async function compareNotes(host: CompareHost, left?: string | null, righ
           frag.append(row);
         });
         flush();
-        if (d.identical && onlyDiff) frag.append(h('div', { className: 'cmp-empty' }, 'Fark yok.'));
+        if (d.identical && onlyDiff) frag.append(h('div', { className: 'cmp-empty' }, L('Fark yok.')));
         body.replaceChildren(frag);
         body.scrollTop = 0;
       }
@@ -193,9 +194,9 @@ export async function compareNotes(host: CompareHost, left?: string | null, righ
         'div',
         { className: 'modal compare' },
         head,
-        h('div', { className: 'cmp-tools' }, summary, h('span', { className: 'cmp-grow' }), h('label', { className: 'cmp-only' }, only, 'Yalnız farklar'), prev, next),
+        h('div', { className: 'cmp-tools' }, summary, h('span', { className: 'cmp-grow' }), h('label', { className: 'cmp-only' }, only, L('Yalnız farklar')), prev, next),
         body,
-        h('div', { className: 'actions' }, h('button', { onclick: close }, 'Kapat')),
+        h('div', { className: 'actions' }, h('button', { onclick: close }, L('Kapat'))),
       );
       box.addEventListener('keydown', (e) => {
         if (e.key !== 'F7') return;

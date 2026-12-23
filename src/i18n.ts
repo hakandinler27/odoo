@@ -1,6 +1,7 @@
 // Arayüz dilini sayfaya uygular: index.html'deki durağan metinleri çevirir, dil değiştirmeyi yürütür.
 // main.ts'nin ilk içe aktarımıdır; böylece öteki modüller sayfayı çevrilmiş bulur.
 import { L, lang, LANG_KEY, validLang } from '../shared/i18n.js';
+import { en } from '../shared/i18n/en.js';
 
 export { L, lang, LANGUAGES, locale } from '../shared/i18n.js';
 
@@ -14,6 +15,14 @@ function translateDom(root: HTMLElement) {
     if (text) n.nodeValue = before + L(text.replace(/\s+/g, ' ')) + after;
   }
   for (const attr of ATTRS) for (const el of root.querySelectorAll(`[${attr}]`)) el.setAttribute(attr, L(el.getAttribute(attr)!));
+}
+
+let sources: Map<string, string> | null = null;
+/** Çevrilmiş metnin Türkçesi (aramada ikinci ad olarak); Türkçe arayüzde ya da karşılığı yoksa undefined. */
+export function sourceOf(text: string): string | undefined {
+  if (lang() === 'tr') return undefined;
+  sources ??= new Map(Object.entries(en).flatMap(([key, value]) => (typeof value === 'string' ? [[value, key.replace(/@@[^@]*$/, '')]] : [])));
+  return sources.get(text);
 }
 
 document.documentElement.lang = lang();
