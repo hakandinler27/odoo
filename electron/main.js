@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, safeStorage, session, shell } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +10,7 @@ import { isStreamedPath } from '../shared/media.js';
 import { serveFile } from './serve.js';
 import { initUpdater } from './updater.js';
 import { registerGitSyncIpc } from './gitsync.js';
+import { registerGitHubIpc } from './github.js';
 import { registerSiteIpc } from './site.js';
 import { initClipProtocol, registerClipIpc } from './clipper.js';
 import { registerImportIpc } from './importer.js';
@@ -264,7 +265,17 @@ function registerIpc() {
     if (popouts.has(from)) from.destroy();
   });
   // Git ile eşitleme (electron/gitsync.js): kasa başına tek kilit; birleştirmeden önce pencereler kaydeder.
-  registerGitSyncIpc({ ipcMain, getRoot: () => vault?.root ?? null, windows: () => BrowserWindow.getAllWindows(), broadcast });
+  // GitHub ile eşitleme (electron/github.js): git kurulu olmadan. İkisi aynı kasada birlikte çalışmaz; her biri ötekine sorar.
+  // DEFTER_TEST_GITHUB_API yalnız uçtan uca sınama içindir ve paketlenmiş uygulamada okunmaz.
+  let github = null;
+  const git = registerGitSyncIpc({
+    ipcMain, getRoot: () => vault?.root ?? null, windows: () => BrowserWindow.getAllWindows(), broadcast,
+    otherMethod: async () => !!(await github?.active()),
+  });
+  github = registerGitHubIpc({
+    ipcMain, safeStorage, broadcast, git, fetch: (url, init) => net.fetch(url, init), getVault: () => vault,
+    dir: path.join(app.getPath('userData'), 'github'), testApi: app.isPackaged ? null : process.env.DEFTER_TEST_GITHUB_API || null,
+  });
   // Web sitesi olarak dışa aktarma (electron/site.js): site:chooseFolder, site:begin, site:write, site:copy, site:finish, site:open.
   registerSiteIpc({ ipcMain, dialog, shell, BrowserWindow, readConfig, writeConfig, requireVault, documents: () => app.getPath('documents') });
   // İçe aktarma (electron/importer.js) ve web sayfası kaydetme (electron/clipper.js). DEFTER_TEST_CLIP_ALLOW yalnız uçtan

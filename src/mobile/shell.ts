@@ -144,6 +144,7 @@ function moreSheet(backend: MobileBackend) {
       item(L('Graf görünümü'), () => click('#graph-btn')),
       item(L('İleri'), () => click('#nav-fwd')),
       h('hr'),
+      item(L('Şimdi eşitle'), () => click('#ghsync-btn')),
       item(L('Yenile (kasayı yeniden tara)'), () => backend.rescan()),
       item(L('Kasalar · zip içe / dışa aktar'), () => click('#vault-btn')),
       item(L('Ayarlar'), () => click('#settings-btn')),
@@ -428,7 +429,11 @@ export function setupShell(backend: MobileBackend) {
 
   // Dosya izleyici yok: uygulamaya dönünce kasa yeniden taranır; arka plana giderken kaydedilir
   // (src/main.ts pencere odağı kaybolunca kaydeder).
-  backend.platform.onResume(() => void backend.rescan().catch(() => {}));
-  backend.platform.onPause(() => window.dispatchEvent(new Event('blur')));
+  // Ardından GitHub eşitlemesi haberdar edilir (src/ghsync.ts).
+  backend.platform.onResume(() => void backend.rescan().catch(() => {}).then(() => document.dispatchEvent(new Event('defter:resume'))));
+  backend.platform.onPause(() => {
+    window.dispatchEvent(new Event('blur'));
+    document.dispatchEvent(new Event('defter:pause'));
+  });
   backend.platform.onBack?.(handleBack);
 }

@@ -96,4 +96,10 @@ contextBridge.exposeInMainWorld('api', {
   onGitFlush: on('gitsync:flush'),
   onGitMerged: on('gitsync:merged'),
   onGitState: on('gitsync:state'),
+  githubStatus: call('github:status'),
+  githubRepos: call('github:repos'),
+  githubConnect: call('github:connect'),
+  githubDisconnect: call('github:disconnect'),
+  githubSync: call('github:sync'),
+  onGithubState: on('github:state'),
 });

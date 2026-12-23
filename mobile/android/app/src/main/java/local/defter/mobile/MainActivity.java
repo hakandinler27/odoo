@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(GitHubPlugin.class); // super.onCreate'ten önce olmalı.
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

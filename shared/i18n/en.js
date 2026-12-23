@@ -2,8 +2,9 @@
 import core from './en/core.js';
 import editor from './en/editor.js';
 import features from './en/features.js';
+import ghsync from './en/ghsync.js';
 import settings from './en/settings.js';
 import views from './en/views.js';
 
-export const PARTS = { core, editor, features, settings, views };
-export const en = { ...core, ...editor, ...features, ...settings, ...views };
+export const PARTS = { core, editor, features, ghsync, settings, views };
+export const en = { ...core, ...editor, ...features, ...ghsync, ...settings, ...views };

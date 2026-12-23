@@ -13,6 +13,16 @@ export interface VaultFs {
   rename(from: string, to: string): Promise<void>;
   remove(path: string): Promise<void>;
   exists(path: string): Promise<boolean>;
+  removeEmptyDir?(path: string): Promise<void>;
+}
+
+/** GitHub eşitlemesinin (shared/github/) ortama bağlı parçaları; her kasa için ayrıdır. */
+export interface GitHubPlatform {
+  transport(req: { method: string; path: string; headers: Record<string, string>; body?: string; token?: string }): Promise<{ status: number; headers: Record<string, string>; bytes: Uint8Array }>;
+  tokens: { available(): Promise<boolean>; has(): Promise<boolean>; set(token: string): Promise<void>; clear(): Promise<void> };
+  /** Eşitleme durumu; kasanın dışında durur. */
+  store: { load(): Promise<any>; save(data: unknown): Promise<void>; clear(): Promise<void> };
+  maxSize: number;
 }
 
 export interface OpenedVault {
@@ -33,7 +43,9 @@ export interface Platform {
   listVaults(): Promise<string[]>;
   /** Kasayı açar; yoksa boş olarak oluşturur. */
   openVault(name: string): Promise<OpenedVault>;
+  /** Kasayı, GitHub anahtarını ve eşitleme durumunu siler. */
   deleteVault(name: string): Promise<void>;
+  github(vault: string): GitHubPlatform;
   /** Üretilen dosyayı kullanıcıya verir: cihazda paylaşım menüsü, tarayıcıda indirme. */
   saveFile(name: string, bytes: Uint8Array, mime: string): Promise<void>;
   /** Kasadaki dosyayı başka bir uygulamayla açar/paylaşır; sorun varsa iletisini döndürür. */

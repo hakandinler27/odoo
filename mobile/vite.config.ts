@@ -15,7 +15,8 @@ const CSP = [
   "media-src 'self' blob:",
   "frame-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self' blob: ws://localhost:*",
+  // api.github.com yalnız düz tarayıcıda gerekir; cihazda istekler yerel eklentiden (GitHubPlugin.java) yapılır.
+  "connect-src 'self' blob: ws://localhost:* https://api.github.com",
 ].join('; ');
 
 /** Kökteki index.html'i mobil sayfaya çevirir (dosya kopyalanmaz; masaüstü sayfası değiştikçe mobil de onu izler). */

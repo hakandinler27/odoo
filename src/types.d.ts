@@ -290,6 +290,46 @@ export interface Api {
   /** Birleştirme bitti: değişen notlar yeniden okunur, düzenleme açılır. */
   onGitMerged(cb: (req: { id: number; files: string[] }) => void): () => void;
   onGitState(cb: (state: { busy: boolean }) => void): () => void;
+  // GitHub ile eşitleme (shared/github/; masaüstünde electron/github.js, telefonda src/mobile/github.ts).
+  githubStatus?(): Promise<GithubStatus>;
+  /** Anahtarın görebildiği özel depolar; anahtar saklanmaz. Boş anahtar: kayıtlı olan. */
+  githubRepos?(token: string): Promise<{ repos: string[]; error: string | null }>;
+  /** Anahtarı ve depoyu doğrulayıp saklar. Boş anahtar: kayıtlı olan. Anahtar arayüze geri verilmez. */
+  githubConnect?(input: { token: string; repo: string }): Promise<GithubResult>;
+  githubDisconnect?(): Promise<GithubResult>;
+  githubSync?(confirm?: { key: string; choice: 'delete' | 'restore' } | null): Promise<GithubResult>;
+  onGithubState?(cb: (state: GithubState) => void): () => void;
+}
+export interface GithubState {
+  busy: boolean;
+  progress: { phase: 'download' | 'upload'; done: number; total: number } | null;
+}
+export interface GithubResult {
+  ok: boolean;
+  /** synced, up-to-date, confirm (toplu silme sorusu), connected, invalid, auth, offline, rate, public… (shared/github/messages.js) */
+  outcome: string;
+  message: string;
+  detail: string;
+  at: string;
+  pulled: number;
+  files: string[];
+  pushed: number;
+  conflicts: { path: string; copy: string }[];
+  skipped: { path: string; reason: string }[];
+  /** here: bu cihazda, there: GitHub'da silinecekler. */
+  confirm: { key: string; here: string[]; there: string[]; total: number } | null;
+  /** İstek sınırı: bu zamandan (epoch ms) önce denenmez. */
+  retryAt: number | null;
+}
+export interface GithubStatus extends GithubState {
+  connected: boolean;
+  repo: string | null;
+  hasToken: boolean;
+  tokenExpires: string | null;
+  lastSync: string | null;
+  last: Omit<GithubResult, 'files'> | null;
+  /** Kopyası hâlâ duran son çakışmalar. */
+  recent: { path: string; copy: string }[];
 }
 export type GitChoice = 'mine' | 'theirs' | 'both';
 export interface GitConflict {
@@ -300,6 +340,8 @@ export interface GitStatus {
   /** git kurulu mu / kasa bir depo mu. */
   git: boolean;
   repo: boolean;
+  /** Kasa GitHub yöntemiyle eşitleniyor; git yöntemi kapalı. */
+  blocked: boolean;
   busy: boolean;
   branch: string | null;
   detached: boolean;

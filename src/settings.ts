@@ -13,7 +13,7 @@ import {
   RESERVED_KEYS,
   validateCombo,
 } from '../shared/hotkeys.js';
-import { syncSection } from './gitsync';
+import { syncSection } from './ghsync';
 import { icon } from './icons';
 import './styles/settings.css';
 import type { SnippetInfo } from './types';

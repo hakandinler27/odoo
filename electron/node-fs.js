@@ -2,6 +2,18 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+/** Windows'ta virüs tarayıcı ya da eşitleme istemcisi dosyayı kısa süre tutabilir: adlandırma birkaç kez denenir. */
+async function retryBusy(run, tries = 5) {
+  for (let i = 0; ; i++) {
+    try {
+      return await run();
+    } catch (err) {
+      if (process.platform !== 'win32' || i >= tries || !['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+      await new Promise((r) => setTimeout(r, 50 * (i + 1)));
+    }
+  }
+}
+
 /** @returns {import('../shared/core/fs.js').VaultFs & { root: string }} */
 export function nodeFs(root) {
   const base = path.resolve(root);
@@ -25,16 +37,7 @@ export function nodeFs(root) {
         } finally {
           await file.close();
         }
-        for (let i = 0; ; i++) {
-          try {
-            await fs.rename(temp, target);
-            break;
-          } catch (err) {
-            // Windows'ta virüs tarayıcı ya da eşitleme istemcisi dosyayı kısa süre tutabilir.
-            if (i >= 10 || !['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
-            await new Promise((r) => setTimeout(r, 50 * (i + 1)));
-          }
-        }
+        await retryBusy(() => fs.rename(temp, target), 10);
       } catch (err) {
         await fs.rm(temp, { force: true }).catch(() => {});
         throw err;
@@ -48,7 +51,13 @@ export function nodeFs(root) {
       return { isDir: st.isDirectory(), isFile: st.isFile(), size: st.size, mtime: st.mtimeMs, ctime: st.birthtimeMs || st.ctimeMs };
     },
     mkdir: (p) => fs.mkdir(abs(p), { recursive: true }).then(() => {}),
-    rename: (from, to) => fs.rename(abs(from), abs(to)),
+    rename: (from, to) => retryBusy(() => fs.rename(abs(from), abs(to))),
+    removeEmptyDir: (p) => fs.rmdir(abs(p)),
+    /** Dosyanın içeriğini diske indirir (elektrik kesilirse yerine taşınan dosya boş kalmasın). */
+    syncFile: async (p) => {
+      const file = await fs.open(abs(p), 'r+');
+      await file.sync().finally(() => file.close());
+    },
     remove: (p) => fs.rm(abs(p), { recursive: true, force: true }),
     utimes: (p, ms) => fs.utimes(abs(p), new Date(ms), new Date(ms)),
     exists: (p) =>

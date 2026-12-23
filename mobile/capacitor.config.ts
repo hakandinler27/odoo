@@ -4,6 +4,8 @@ const config: CapacitorConfig = {
   appId: 'local.defter.mobile',
   appName: 'Defter',
   webDir: 'www',
+  // Günlük açıkken Capacitor her eklenti çağrısının içeriğini (notlar, GitHub anahtarı) sistem günlüğüne yazar.
+  loggingBehavior: 'none',
   android: {
     // Arayüz https://localhost kökeninden sunulur; kasa dosyaları aynı kökenin _capacitor_file_ yolundan gelir.
     allowMixedContent: false,

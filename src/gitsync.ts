@@ -85,7 +85,7 @@ for (const type of ['keydown', 'keypress', 'beforeinput', 'paste', 'cut', 'drop'
 type Indicator = 'hidden' | 'setup' | 'idle' | 'pending' | 'busy' | 'error' | 'conflict';
 
 function indicator(): Indicator {
-  if (!status?.git || !status.repo) return 'hidden';
+  if (!status?.git || !status.repo || status.blocked) return 'hidden'; // blocked: GitHub yöntemi kullanılıyor (src/ghsync.ts)
   if (running || status.busy) return 'busy';
   if (status.merging || lastResult?.outcome === 'conflict') return 'conflict';
   if (lastResult && !lastResult.ok && !['no-remote', 'busy'].includes(lastResult.outcome)) return 'error';
@@ -129,7 +129,13 @@ function renderButton() {
   button.title = `${lead}\n${summary()}`;
 }
 
-async function refreshStatus() {
+/** Ayarlar bölümü için: kasa bir git deposu mu, uzak adresi var mı? */
+export async function gitRepoOpen() {
+  await refreshStatus();
+  return { repo: !!status?.repo, remote: !!status?.remote && !status.blocked };
+}
+
+export async function refreshStatus() {
   if (!host?.vaultRoot() || host.popout) return;
   status = await api.gitStatus().catch(() => null);
   renderButton();
@@ -151,7 +157,7 @@ export async function syncNow(manual = true): Promise<void> {
   if (!host || !host.vaultRoot()) return;
   if (host.popout) return void (manual && toast(L('Eşitleme ana pencereden yapılır.')));
   if (running) return void (manual && toast(L('Eşitleme zaten sürüyor.')));
-  if (!manual && (isModalOpen() || !status?.repo || !status.remote || status.merging)) return;
+  if (!manual && (isModalOpen() || !status?.repo || !status.remote || status.merging || status.blocked)) return;
   if (manual && status && (!status.git || !status.repo)) return host.openSettings();
   running = true;
   renderButton();

@@ -6,6 +6,7 @@ import { L } from './i18n.js';
 export const DEFAULT_GITIGNORE = [
   '# Defter: eşitlenmeyen dosyalar', // i18n-ignore (dosyaya yazılır)
   '.defter/history/',
+  '.defter/sync/',
   '.trash/',
   '.DS_Store',
   'Thumbs.db',
@@ -212,6 +213,8 @@ export function describeResult(r) {
       return L('Git kurulu değil. git-scm.com adresinden kurabilirsin.');
     case 'no-repo':
       return L('Bu kasa henüz bir git deposu değil.');
+    case 'other-method':
+      return L('Bu kasa GitHub hesabınla eşitleniyor; git ile eşitleme bu sırada kapalı.');
     case 'busy':
       return L('Başka bir eşitleme sürüyor.');
     case 'detached':
