@@ -1,8 +1,16 @@
 name: Android APK (hata ayıklama)
 
-# Yalnız elle başlatılır. Gizli anahtar gerektirmez: APK depodaki sabit hata ayıklama anahtarıyla imzalanır.
+# v* etiketi gelince ya da elle çalıştırırken etiket yazılınca APK o sürümün (Release) dosyalarına eklenir.
+# Etiketsiz elle çalıştırma yalnız derler. Gizli anahtar gerektirmez: APK depodaki sabit hata ayıklama anahtarıyla imzalanır.
 on:
   workflow_dispatch:
+    inputs:
+      etiket:
+        description: 'APK eklenecek sürümün etiketi (ör. v0.1.0); boşsa yalnız derlenir'
+        type: string
+        default: ''
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -12,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.etiket && format('refs/tags/{0}', inputs.etiket) || github.ref }}
 
       # Capacitor 9 CLI Node >= 24 ister.
       - uses: actions/setup-node@v4
@@ -60,3 +70,27 @@ jobs:
           name: Defter-Android
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  # Yazma izni yalnız bu işte; depo kodunu çalıştırmaz, yalnız derlenen APK'yı var olan sürüme ekler.
+  release:
+    if: github.event_name == 'push' || inputs.etiket != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.etiket || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Defter-Android
+          path: apk
+      - name: APK'yı sürüme ekle
+        run: |
+          file="Defter-Android-${TAG#v}.apk"
+          mv apk/*.apk "$file"
+          # Sürümü Windows iş akışı da oluşturuyor olabilir: hazır olana kadar (en çok 20 dakika) beklenir.
+          for i in $(seq 1 40); do gh release view "$TAG" >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$TAG" "$file" --clobber

@@ -682,8 +682,10 @@ bu depoda hiç derlenmedi (derleme ortamında Android SDK yoktu). İlk kurulumda
 
 ### APK'yı edinme ve kurma
 
-1. GitHub'da **Actions → "Android APK (hata ayıklama)" → Run workflow**. İş bitince sayfanın altındaki
-   `Defter-Android` paketini indir; içinden `app-debug.apk` çıkar.
+1. [Son sürümün sayfasından](https://github.com/hakandinler27/odoo/releases/latest) `Defter-Android-<sürüm>.apk`
+   dosyasını indir. Yeni `v*` etiketlerinde kendiliğinden eklenir; var olan bir sürüme eklemek için
+   **Actions → "Android APK (hata ayıklama)" → Run workflow** ile “etiket” kutusuna `v0.1.0` gibi yaz. Kutu
+   boşsa yalnız derlenir ve APK çalıştırma sayfasındaki `Defter-Android` paketinde kalır.
 2. APK'yı telefona aktar (kablo, e-posta, bulut…), dosya yöneticisinden dokun ve "bilinmeyen
    kaynaklardan yükleme"ye izin ver. Android 8 (API 26) ve üstü gerekir.
 3. APK depodaki sabit hata ayıklama anahtarıyla (`mobile/android/app/debug.keystore`) imzalanır;
