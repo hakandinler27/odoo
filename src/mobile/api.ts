@@ -16,8 +16,8 @@ import { mobileImporter } from './importer';
 import type { OpenedVault, Platform } from './platform';
 
 const LAST_VAULT = 'mobile:vault';
-const DEFAULT_VAULT = 'Notlarım'; // i18n-ignore: klasör adı
-const WELCOME_NOTE = 'Hoş geldin.md'; // i18n-ignore: dosya adı
+/** İlk açılıştaki kasa ve not adları: yalnız hiç kasa yokken, o anki dilde oluşturulur. */
+const firstNames = () => (lang() === 'tr' ? { vault: 'Notlarım', note: 'Hoş geldin.md' } : { vault: 'My notes', note: 'Welcome.md' }); // i18n-ignore
 const MAX_ATTACHMENT = 100 * 1024 * 1024;
 
 const welcome = () => L(`# Hoş geldin
@@ -233,10 +233,11 @@ export function createMobileBackend(platform: Platform): MobileBackend {
       if (last && names.includes(last)) return open(last);
       if (names.length) return open(names[0]);
       // İlk açılış: karşılama notuyla hazır bir kasa.
-      const first = await open(DEFAULT_VAULT);
-      await need().create(WELCOME_NOTE, welcome());
+      const starter = firstNames();
+      const first = await open(starter.vault);
+      await need().create(starter.note, welcome());
       // Karşılama notu açık gelsin (src/main.ts önceki oturumun sekmelerini bu anahtardan okur).
-      localStorage.setItem('tabs:' + first.root, JSON.stringify({ paths: [WELCOME_NOTE], active: 0 }));
+      localStorage.setItem('tabs:' + first.root, JSON.stringify({ paths: [starter.note], active: 0 }));
       return first;
     },
     chooseVault: vaultDialog,
