@@ -2,7 +2,14 @@
 # Çalıştırma: README, "Android imza anahtarı". Hiçbir yere bir şey göndermez; iki değeri sırayla panoya kopyalar.
 & {
   $ErrorActionPreference = 'Stop'
-  $dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Onedaisy-Note-imza'
+  # Uzaktan komut konsolunda pano ve sorular kullanıcıya ulaşmaz, anahtar da başka hesabın klasörüne yazılırdı.
+  $remote = [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem -or ([Environment]::GetCommandLineArgs() -match '^[-/]noni')
+  if ($remote) {
+    throw 'Bu komut uzaktan konsolda ya da SYSTEM hesabıyla çalışmaz. Kendi bilgisayarında Başlat > PowerShell penceresini açıp orada çalıştır. Hiçbir şey oluşturulmadı.'
+  }
+  $documents = [Environment]::GetFolderPath('MyDocuments')
+  if (-not $documents) { $documents = $env:USERPROFILE } # Belgeler klasörü yoksa ya da erişilemiyorsa.
+  $dir = Join-Path $documents 'Onedaisy-Note-imza'
   $pfx = Join-Path $dir 'onedaisy-note.p12'
   $txt = Join-Path $dir 'parola.txt'
 
