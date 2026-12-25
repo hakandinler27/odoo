@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Onedaisy Note</string>
     <string name="title_activity_main">Onedaisy Note</string>
-    <string name="package_name">local.defter.mobile</string>
-    <string name="custom_url_scheme">local.defter.mobile</string>
+    <string name="package_name">com.veritemtech.onedaisynote</string>
+    <string name="custom_url_scheme">com.veritemtech.onedaisynote</string>
 </resources>

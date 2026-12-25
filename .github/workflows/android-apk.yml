@@ -1,7 +1,8 @@
-name: Android APK (hata ayıklama)
+name: Android APK
 
-# v* etiketi gelince ya da elle çalıştırırken etiket yazılınca APK o sürümün (Release) dosyalarına eklenir.
-# Etiketsiz elle çalıştırma yalnız derler. Gizli anahtar gerektirmez: APK depodaki sabit hata ayıklama anahtarıyla imzalanır.
+# v* etiketi gelince ya da elle çalıştırırken etiket yazılınca APK imzalanıp o sürümün (Release) dosyalarına eklenir.
+# Etiketsiz elle çalıştırma derler, anahtar kuruluysa imzalar ve sonucu çalıştırma sayfasına bırakır.
+# İmza anahtarı depo gizlilerindedir: ANDROID_KEYSTORE_BASE64 ve ANDROID_KEYSTORE_PASSWORD (scripts/android-key.ps1 üretir).
 on:
   workflow_dispatch:
     inputs:
@@ -61,20 +62,86 @@ jobs:
         working-directory: mobile
         run: npx cap sync android
 
-      - name: APK derle
+      - name: İmzasız APK derle
         working-directory: mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Onedaisy-Note-Android
-          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          name: imzasiz-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
+          retention-days: 3
+
+  # Anahtarı yalnız bu iş görür; depo kodu ya da npm paketi çalıştırmaz.
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      signed: ${{ steps.imza.outputs.signed }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: imzasiz-apk
+      - name: İmzala
+        id: imza
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RELEASE: ${{ github.event_name == 'push' || inputs.etiket != '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            message='İmza anahtarı yok: ANDROID_KEYSTORE_BASE64 ve ANDROID_KEYSTORE_PASSWORD depo gizlilerine eklenmeli (README: Android imza anahtarı).'
+            if [ "$RELEASE" = true ]; then echo "::error::$message"; exit 1; fi
+            echo "::warning::$message APK imzasız bırakıldı."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/imza.p12"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf %s "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$key")
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASSWORD --out Onedaisy-Note-Android.apk app-release-unsigned.apk
+          "$tools/apksigner" verify --print-certs Onedaisy-Note-Android.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          echo signed=true >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.imza.outputs.signed == 'true'
+        with:
+          name: Onedaisy-Note-Android
+          path: Onedaisy-Note-Android.apk
+          if-no-files-found: error
+
+  # scripts/android-key.ps1 kullanıcının bilgisayarındaki Windows PowerShell 5.1 ile çalışır; burada atılacak bir anahtarla denenir.
+  key-script:
+    if: github.event_name == 'workflow_dispatch' && inputs.etiket == ''
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Anahtar betiğini dene
+        shell: powershell
+        run: |
+          $global:clip = @()
+          function Read-Host { }
+          function Set-Clipboard($value) { $global:clip += $value }
+          $code = Get-Content -Raw -Encoding UTF8 scripts/android-key.ps1
+          Invoke-Expression $code
+          Invoke-Expression $code # İkinci çalıştırma var olan anahtarı korumalı.
+          if ($clip.Count -ne 6 -or $clip[0] -ne $clip[3] -or $clip[1] -ne $clip[4]) { throw 'pano değerleri beklenen gibi değil' }
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\deneme.p12", [Convert]::FromBase64String($clip[0]))
+          if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq 'CN=Onedaisy Note') { throw 'sertifika depoda kaldı' }
+          $env:P = $clip[1]
+          Set-Content -Path "$env:RUNNER_TEMP\deneme.txt" -Value x
+          $jar = "$env:RUNNER_TEMP\deneme.jar"
+          & "$env:JAVA_HOME_21_X64\bin\jar.exe" cf $jar -C $env:RUNNER_TEMP deneme.txt
+          $tools = Get-ChildItem "$env:ANDROID_HOME\build-tools" | Sort-Object { [version]($_.Name -replace '-.*') } | Select-Object -Last 1
+          & "$($tools.FullName)\apksigner.bat" sign --ks "$env:RUNNER_TEMP\deneme.p12" --ks-type PKCS12 --ks-pass env:P --min-sdk-version 26 --v2-signing-enabled false --v3-signing-enabled false --v1-signing-enabled true $jar
+          if ($LASTEXITCODE -ne 0) { throw 'anahtar imzalamadı' }
 
   # Yazma izni yalnız bu işte; depo kodunu çalıştırmaz, yalnız derlenen APK'yı var olan sürüme ekler.
   release:
     if: github.event_name == 'push' || inputs.etiket != ''
-    needs: build
+    needs: sign
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -767,13 +767,28 @@ bu depoda hiç derlenmedi (derleme ortamında Android SDK yoktu). İlk kurulumda
 
 1. [Son sürümün sayfasından](https://github.com/hakandinler27/odoo/releases/latest) `Onedaisy-Note-Android-<sürüm>.apk`
    dosyasını indir. Yeni `v*` etiketlerinde kendiliğinden eklenir; var olan bir sürüme eklemek için
-   **Actions → "Android APK (hata ayıklama)" → Run workflow** ile “etiket” kutusuna `v0.1.0` gibi yaz. Kutu
+   **Actions → "Android APK" → Run workflow** ile “etiket” kutusuna `v0.1.0` gibi yaz. Kutu
    boşsa yalnız derlenir ve APK çalıştırma sayfasındaki `Onedaisy-Note-Android` paketinde kalır.
 2. APK'yı telefona aktar (kablo, e-posta, bulut…), dosya yöneticisinden dokun ve "bilinmeyen
    kaynaklardan yükleme"ye izin ver. Android 8 (API 26) ve üstü gerekir.
-3. APK depodaki sabit hata ayıklama anahtarıyla (`mobile/android/app/debug.keystore`) imzalanır;
-   bu yüzden sonraki derlemeler eskisinin üzerine, notlar silinmeden kurulur. Uygulamayı
-   **kaldırırsan notlar da silinir** — önce zip olarak dışa aktar.
+3. Her sürüm aynı gizli anahtarla imzalanır; bu yüzden yeni APK eskisinin üzerine, notlar silinmeden kurulur.
+   Uygulamayı **kaldırırsan notlar da silinir** — önce zip olarak dışa aktar.
+4. 0.1.0 (“Defter”) ve 0.3.0 başka bir anahtar ve kimlik taşır: yeni uygulama onun yanına ayrı kurulur. Eskisinden
+   zip olarak dışa aktar, yenisinde zip'ten içe aktar, sonra eskisini kaldır.
+
+### Android imza anahtarı (bir kez)
+
+Anahtar depoda durmaz. Windows'ta PowerShell ile üretilir ve GitHub'ın depo gizlilerine konur:
+
+```
+irm https://raw.githubusercontent.com/hakandinler27/odoo/claude/hopeful-lovelace-odg3ui/scripts/android-key.ps1 | iex
+```
+
+Betik anahtarı `Belgeler\Onedaisy-Note-imza` klasörüne yazar ve iki değeri sırayla panoya kopyalar. Depoda **Settings →
+Secrets and variables → Actions → New repository secret** ile `ANDROID_KEYSTORE_BASE64` ve
+`ANDROID_KEYSTORE_PASSWORD` adlarıyla kaydedilir. **Klasörü yedekle:** anahtar kaybolursa kurulu uygulamalar bir daha
+güncellenemez. Anahtar yokken sürüme APK eklenmez, iş akışı hata verir. İmzalama ayrı bir işte yapılır; proje kodu ve
+npm paketleri anahtarı görmez.
 
 Kendi bilgisayarında derlemek için Node 24+, JDK 21 ve Android SDK gerekir:
 
@@ -782,6 +797,8 @@ npm ci                      # depo kökünde
 cd mobile && npm ci
 npm run apk                 # www/ derle → cap sync → gradlew assembleDebug
 ```
+
+Bu, geliştirme anahtarıyla imzalı ayrı bir uygulamadır (`….debug`); dağıtılan APK'nın yerine geçmez.
 
 `npm run dev` (mobile/ içinde) aynı arayüzü tarayıcıda açar; Capacitor yokken notlar tarayıcının
 IndexedDB deposunda tutulur. Bu yol yalnızca geliştirme ve deneme içindir.

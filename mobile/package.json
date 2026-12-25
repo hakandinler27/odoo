@@ -1,6 +1,6 @@
 {
   "name": "defter-mobile",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Onedaisy Note'un Android kabuğu (Capacitor). Arayüz ve not mantığı depo kökündeki src/ ve shared/ ile ortaktır.",
   "private": true,
   "type": "module",
