@@ -480,7 +480,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
     const head = page.out === 'index.html' ? esc(opts.title) : `${esc(page.title)} — ${esc(opts.title)}`;
     return (
       `<!doctype html>\n<html lang="${lang()}"${themeAttr}>\n<head>\n<meta charset="utf-8">\n` +
-      `<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="generator" content="Defter">\n` +
+      `<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="generator" content="Onedaisy Note">\n` +
       `<title>${head}</title>\n<link rel="stylesheet" href="${base}assets/site.css">\n<script src="${base}assets/site.js"></script>\n</head>\n` +
       `<body data-root="${base}">\n<input type="checkbox" id="_nav" class="nav-check" aria-hidden="true" tabindex="-1">\n` +
       `<header class="site-header"><label for="_nav" class="nav-toggle" title="${L('Gezinme')}">☰</label>` +
@@ -573,7 +573,7 @@ export async function buildSite(opts: SiteOptions, deps: BuildDeps) {
 
   // ----- 4. Stil, betik, yazı tipleri ve ekler -----
   const css =
-    `/* ${L('Defter ile oluşturuldu.')} */\n` +
+    `/* ${L('Onedaisy Note ile oluşturuldu.')} */\n` +
     pickCss([appStyle, extrasStyle, propsStyle, mediaStyle, tableStyle, tableViewStyle, tasksStyle].join('\n')) +
     siteStyle +
     (usesMath ? '\n' + katexCss(katexStyle) + '\n' : '');

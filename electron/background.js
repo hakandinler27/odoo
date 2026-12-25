@@ -29,7 +29,7 @@ export function initBackground({ app, ipcMain, Menu, Tray, dialog, state, suppor
 
   const menu = () =>
     Menu.buildFromTemplate([
-      { label: L('Defter\'i aç'), click: showWindow },
+      { label: L('Onedaisy Note\'u aç'), click: showWindow },
       { label: L('Bugünün notu'), click: () => (showWindow(), send('app:command', 'daily')) },
       { label: L('Yeni not'), click: () => (showWindow(), send('app:command', 'new')) },
       { type: 'separator' },
@@ -46,7 +46,7 @@ export function initBackground({ app, ipcMain, Menu, Tray, dialog, state, suppor
       try {
         if (!tray) {
           tray = new Tray(path.join(import.meta.dirname, 'tray.png'));
-          tray.setToolTip('Defter');
+          tray.setToolTip('Onedaisy Note');
           tray.on('click', showWindow);
         }
         tray.setContextMenu(menu());
@@ -90,9 +90,9 @@ export function initBackground({ app, ipcMain, Menu, Tray, dialog, state, suppor
       if (!state.get().noticed) {
         const { response } = await dialog.showMessageBox(w, {
           type: 'info',
-          title: 'Defter',
-          message: L('Defter arka planda çalışmaya devam edecek'),
-          detail: L('Hatırlatmalar pencere kapalıyken de gelsin diye Defter kapanmaz, saatin yanındaki simgeye çekilir. Açmak için simgeye tıkla, tamamen kapatmak için sağ tıklayıp “Çık” de.\n\nBunu Ayarlar → Editör bölümünden değiştirebilirsin; Windows ile birlikte başlatma seçeneği de oradadır.'),
+          title: 'Onedaisy Note',
+          message: L('Onedaisy Note arka planda çalışmaya devam edecek'),
+          detail: L('Hatırlatmalar pencere kapalıyken de gelsin diye Onedaisy Note kapanmaz, saatin yanındaki simgeye çekilir. Açmak için simgeye tıkla, tamamen kapatmak için sağ tıklayıp “Çık” de.\n\nBunu Ayarlar → Editör bölümünden değiştirebilirsin; Windows ile birlikte başlatma seçeneği de oradadır.'),
           buttons: [L('Tamam'), L('Arka planda çalışmasın, kapat')],
           defaultId: 0,
           cancelId: 0,

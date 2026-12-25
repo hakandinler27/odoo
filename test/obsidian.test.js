@@ -122,7 +122,7 @@ test('require: sağlanan modüller verilir, Node modülleri açık bir hatayla r
   assert.equal(resolveModule('obsidian', registry), obsidian);
   assert.equal(resolveModule('@codemirror/state', registry), state);
   for (const name of ['fs', 'path', 'child_process', 'electron', 'node:fs', 'fs/promises', 'node:path', 'os', 'crypto', '@electron/remote', 'node:whatever']) {
-    assert.throws(() => resolveModule(name, registry), (err) => err instanceof RequireError && err.kind === 'node' && err.module === name && /Defter'de desteklenmiyor/.test(err.message), name);
+    assert.throws(() => resolveModule(name, registry), (err) => err instanceof RequireError && err.kind === 'node' && err.module === name && /Onedaisy Note'ta desteklenmiyor/.test(err.message), name);
   }
   assert.throws(() => resolveModule('@codemirror/lint', registry), (err) => err instanceof RequireError && err.kind === 'missing' && /içermiyor/.test(err.message));
   assert.throws(() => resolveModule('lodash', registry), (err) => err instanceof RequireError && err.kind === 'missing' && /desteklenmiyor/.test(err.message));

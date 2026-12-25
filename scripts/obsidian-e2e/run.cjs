@@ -46,6 +46,8 @@ async function launch() {
     env: { ...process.env, DEFTER_VAULT: vault },
   });
   const w = await app.firstWindow();
+  // Sınama Türkçe metinlere bakar; uygulama ilk açılışta İngilizcedir.
+  if (await w.evaluate(() => localStorage.getItem('language') !== 'tr' && (localStorage.setItem('language', 'tr'), true))) await w.reload();
   const errors = [];
   w.on('pageerror', (e) => errors.push('pageerror: ' + String(e)));
   w.on('console', (m) => m.type() === 'error' && errors.push('console: ' + m.text()));
@@ -101,7 +103,7 @@ async function launch() {
     ['ornek-ayarlar:off', 'ornek-desteksiz:off', 'ornek-islem:off', 'ornek-komutlar:off', 'ornek-node:off'], 'dialog lists the vault\'s Obsidian plugins, all off by default');
   ok((await w.locator('.ob-section h4').innerText()).includes('Obsidian eklentileri (uyumluluk katmanı)'), 'separate group heading');
   const meta = await row('ornek-desteksiz').innerText();
-  ok(meta.includes('Örnek Desteksiz') && meta.includes('0.0.1') && meta.includes('Defter testleri') && meta.includes('yalnız masaüstü') && meta.includes('en az Obsidian 1.9.0') && meta.includes('karşıladığından yeni'), 'manifest info shown (name, version, author, isDesktopOnly, minAppVersion)');
+  ok(meta.includes('Örnek Desteksiz') && meta.includes('0.0.1') && meta.includes('Onedaisy Note testleri') && meta.includes('yalnız masaüstü') && meta.includes('en az Obsidian 1.9.0') && meta.includes('karşıladığından yeni'), 'manifest info shown (name, version, author, isDesktopOnly, minAppVersion)');
   await w.screenshot({ path: path.join(S, '1-dialog-off.png') });
 
   // ---------- etkinleştirme uyarısı ----------
@@ -153,7 +155,7 @@ async function launch() {
   await w.keyboard.press('Shift+End');
   await w.keyboard.press('Control+Alt+b');
   await w.waitForFunction(() => document.querySelector('#editor .cm-line').textContent === '**# Ana sayfa**');
-  ok(true, 'command hotkey (Mod+Alt+B) works through Defter\'s hotkey table');
+  ok(true, 'command hotkey (Mod+Alt+B) works through Onedaisy Note\'s hotkey table');
   await w.keyboard.press('Control+z');
   await w.waitForFunction(() => document.querySelector('#editor .cm-line').textContent === '# Ana sayfa');
   // checkCallback
@@ -343,7 +345,7 @@ async function launch() {
   // Menu
   await run('Menü göster');
   await w.waitForSelector('.ctx-menu');
-  eq(await w.locator('.ctx-menu div').allInnerTexts(), ['Birinci', 'İkinci'], 'Menu shown through Defter\'s context menu');
+  eq(await w.locator('.ctx-menu div').allInnerTexts(), ['Birinci', 'İkinci'], 'Menu shown through Onedaisy Note\'s context menu');
   await w.locator('.ctx-menu div', { hasText: 'İkinci' }).click();
   eq((await state('__obAyar')).menu, 'iki', 'MenuItem onClick');
 
@@ -352,7 +354,7 @@ async function launch() {
   await enable('ornek-desteksiz');
   const d = await state('__obDesteksiz');
   ok(d.loaded === true, 'plugin using unsupported API still loads');
-  ok(d.fs === false && /Defter'de desteklenmiyor/.test(d.fsError), "require('fs') throws a clear error -> " + d.fsError);
+  ok(d.fs === false && /Onedaisy Note'ta desteklenmiyor/.test(d.fsError), "require('fs') throws a clear error -> " + d.fsError);
   ok(d.electron === false && /desteklenmiyor/.test(d.electronError), "require('electron') throws");
   ok(d.evalBlocked === true && d.evalResult === undefined, 'new Function() is blocked by the CSP (no unsafe-eval)');
   eq([d.isFsAdapter, d.other, d.missing], [false, 'var', true], 'instanceof FileSystemAdapter is false; app.plugins.plugins is real');
@@ -366,7 +368,7 @@ async function launch() {
   // en üstte require('child_process'): yüklenemez ama uygulama ayakta
   await enable('ornek-node', 'error');
   const nodeErr = await row('ornek-node').locator('.error').innerText();
-  ok(/require\('child_process'\)/.test(nodeErr) && /Defter'de desteklenmiyor/.test(nodeErr), 'top-level require("child_process") fails the load with a clear message -> ' + nodeErr);
+  ok(/require\('child_process'\)/.test(nodeErr) && /Onedaisy Note'ta desteklenmiyor/.test(nodeErr), 'top-level require("child_process") fails the load with a clear message -> ' + nodeErr);
   eq(await w.evaluate(() => typeof window.__obNode), 'undefined', 'failed plugin did not run');
   await w.screenshot({ path: path.join(S, '7-dialog-on.png') });
   await closeDialog();

@@ -18,7 +18,7 @@ export interface GithubHost {
 
 const ICON = '<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.6 4.7 4.7 0 0 1 17.6 18"/><path d="M12 20v-8M9 14.5l3-3 3 3"/>';
 const NEW_REPO = 'https://github.com/new?name=notlarim&visibility=private';
-const NEW_TOKEN = 'https://github.com/settings/personal-access-tokens/new?name=Defter&description=Defter&contents=write';
+const NEW_TOKEN = 'https://github.com/settings/personal-access-tokens/new?name=Onedaisy+Note&description=Onedaisy+Note&contents=write';
 const TOKENS = 'https://github.com/settings/personal-access-tokens';
 const SETTLE = 8_000; // Son değişiklikten sonra beklenen süre
 const EVERY = 5 * 60_000;

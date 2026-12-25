@@ -1,4 +1,4 @@
-/* Defter uyumluluk testi için elle yazılmış, esbuild çıktısı biçiminde (CommonJS) örnek eklenti. */
+/* Onedaisy Note uyumluluk testi için elle yazılmış, esbuild çıktısı biçiminde (CommonJS) örnek eklenti. */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;

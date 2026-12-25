@@ -55,7 +55,7 @@ export function parsePayload(content) {
   if (lines.length !== 1) throw damaged();
   const parts = lines[0].split(':');
   if (parts[1] !== 'v1' || (parts.length >= 3 && parts[2] !== 'pbkdf2-sha256')) {
-    throw cryptError('version', L('Bu not uygulamanın daha yeni bir sürümüyle şifrelenmiş. Defter\'i güncelle.'));
+    throw cryptError('version', L('Bu not uygulamanın daha yeni bir sürümüyle şifrelenmiş. Onedaisy Note\'u güncelle.'));
   }
   if (parts.length !== 7) throw damaged();
   const iterations = Number(parts[3]);
@@ -102,7 +102,7 @@ export async function encryptNote(text, key, prepared) {
     'defter-sifreli: 1',
     '---',
     // i18n-ignore: dosya biçiminin parçası, her dilde aynıdır.
-    'Bu not Defter ile parola korumalı olarak şifrelenmiştir. Açmak için Defter\'de aç ve parolasını gir.',
+    'Bu not Onedaisy Note ile parola korumalı olarak şifrelenmiştir. Açmak için Onedaisy Note\'ta aç ve parolasını gir.',
     // i18n-ignore
     'Aşağıdaki satırı değiştirme: değişirse not bir daha açılamaz. Unutulan parola kurtarılamaz.',
     '',

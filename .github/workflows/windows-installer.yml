@@ -1,6 +1,6 @@
 name: Windows kurulum paketi
 
-# Elle çalıştırma: yalnız derler, kurulum dosyasını "Defter-Kurulum" çıktısı olarak yükler.
+# Elle çalıştırma: yalnız derler, kurulum dosyasını "Onedaisy-Note-Setup" çıktısı olarak yükler.
 # v* etiketi ya da elle çalıştırırken "yayinla" işaretliyse: ayrıca GitHub sürümü (Release) oluşturur;
 # uygulama güncellemeleri oradan alır. Elle yayında etiket package.json sürümünden (v<sürüm>) türetilir.
 on:
@@ -44,7 +44,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
-          name: Defter-Kurulum
+          name: Onedaisy-Note-Setup
           path: release/*.exe
           if-no-files-found: error
       - name: Sürüm dosyalarını sakla

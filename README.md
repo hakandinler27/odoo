@@ -1,4 +1,4 @@
-# Defter
+# Onedaisy Note
 
 Kişisel kullanım için, Obsidian tarzı bağlantılı not uygulaması. Notlar seçtiğin klasörde düz
 `.md` dosyaları olarak durur; uygulama yalnızca bu dosyaları düzenler ve bellekte bir indeks tutar.
@@ -28,11 +28,11 @@ npm install
 npm run dist:win
 ```
 
-Kurulum dosyası `release/Defter-Kurulum-<sürüm>.exe` olarak oluşur. Kurulum klasörü seçilebilir,
+Kurulum dosyası `release/Onedaisy-Note-Setup-<sürüm>.exe` olarak oluşur. Kurulum klasörü seçilebilir,
 masaüstü ve Başlat menüsü kısayolu eklenir, "Program ekle/kaldır" üzerinden kaldırılır.
 
 Bilgisayarında derlemek istemezsen GitHub'da **Actions → Windows kurulum paketi → Run workflow**
-ile derleyip çıkan `Defter-Kurulum` dosyasını indirebilirsin (bu yol hiçbir şey yayınlamaz).
+ile derleyip çıkan `Onedaisy-Note-Setup` dosyasını indirebilirsin (bu yol hiçbir şey yayınlamaz).
 Yayınlanmış sürümlerin kurulum dosyası şuradadır:
 <https://github.com/hakandinler27/odoo/releases/latest>
 
@@ -63,7 +63,7 @@ Yeni sürüm yayınlamak için:
 2. Aynı sürümün etiketini gönder: `git tag v0.2.0 && git push origin v0.2.0`
 
 Etiket gelince **Windows kurulum paketi** iş akışı derler ve o etiket için bir GitHub sürümü
-oluşturup `Defter-Kurulum-<sürüm>.exe`, `.exe.blockmap` ve `latest.yml` dosyalarını ekler. Etiket
+oluşturup `Onedaisy-Note-Setup-<sürüm>.exe`, `.exe.blockmap` ve `latest.yml` dosyalarını ekler. Etiket
 `package.json` sürümüyle aynı değilse (`v` + sürüm) iş akışı açık bir hatayla durur
 (`node scripts/check-tag.js v0.2.0` ile önceden denenebilir). Güncelleme yalnızca daha yüksek
 sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işaretlenen sürümler görülmez.
@@ -218,7 +218,7 @@ sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işare
   daraltır. Yazmadan önce her notta neyin değişeceği gösterilir ve notlar tek tek çıkarılabilir.
 - **Ayarlar** (Ctrl+,): tema, vurgu rengi, yazı tipi ve boyutu, satır genişliği, satır numaraları,
   yazım denetimi, otomatik kaydetme süresi, ek/şablon/günlük klasörleri ve günlük not biçimi.
-- **Dil:** Türkçe ve İngilizce arayüz (Ayarlar → Görünüm → Dil / Language). Dil değişince pencere yenilenir; notlar,
+- **Dil:** İngilizce ve Türkçe arayüz. Uygulama İngilizce açılır; Türkçe için Settings → Appearance → Dil / Language. Dil değişince pencere yenilenir; notlar,
   klasör adları ve dosya biçimleri değişmez. ` ```tablo ` ve ` ```görevler ` bloklarının İngilizce karşılıkları
   (` ```table-view `, ` ```tasks `, `view: board`…) ile `#card` / `#flashcard` etiketleri her iki dilde de geçerlidir.
 - **Özelleştirilebilir kısayollar:** Ayarlar → Kısayollar'da her komutun (eklenti komutları dahil)
@@ -309,7 +309,7 @@ Bir görevin bilgileri satırın içinde durur; dosya düz Markdown kalır ve Ob
 | ⏳ / 🛫 `YYYY-AA-GG` | Planlanan gün / başlangıç |
 | 🔺 ⏫ 🔼 🔽 ⏬ | Öncelik: en yüksek … en düşük |
 | 🔁 kural | Tekrar (aşağıda) |
-| ⏰ `YYYY-AA-GG SS:DD` | Hatırlatma (Defter'e özgü; saat yazılmazsa 09:00) |
+| ⏰ `YYYY-AA-GG SS:DD` | Hatırlatma (Onedaisy Note'a özgü; saat yazılmazsa 09:00) |
 | ✅ `YYYY-AA-GG` | Tamamlanma tarihi; kendiliğinden yazılır |
 
 İşaretleri elle yazmak gerekmez: komut paleti → “Görevi düzenle” imleçteki satır için tarih, öncelik, tekrar
@@ -351,20 +351,20 @@ görevlerde erteleme yoktur (sonraki tekrarların saati kayardı). Şifreli notl
 eşitliyorsan hatırlatma iki cihazda da gelir. Ayarlar → Editör → “Test bildirimi gönder” birkaç saniye sonra gerçek bir
 bildirim gösterir, gösterilemiyorsa nereye bakılacağını söyler.
 
-**Bilgisayarda (Windows):** pencere kapatılınca Defter kapanmaz, saatin yanındaki simgeye çekilir (kapanıştaki gibi
+**Bilgisayarda (Windows):** pencere kapatılınca Onedaisy Note kapanmaz, saatin yanındaki simgeye çekilir (kapanıştaki gibi
 kaydeder ve şifreli notları kilitler). Simgeye tıklamak pencereyi açar; sağ tık menüsünde bugünün notu, yeni not ve **Çık**
 vardır. İlk seferinde ne olduğunu anlatan bir pencere çıkar. Bu davranış varsayılan olarak açıktır, çünkü kapalıyken
 hatırlatmalar hiç gelmez; Ayarlar → Editör → “Pencere kapanınca arka planda çalış” ile kapatılır, hatırlatmalar
 kapatılınca da kendiliğinden kapanır. “Windows ile birlikte başlat” (varsayılan kapalı) bilgisayar açılınca uygulamayı
-penceresiz başlatır. Defter penceresi öndeyken ve bilgisayar başındaysan yalnız kart gösterilir. Bilgisayar uykudayken ya
-da Defter çalışmazken kaçanlar (en çok bir haftalık) sonra bir kez bildirilir. Arka plandayken inen güncelleme
-kendiliğinden kurulur ve Defter yine simge olarak açılır.
+penceresiz başlatır. Onedaisy Note penceresi öndeyken ve bilgisayar başındaysan yalnız kart gösterilir. Bilgisayar uykudayken ya
+da Onedaisy Note çalışmazken kaçanlar (en çok bir haftalık) sonra bir kez bildirilir. Arka plandayken inen güncelleme
+kendiliğinden kurulur ve Onedaisy Note yine simge olarak açılır.
 
 **Telefonda (Android):** hatırlatmalar işletim sistemine kurulur; uygulama kapalıyken ve telefon yeniden başlatıldıktan
 sonra da gelir, saat dilimi değişince yeni saate taşınır. Bildirim izni ilk hatırlatma eklenince istenir. Bildirimdeki
 **Tamamla** uygulamayı açıp görevi tamamlar. Yalnız açık olan kasanın en yakın 200 hatırlatması kuruludur; başka cihazda
 eklenen hatırlatma, telefondaki uygulama açılıp not telefona gelince kurulur. Bildirimler gecikiyorsa ya da gelmiyorsa
-telefonun pil ayarlarında Defter'i “kısıtlanmamış” yap (Samsung, Xiaomi gibi markalar arka plandaki uygulamaları
+telefonun pil ayarlarında Onedaisy Note'u “kısıtlanmamış” yap (Samsung, Xiaomi gibi markalar arka plandaki uygulamaları
 durdurabilir); uygulamayı sistem ayarlarından “zorla durdurmak” yeniden açılana kadar bütün bildirimleri siler.
 
 **Takvim** (sağ panel): dolu nokta günlük notu, halka o güne düşen açık görevi gösterir (gecikmişse kırmızı).
@@ -461,11 +461,11 @@ export function activate(defter) {
 
 Eklentinin kaydettiği her şey kapatıldığında geri alınır. Eklenti kodu arayüz sürecinde çalışır:
 Node.js'e ve kasa dışındaki dosyalara erişemez, ama kasadaki notları okuyup değiştirebilir.
-Bu API Defter'e özgüdür. Obsidian topluluk eklentileri için ayrı bir uyumluluk katmanı vardır (aşağıda).
+Bu API Onedaisy Note'a özgüdür. Obsidian topluluk eklentileri için ayrı bir uyumluluk katmanı vardır (aşağıda).
 
 ## Obsidian eklentileri (uyumluluk katmanı)
 
-Defter, Obsidian topluluk eklentilerinin **bir kısmını** çalıştırabilir. Açık konuşmak gerekirse: tam uyumluluk
+Onedaisy Note, Obsidian topluluk eklentilerinin **bir kısmını** çalıştırabilir. Açık konuşmak gerekirse: tam uyumluluk
 mümkün değildir. Obsidian'ın API'si çok geniştir, pek çok eklenti belgelenmemiş iç API'lere, Node/Electron
 modüllerine ya da Obsidian'ın kendi arayüz yapısına dayanır. **Birçok eklenti çalışmaz ya da yarım çalışır**;
 düzenleyici komutu, durum çubuğu, ayar sekmesi, kod bloğu işleyicisi gibi yaygın API'lerle yetinen küçük
@@ -475,7 +475,7 @@ eklentilerin çalışma olasılığı yüksektir.
 `.obsidian/plugins/<eklenti-kimliği>/` klasörüne kopyalayın (Obsidian'da kullandığınız kasada zaten oradadır).
 Eklentiler penceresinde "Obsidian eklentileri (uyumluluk katmanı)" grubunda görünür. Hepsi **kapalı** gelir;
 her eklenti tek tek açılır. Her eklentinin altında bir uyumluluk raporu vardır: eklentinin kullanmaya çalıştığı
-ama Defter'de olmayan API üyeleri ("desteklenmiyor: …") orada listelenir. Eklenti ayarları `data.json`
+ama Onedaisy Note'ta olmayan API üyeleri ("desteklenmiyor: …") orada listelenir. Eklenti ayarları `data.json`
 dosyasında, Obsidian'la aynı yerde tutulur.
 
 **Güvenlik:** etkinleştirilen eklentinin kodu uygulama penceresinin yetkileriyle çalışır; açık notlarınızı
@@ -506,19 +506,19 @@ Notların, **gizli (private)** bir GitHub deposu üzerinden bilgisayarınla tele
 **1. Bilgisayarda**
 
 1. GitHub hesabın yoksa <https://github.com/signup> adresinden aç.
-2. Defter'de **Ayarlar → Eşitleme → Kur** de.
+2. Onedaisy Note'ta **Ayarlar → Eşitleme → Kur** de.
 3. **Yeni depo sayfasını aç** bağlantısına bas, **Private** seçili olsun, **Create repository** de.
 4. Deftere dön, **Anahtar sayfasını aç** bağlantısına bas ve sayfada şunları yap:
-   - **Expiration:** uzun bir süre seç (dolunca Defter yenisini ister),
+   - **Expiration:** uzun bir süre seç (dolunca Onedaisy Note yenisini ister),
    - **Repository access:** **Only select repositories** → az önce açtığın depoyu seç,
    - **Permissions → Contents:** **Read and write** (başka izin gerekmez),
    - **Generate token** de ve `github_pat_` ile başlayan metni kopyala. GitHub onu yalnız bir kez gösterir.
-5. Metni Defter'deki kutuya yapıştır. Depo kendiliğinden seçilir; seçilmezse listeden dokun ya da
+5. Metni Onedaisy Note'taki kutuya yapıştır. Depo kendiliğinden seçilir; seçilmezse listeden dokun ya da
    `kullanıcı/depo` diye yaz. **Bağlan ve eşitle** de.
 
 **2. Telefonda**
 
-1. Defter'i aç, sağ üstteki **⋮ → Şimdi eşitle** de (ya da **⋮ → Ayarlar → Eşitleme**), sonra **Kur**.
+1. Onedaisy Note'u aç, sağ üstteki **⋮ → Şimdi eşitle** de (ya da **⋮ → Ayarlar → Eşitleme**), sonra **Kur**.
 2. İlk adımı (yeni depo) atla. **Anahtar sayfasını aç** ile telefon için ikinci bir anahtar oluştur: aynı
    ayarlar, **aynı depo**. (Her cihaza ayrı anahtar, telefon kaybolursa yalnız onunkini iptal etmeni sağlar.)
 3. Anahtarı yapıştır, **Bağlan ve eşitle** de. Bilgisayardaki notlar gelir; telefondakiler de depoya eklenir.
@@ -571,12 +571,12 @@ bilgisayar arasında dolaşır. Ayarlar → Eşitleme → **Gelişmiş: git ile 
 
 Kurulum: **Depoyu başlat** (`git init`, yoksa `.gitignore`, ilk kayıt) → adresi yazıp **Kaydet** →
 **Şimdi eşitle**. İkinci bilgisayarda depoyu `git clone` ile indirip klasörü kasa olarak açmak yeter.
-`user.name` / `user.email` hiç ayarlı değilse yalnız o depo için `Defter` / `defter@localhost` yazılır.
+`user.name` / `user.email` hiç ayarlı değilse yalnız o depo için `Onedaisy Note` / `defter@localhost` yazılır.
 
 **Şimdi eşitle** (alt köşedeki düğme, komut paleti ya da ayarlar) sırasıyla şunları yapar:
 
 1. Açık notları kaydeder.
-2. Değişiklik varsa hepsini kaydeder (`git add -A`, `git commit`; ileti: `Defter: 2026-12-21 14:32 (3 dosya)`).
+2. Değişiklik varsa hepsini kaydeder (`git add -A`, `git commit`; ileti: `Onedaisy Note: 2026-12-21 14:32 (3 dosya)`).
 3. Uzak depoyu getirir (`git fetch`) ve oradaki yeni kayıtları birleştirir (`git merge`; rebase yok).
 4. Gönderir (`git push`; ilk seferde izlenen dalı da ayarlar).
 
@@ -704,7 +704,7 @@ da servis yoktur; site ağdan hiçbir şey yüklemez (CDN yok, yazı tipleri ve 
 - JavaScript kapalıyken de site okunur ve gezilir (arama, tema düğmesi ve grafta
   kaydırma/yakınlaştırma dışında).
 
-**Klasör güvenliği:** Site yalnız boş bir klasöre ya da daha önce Defter'in yazdığı bir siteye
+**Klasör güvenliği:** Site yalnız boş bir klasöre ya da daha önce Onedaisy Note'un yazdığı bir siteye
 (içinde `.defter-site` işaret dosyası olan klasöre) aktarılır; kasanın içine aktarılmaz. İşaret
 dosyası yazılan dosyaların listesini tutar. Aynı klasöre yeniden aktarırken yalnız bu listedeki
 dosyalar (ve onlardan boşalan dizinler) silinir; klasöre sonradan koyduğun `CNAME`, `.git` gibi
@@ -752,7 +752,7 @@ Tarayıcıdan göndermek için yeni bir yer imi oluştur ve adresine şunu yaz (
 javascript:(()=>{location.href='defter://clip?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)+'&text='+encodeURIComponent(String(getSelection()).slice(0,2000))})()
 ```
 
-Yer imine basınca Defter öne gelir ve kaydetme penceresi açılır. Bağlantı yalnız pencereyi doldurur: sen düğmeye
+Yer imine basınca Onedaisy Note öne gelir ve kaydetme penceresi açılır. Bağlantı yalnız pencereyi doldurur: sen düğmeye
 basmadan sayfa indirilmez, not yazılmaz (`defter://` bağlantısını herhangi bir site de açtırabilir). Sayfada metin
 seçiliyse sayfayı hiç indirmeden yalnız o metni de kaydedebilirsin.
 
@@ -765,10 +765,10 @@ bu depoda hiç derlenmedi (derleme ortamında Android SDK yoktu). İlk kurulumda
 
 ### APK'yı edinme ve kurma
 
-1. [Son sürümün sayfasından](https://github.com/hakandinler27/odoo/releases/latest) `Defter-Android-<sürüm>.apk`
+1. [Son sürümün sayfasından](https://github.com/hakandinler27/odoo/releases/latest) `Onedaisy-Note-Android-<sürüm>.apk`
    dosyasını indir. Yeni `v*` etiketlerinde kendiliğinden eklenir; var olan bir sürüme eklemek için
    **Actions → "Android APK (hata ayıklama)" → Run workflow** ile “etiket” kutusuna `v0.1.0` gibi yaz. Kutu
-   boşsa yalnız derlenir ve APK çalıştırma sayfasındaki `Defter-Android` paketinde kalır.
+   boşsa yalnız derlenir ve APK çalıştırma sayfasındaki `Onedaisy-Note-Android` paketinde kalır.
 2. APK'yı telefona aktar (kablo, e-posta, bulut…), dosya yöneticisinden dokun ve "bilinmeyen
    kaynaklardan yükleme"ye izin ver. Android 8 (API 26) ve üstü gerekir.
 3. APK depodaki sabit hata ayıklama anahtarıyla (`mobile/android/app/debug.keystore`) imzalanır;

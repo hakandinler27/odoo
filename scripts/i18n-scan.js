@@ -79,5 +79,5 @@ if (process.argv[1] === import.meta.filename) {
   const files = process.argv.slice(2);
   const r = report(files.length ? files.map((f) => path.relative(root, path.resolve(f))) : uiFiles());
   console.log(`# sarılmamış: ${r.bare.length}\n${r.bare.join('\n')}\n\n# çevirisi yok: ${r.missing.length}\n${r.missing.join('\n')}`);
-  if (!files.length) console.log(`\n# index.html: ${htmlKeys().filter((k) => !Object.hasOwn(en, k) && k !== 'Defter').join(' | ')}\n\n# kullanılmayan: ${r.unused.length}\n${r.unused.join('\n')}`);
+  if (!files.length) console.log(`\n# index.html: ${htmlKeys().filter((k) => !Object.hasOwn(en, k) && k !== 'Onedaisy Note').join(' | ')}\n\n# kullanılmayan: ${r.unused.length}\n${r.unused.join('\n')}`);
 }

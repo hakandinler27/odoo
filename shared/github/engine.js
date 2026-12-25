@@ -301,7 +301,7 @@ export class SyncEngine {
       Object.assign(state, { files: {}, incoming: {}, outgoing: null, head: null, seen: [], blobs: [] });
       await this.#save();
       const own = await this.fs.readBytes('.gitignore').catch(() => null);
-      await this.client.putFirstFile('.gitignore', own?.length ? own : new TextEncoder().encode(DEFAULT_GITIGNORE), 'Defter: ilk kayıt'); // i18n-ignore (depoda saklanır)
+      await this.client.putFirstFile('.gitignore', own?.length ? own : new TextEncoder().encode(DEFAULT_GITIGNORE), 'Onedaisy Note: ilk kayıt'); // i18n-ignore (depoda saklanır)
       head = await this.#net(() => this.client.head(this.branch));
       if (!head) throw new SyncError('server', { detail: 'empty' });
     }

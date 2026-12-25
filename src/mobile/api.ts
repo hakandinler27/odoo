@@ -22,7 +22,7 @@ const MAX_ATTACHMENT = 100 * 1024 * 1024;
 
 const welcome = () => L(`# Hoş geldin
 
-Bu, Defter'in mobil sürümü. Notların düz Markdown dosyalarıdır ve bu cihazda, uygulamanın kendi deposunda durur.
+Bu, Onedaisy Note'un mobil sürümü. Notların düz Markdown dosyalarıdır ve bu cihazda, uygulamanın kendi deposunda durur.
 
 - Sol üstteki düğme **dosyaları**, aramayı ve etiketleri açar; sağ üstteki **ana hattı** ve geri bağlantıları.
 - **⋮** menüsünde komut paleti, hızlı geçiş, görünüm ve kasa işlemleri var.

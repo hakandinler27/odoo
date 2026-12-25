@@ -13,7 +13,9 @@ test('Türkçede kaynak metin aynen, değişkenler yerinde', () => {
 });
 
 test('dil doğrulanır, çevirisi olmayan metin Türkçe kalır', () => {
-  assert.equal(validLang('xx'), 'tr');
+  assert.equal(validLang('xx'), 'en');
+  assert.equal(validLang(undefined), 'en'); // Dil seçilmemişse İngilizce.
+  assert.equal(validLang('tr'), 'tr');
   setLang('en');
   assert.equal(lang(), 'en');
   assert.equal(L('böyle bir metin yok@@x'), 'böyle bir metin yok');
@@ -37,5 +39,5 @@ test('sözlük: parçalar çelişmez, yer tutucular kaynakla aynı', () => {
 test('arayüzdeki bütün metinler sarılı ve çevrili, sözlükte fazlalık yok', async () => {
   const { htmlKeys, report, uiFiles } = await import('../scripts/i18n-scan.js');
   assert.deepEqual(report(uiFiles()), { bare: [], missing: [], unused: [] });
-  assert.deepEqual(htmlKeys().filter((k) => k !== 'Defter' && !Object.hasOwn(en, k)), []);
+  assert.deepEqual(htmlKeys().filter((k) => k !== 'Onedaisy Note' && !Object.hasOwn(en, k)), []);
 });

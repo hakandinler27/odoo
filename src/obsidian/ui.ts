@@ -1,5 +1,5 @@
 // Obsidian'ın arayüz sınıfları: Notice, Modal, SuggestModal, FuzzySuggestModal, Menu, Setting ve bileşenleri.
-// Pencereler ve menüler Defter'in kendi pencere/menü altyapısıyla açılır; sınıf adları Obsidian'ınkilerle aynıdır
+// Pencereler ve menüler Onedaisy Note'un kendi pencere/menü altyapısıyla açılır; sınıf adları Obsidian'ınkilerle aynıdır
 // ki eklentilerin styles.css'i ve obsidian.css'teki eşlemeler tutsun.
 import { moment } from '../../shared/obsidian/moment.js';
 import { L } from '../i18n';
@@ -394,7 +394,7 @@ export class MenuItem {
   }
 }
 
-/** Defter'in bağlam menüsüyle gösterilir (ikonlar ve alt menüler çizilmez). */
+/** Onedaisy Note'un bağlam menüsüyle gösterilir (ikonlar ve alt menüler çizilmez). */
 export class Menu extends Component {
   items: (MenuItem | null)[] = [];
   private hideCallback: (() => unknown) | null = null;

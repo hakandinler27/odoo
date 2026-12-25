@@ -10,22 +10,26 @@
 import { en } from './i18n/en.js';
 
 export const LANGUAGES = [
-  ['tr', 'Türkçe'],
   ['en', 'English'],
+  ['tr', 'Türkçe'],
 ];
 export const LANG_KEY = 'language';
+/** Dil seçilmemişse arayüz bu dilde açılır. */
+export const DEFAULT_LANG = 'en';
 
 const DICTS = { en };
 const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 
 /** @param {unknown} lang */
-export const validLang = (lang) => (LANGUAGES.some(([id]) => id === lang) ? /** @type {'tr' | 'en'} */ (lang) : 'tr');
+export const validLang = (lang) => (LANGUAGES.some(([id]) => id === lang) ? /** @type {'tr' | 'en'} */ (lang) : DEFAULT_LANG);
 
+/** Sayfası olmayan süreçler (ana süreç, iş parçacıkları) dili setLang ile öğrenir; o ana dek kaynak dil geçerlidir. */
 function initial() {
+  if (typeof document === 'undefined') return 'tr';
   try {
-    return typeof document === 'undefined' ? 'tr' : validLang(document.defaultView?.localStorage.getItem(LANG_KEY));
+    return validLang(document.defaultView?.localStorage.getItem(LANG_KEY));
   } catch {
-    return 'tr';
+    return DEFAULT_LANG;
   }
 }
 let current = initial();

@@ -275,7 +275,7 @@ export default {
     'Notes are kept in this browser\'s local storage (IndexedDB); they\'re lost if the browser data is cleared. Export the vault as a zip for a backup.',
   [`# Hoş geldin
 
-Bu, Defter'in mobil sürümü. Notların düz Markdown dosyalarıdır ve bu cihazda, uygulamanın kendi deposunda durur.
+Bu, Onedaisy Note'un mobil sürümü. Notların düz Markdown dosyalarıdır ve bu cihazda, uygulamanın kendi deposunda durur.
 
 - Sol üstteki düğme **dosyaları**, aramayı ve etiketleri açar; sağ üstteki **ana hattı** ve geri bağlantıları.
 - **⋮** menüsünde komut paleti, hızlı geçiş, görünüm ve kasa işlemleri var.
@@ -288,7 +288,7 @@ Bilgisayardaki kasa klasörünü zip yap, telefona gönder ve **⋮ → Kasalar 
 Telefondaki notları bilgisayara almak için aynı pencerede **Zip olarak dışa aktar**.
 `]: `# Welcome
 
-This is the mobile version of Defter. Your notes are plain Markdown files, kept on this device in the app\'s own storage.
+This is the mobile version of Onedaisy Note. Your notes are plain Markdown files, kept on this device in the app\'s own storage.
 
 - The button at the top left opens your **files**, search and tags; the one at the top right opens the **outline** and backlinks.
 - The **⋮** menu has the command palette, quick switcher, view and vault actions.
@@ -348,5 +348,5 @@ To get the notes on your phone onto your computer, choose **Export as zip** in t
     'Notes are kept on this device in the app\'s own storage: other apps can\'t see them, and they\'re deleted if the app is uninstalled. To back them up or move them to a computer, export the vault as a zip.',
   'Dosya paylaşılamadı: {0}': 'Couldn\'t share the file: {0}',
   'Yazdırma ve PDF dışa aktarma mobil sürümde yok; masaüstü sürümünü kullan.': 'Printing and PDF export aren\'t available in the mobile app; use the desktop version.',
-  'Defter açılamadı:\n{0}': 'Couldn\'t open Defter:\n{0}',
+  'Onedaisy Note açılamadı:\n{0}': 'Couldn\'t open Onedaisy Note:\n{0}',
 };

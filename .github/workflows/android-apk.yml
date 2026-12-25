@@ -67,7 +67,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Defter-Android
+          name: Onedaisy-Note-Android
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
@@ -85,11 +85,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Defter-Android
+          name: Onedaisy-Note-Android
           path: apk
       - name: APK'yı sürüme ekle
         run: |
-          file="Defter-Android-${TAG#v}.apk"
+          file="Onedaisy-Note-Android-${TAG#v}.apk"
           mv apk/*.apk "$file"
           # Sürümü Windows iş akışı da oluşturuyor olabilir: hazır olana kadar (en çok 20 dakika) beklenir.
           for i in $(seq 1 40); do gh release view "$TAG" >/dev/null 2>&1 && break; sleep 30; done

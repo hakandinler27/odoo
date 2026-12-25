@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "minAppVersion": "1.0.0",
   "description": "En üstte require('child_process') yapar: yüklenememeli, uygulama etkilenmemeli.",
-  "author": "Defter testleri",
+  "author": "Onedaisy Note testleri",
   "isDesktopOnly": true
 }

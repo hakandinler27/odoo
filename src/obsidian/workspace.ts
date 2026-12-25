@@ -1,4 +1,4 @@
-// Workspace, yapraklar ve görünümler. Defter'in bölme düzeni Obsidian'ınkinden farklıdır; burada yalnız
+// Workspace, yapraklar ve görünümler. Onedaisy Note'un bölme düzeni Obsidian'ınkinden farklıdır; burada yalnız
 // "etkin not" kavramı ve sağ panele çizilen basit özel görünümler (ItemView) karşılanır.
 import type { EditorView } from '@codemirror/view';
 import { getLinkpath } from '../../shared/obsidian/util.js';
@@ -173,7 +173,7 @@ export class Workspace extends Events {
   private panelLeaves: WorkspaceLeaf[] = [];
   private views = new WeakMap<EditorView, MarkdownView>();
   private mainLeaf = new WorkspaceLeaf(this, 'main');
-  /** Özel görünümler için panel açan işlev (eklentinin Defter API'sinden). */
+  /** Özel görünümler için panel açan işlev (eklentinin Onedaisy Note API'sinden). */
   panelFor: (pluginId: string, title: string) => HTMLElement | null = () => null;
   /** Editör uzantıları yeniden uygulanmalı (registerEditorExtension dizisi değişti). */
   onUpdateOptions: () => void = () => {};

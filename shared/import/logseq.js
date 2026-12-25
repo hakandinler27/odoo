@@ -9,7 +9,7 @@ import { cleanTag, decodePath, frontmatter, isoDate, mapOutsideCode, mapProse, r
 const UUID = '[\\da-f]{8}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{12}';
 const PROP = /^([^\s:][^\s:]{0,60}):: ?(.*)$/;
 const MARKER = /^(TODO|DOING|NOW|LATER|WAITING|WAIT|IN-PROGRESS|STARTED|DONE|CANCELED|CANCELLED)(?:\s+|$)/;
-/** Logseq'in kendi iç özellikleri: Defter'de anlamı yok. */
+/** Logseq'in kendi iç özellikleri: Onedaisy Note'ta anlamı yok. */
 const INTERNAL = /^(?:id|collapsed|heading|background-color|created-at|updated-at|ls-type|logseq\..*|hl-.*|card-.*|icon|filters|exclude-from-graph-view|public)$/i;
 
 const MONTH = 'January February March April May June July August September October November December'.split(' ');

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'local.defter.mobile',
-  appName: 'Defter',
+  appName: 'Onedaisy Note',
   webDir: 'www',
   // Günlük açıkken Capacitor her eklenti çağrısının içeriğini (notlar, GitHub anahtarı) sistem günlüğüne yazar.
   loggingBehavior: 'none',

@@ -1,6 +1,6 @@
 /* Obsidian eklentilerinin styles.css dosyaları Obsidian'ın CSS değişkenlerine ve sınıf adlarına dayanır.
-   Burada yaygın değişkenler Defter'in tema değişkenlerinden türetilir ve yaygın sınıflar biçimlendirilir.
-   Değişkenler Defter'in kendi adlarıyla çakışmaz; sınıf kuralları yalnız uyumluluk katmanının ürettiği
+   Burada yaygın değişkenler Onedaisy Note'un tema değişkenlerinden türetilir ve yaygın sınıflar biçimlendirilir.
+   Değişkenler Onedaisy Note'un kendi adlarıyla çakışmaz; sınıf kuralları yalnız uyumluluk katmanının ürettiği
    kapların (.ob-scope, .notice, .plugin-block, .ob-view) içinde geçerlidir, uygulamanın geri kalanına dokunmaz. */
 :root {
   --background-primary: var(--bg);

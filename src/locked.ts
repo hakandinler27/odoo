@@ -384,7 +384,7 @@ export function createLocked(host: LockedHost) {
                   L('Yalnız bundan sonraki kayıtlar korunur. Notun daha önce şifresiz (ya da eski parolayla) kaydedilmiş sürümleri git geçmişinde, bulut yedeklerinde ve çöp kutusunda olduğu gibi kalır.'),
                 )
               : null,
-            opts.versions ? h('label', { className: 'check' }, forget, L`Bu notun Defter'deki ${opts.versions} eski sürümünü kalıcı olarak sil (.defter/history)`) : null,
+            opts.versions ? h('label', { className: 'check' }, forget, L`Bu notun Onedaisy Note'taki ${opts.versions} eski sürümünü kalıcı olarak sil (.defter/history)`) : null,
             error,
             h('div', { className: 'actions' }, h('button', { type: 'button', onclick: () => (close(), resolve(null)) }, L('Vazgeç')), h('button', { type: 'submit', className: 'primary' }, opts.button)),
           );

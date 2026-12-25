@@ -61,7 +61,7 @@ const sampleManifest = () => ({
   description: L('Okuma süresi göstergesi, tarih damgası komutu ve ```ilerleme kod bloğu.'),
 });
 
-const sampleMain = () => `// ${L('Defter örnek eklentisi. Bu dosyayı değiştirip Eklentiler penceresinden "Yeniden yükle" de.')}
+const sampleMain = () => `// ${L('Onedaisy Note örnek eklentisi. Bu dosyayı değiştirip Eklentiler penceresinden "Yeniden yükle" de.')}
 // ${L('API\'nin tamamı README\'nin "Eklentiler" bölümünde.')}
 
 export function activate(defter) {

@@ -165,7 +165,7 @@ public class GitHubPlugin extends Plugin {
                 String name = it.next();
                 conn.setRequestProperty(name, headers.getString(name));
             }
-            conn.setRequestProperty("User-Agent", "Defter");
+            conn.setRequestProperty("User-Agent", "Onedaisy Note");
             conn.setRequestProperty("Authorization", "Bearer " + token);
             String body = call.getString("body");
             if (body != null) {

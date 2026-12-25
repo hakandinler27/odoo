@@ -21,7 +21,7 @@ export class RequireError extends Error {
 
 /**
  * @param {string} name istenen modül
- * @param {Record<string, unknown>} registry Defter'in sağladığı modüller (obsidian, @codemirror/*, @lezer/*)
+ * @param {Record<string, unknown>} registry Onedaisy Note'un sağladığı modüller (obsidian, @codemirror/*, @lezer/*)
  * @returns {unknown}
  */
 export function resolveModule(name, registry) {
@@ -30,13 +30,13 @@ export function resolveModule(name, registry) {
   const bare = key.replace(/^node:/, '');
   if (key.startsWith('node:') || NODE_MODULES.has(bare) || NODE_MODULES.has(bare.split('/')[0])) {
     throw new RequireError(
-      L`require('${key}'): Node.js/Electron modülleri Defter'de desteklenmiyor (eklentiler arayüz sürecinde, Node erişimi olmadan çalışır)`,
+      L`require('${key}'): Node.js/Electron modülleri Onedaisy Note'ta desteklenmiyor (eklentiler arayüz sürecinde, Node erişimi olmadan çalışır)`,
       'node',
       key,
     );
   }
   if (/^@(codemirror|lezer)\//.test(key)) {
-    throw new RequireError(L`require('${key}'): Defter bu CodeMirror/Lezer paketini içermiyor`, 'missing', key);
+    throw new RequireError(L`require('${key}'): Onedaisy Note bu CodeMirror/Lezer paketini içermiyor`, 'missing', key);
   }
-  throw new RequireError(L`require('${key}'): modül bulunamadı (Defter'de desteklenmiyor; eklenti paketine gömülmüş olmalıydı)`, 'missing', key);
+  throw new RequireError(L`require('${key}'): modül bulunamadı (Onedaisy Note'ta desteklenmiyor; eklenti paketine gömülmüş olmalıydı)`, 'missing', key);
 }

@@ -161,12 +161,12 @@ export class FileManager {
   promptForDeletion(file: TFile | TFolder): Promise<void> {
     return rt.host.confirm(L`“${file.name}” çöp kutusuna taşınsın mı?`, L('Sil')).then((ok) => (ok ? this.vault.delete(file) : undefined));
   }
-  /** Defter her zaman wikilink üretir: `[[Ad#alt|takma]]`; not olmayan dosyalar `![[...]]` olarak gömülür. */
+  /** Onedaisy Note her zaman wikilink üretir: `[[Ad#alt|takma]]`; not olmayan dosyalar `![[...]]` olarak gömülür. */
   generateMarkdownLink(file: TFile, _sourcePath: string, subpath = '', alias = '') {
     const name = file.extension === 'md' ? rt.host.linkName(file.path) : file.path;
     return `${file.extension === 'md' ? '' : '!'}[[${name}${subpath ?? ''}${alias ? '|' + alias : ''}]]`;
   }
-  /** Yeni notların oluşturulacağı klasör: kaynak notun klasörü (Defter'in "Yeni not" davranışı), yoksa kök. */
+  /** Yeni notların oluşturulacağı klasör: kaynak notun klasörü (Onedaisy Note'un "Yeni not" davranışı), yoksa kök. */
   getNewFileParent(sourcePath: string, _newFilePath?: string): TFolder {
     const src = sourcePath ? this.vault.getAbstractFileByPath(sourcePath) : null;
     return src?.parent ?? this.vault.getRoot();

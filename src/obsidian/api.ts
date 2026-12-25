@@ -126,7 +126,7 @@ function postContext(owner: Component, path: string, el: HTMLElement, source?: s
     addChild(child: Component) {
       owner.addChild(child);
     },
-    /** Satır konumları bilinmez (Defter işlenmiş içerikte bölüm-satır eşlemesi tutmaz). */
+    /** Satır konumları bilinmez (Onedaisy Note işlenmiş içerikte bölüm-satır eşlemesi tutmaz). */
     getSectionInfo: (_el: HTMLElement) => null,
     /** Kod bloklarında bloğun kaynağı (Obsidian'da yoktur; hata ayıklamaya yardımcı). */
     source,
@@ -140,7 +140,7 @@ export class Plugin extends Component {
   constructor(app: any, manifest: any) {
     super();
     const ctx = CONTEXTS.get(manifest);
-    if (!ctx) throw new Error(L('Plugin yalnız Defter tarafından oluşturulabilir'));
+    if (!ctx) throw new Error(L('Plugin yalnız Onedaisy Note tarafından oluşturulabilir'));
     this._ctx = ctx;
     this.app = app;
     this.manifest = manifest;
@@ -238,7 +238,7 @@ export class Plugin extends Component {
   async saveData(data: unknown): Promise<void> {
     await rt.call('writeData', this._ctx.folder, JSON.stringify(data ?? null, null, 2));
   }
-  // ---- Defter'de karşılığı olmayan kayıtlar: çağrı kaydedilir, eklenti çalışmaya devam eder ----
+  // ---- Onedaisy Note'ta karşılığı olmayan kayıtlar: çağrı kaydedilir, eklenti çalışmaya devam eder ----
   removeCommand(_id: string) {
     this._ctx.unsupported('Plugin.removeCommand');
   }

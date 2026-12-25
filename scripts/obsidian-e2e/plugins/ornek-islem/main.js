@@ -1,5 +1,5 @@
 "use strict";
-/* Defter uyumluluk testi: tsc (CommonJS) çıktısı biçiminde örnek eklenti; CodeMirror paketleri dış bağımlılıktır. */
+/* Onedaisy Note uyumluluk testi: tsc (CommonJS) çıktısı biçiminde örnek eklenti; CodeMirror paketleri dış bağımlılıktır. */
 Object.defineProperty(exports, "__esModule", { value: true });
 const obsidian_1 = require("obsidian");
 const view_1 = require("@codemirror/view");

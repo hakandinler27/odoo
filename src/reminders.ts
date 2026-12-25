@@ -231,8 +231,8 @@ export function initBackground(host: { commands: Record<string, () => unknown>; 
 
 // ---------- İzin ve deneme ----------
 
-const DENIED = () => L('Bildirim izni kapalı. Telefonun Ayarlar → Uygulamalar → Defter → Bildirimler bölümünden açabilirsin.');
-const MUTED = () => L('“Görev hatırlatmaları” bildirim kanalı kapatılmış. Telefonun Ayarlar → Uygulamalar → Defter → Bildirimler bölümünden aç.');
+const DENIED = () => L('Bildirim izni kapalı. Telefonun Ayarlar → Uygulamalar → Onedaisy Note → Bildirimler bölümünden açabilirsin.');
+const MUTED = () => L('“Görev hatırlatmaları” bildirim kanalı kapatılmış. Telefonun Ayarlar → Uygulamalar → Onedaisy Note → Bildirimler bölümünden aç.');
 
 /** Telefonda bildirim iznini ister; verilmediyse nereden açılacağını söyler. */
 async function askPermission() {
@@ -253,7 +253,7 @@ async function sendTest(): Promise<{ ok: boolean; hint: string }> {
   await phone.test({ delay: 5000, title: L('Deneme bildirimi'), body: L('Hatırlatmalar bu telefona böyle gelecek.'), exact: status.exact });
   return {
     ok: true,
-    hint: L('Bildirim birkaç saniye içinde gelecek; beklerken uygulamadan çıkabilirsin. Gelmezse telefonun pil ayarlarında Defter\'i “kısıtlanmamış” yap.'),
+    hint: L('Bildirim birkaç saniye içinde gelecek; beklerken uygulamadan çıkabilirsin. Gelmezse telefonun pil ayarlarında Onedaisy Note\'u “kısıtlanmamış” yap.'),
   };
 }
 
@@ -272,10 +272,10 @@ export function reminderSettings(row: Row, toggle: Toggle): HTMLElement[] {
   const desktopRows = [
     row(
       L('Pencere kapanınca arka planda çalış'),
-      L('Hatırlatmalar pencere kapalıyken de gelsin diye Defter saatin yanındaki simgede çalışmayı sürdürür. Tamamen kapatmak için simgeye sağ tıklayıp “Çık” de. Kapalıyken pencereyle birlikte uygulama da kapanır.'),
+      L('Hatırlatmalar pencere kapalıyken de gelsin diye Onedaisy Note saatin yanındaki simgede çalışmayı sürdürür. Tamamen kapatmak için simgeye sağ tıklayıp “Çık” de. Kapalıyken pencereyle birlikte uygulama da kapanır.'),
       background,
     ),
-    row(L('Windows ile birlikte başlat'), L('Bilgisayar açılınca Defter penceresiz, simge olarak başlar; böylece hatırlatmalar sen uygulamayı açmadan da gelir.'), startup),
+    row(L('Windows ile birlikte başlat'), L('Bilgisayar açılınca Onedaisy Note penceresiz, simge olarak başlar; böylece hatırlatmalar sen uygulamayı açmadan da gelir.'), startup),
   ];
   for (const el of desktopRows) el.hidden = true;
 

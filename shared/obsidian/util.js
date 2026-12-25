@@ -53,7 +53,7 @@ export function validPluginId(id) {
 
 const MODS = { mod: 'Ctrl', ctrl: 'Ctrl', meta: 'Ctrl', shift: 'Shift', alt: 'Alt' };
 /**
- * Obsidian kısayolu ({ modifiers: ['Mod', 'Shift'], key: 'k' }) -> Defter bileşimi ("Ctrl+Shift+K").
+ * Obsidian kısayolu ({ modifiers: ['Mod', 'Shift'], key: 'k' }) -> Onedaisy Note bileşimi ("Ctrl+Shift+K").
  * Değiştiricisiz kısayollar (yazmayı engeller) boş döner.
  * @param {{ modifiers?: string[], key?: string } | null | undefined} hotkey
  */

@@ -282,7 +282,7 @@ export default {
   'Sıfırlama ya da yedek anahtar yoktur; parola kaybolursa not da kaybolur.': 'There is no reset or backup key; if the password is lost, so is the note.',
   'Yalnız bundan sonraki kayıtlar korunur. Notun daha önce şifresiz (ya da eski parolayla) kaydedilmiş sürümleri git geçmişinde, bulut yedeklerinde ve çöp kutusunda olduğu gibi kalır.':
     'Only saves from now on are protected. Versions already saved without encryption (or with the old password) remain as they are in Git history, cloud backups and the trash.',
-  "Bu notun Defter'deki {0} eski sürümünü kalıcı olarak sil (.defter/history)": (count) => `Permanently delete ${n(count, 'previous version')} of this note kept by Defter (.defter/history)`,
+  "Bu notun Onedaisy Note'taki {0} eski sürümünü kalıcı olarak sil (.defter/history)": (count) => `Permanently delete ${n(count, 'previous version')} of this note kept by Onedaisy Note (.defter/history)`,
   'Parola en az {0} karakter olmalı.': 'The password must be at least {0} characters long.',
   'İki parola aynı değil.': 'The passwords don\'t match.',
   '“{0}” notunu şifrele': 'Encrypt “{0}”',
@@ -313,7 +313,7 @@ export default {
   'Şifreli dosya bozuk ya da eksik. Dosya değiştirilmedi; eski sürümlerinden birini deneyebilirsin.':
     'The encrypted file is damaged or incomplete. The file was not changed; you can try one of its previous versions.',
   'Dosyada çözülmemiş bir eşitleme çakışması var. Önce çakışmada bir tarafı seç.': 'The file contains an unresolved sync conflict. Choose one side of the conflict first.',
-  "Bu not uygulamanın daha yeni bir sürümüyle şifrelenmiş. Defter'i güncelle.": 'This note was encrypted with a newer version of the app. Update Defter.',
+  "Bu not uygulamanın daha yeni bir sürümüyle şifrelenmiş. Onedaisy Note'u güncelle.": 'This note was encrypted with a newer version of the app. Update Onedaisy Note.',
   'Şifreleme doğrulanamadı; dosyaya yazılmadı.': 'Could not verify the encryption; nothing was written to the file.',
   'Parola yanlış (ya da dosya değiştirilmiş). Dosyaya dokunulmadı.': 'Wrong password (or the file has been modified). The file was not touched.',
 
@@ -324,7 +324,7 @@ export default {
   'Geçersiz sürüm: {0}': 'Invalid version: {0}',
   'Örnek eklenti': 'Sample plugin',
   'Okuma süresi göstergesi, tarih damgası komutu ve ```ilerleme kod bloğu.': 'Reading time indicator, timestamp command and an ```ilerleme (progress) code block.',
-  'Defter örnek eklentisi. Bu dosyayı değiştirip Eklentiler penceresinden "Yeniden yükle" de.': 'Defter sample plugin. Edit this file, then click "Reload" in the Plugins window.',
+  'Onedaisy Note örnek eklentisi. Bu dosyayı değiştirip Eklentiler penceresinden "Yeniden yükle" de.': 'Onedaisy Note sample plugin. Edit this file, then click "Reload" in the Plugins window.',
   'API\'nin tamamı README\'nin "Eklentiler" bölümünde.': 'The full API is described in the "Eklentiler" (Plugins) section of the README.',
   'Durum çubuğunda okuma süresi': 'Reading time in the status bar',
   'dk okuma': 'min read',
@@ -389,13 +389,13 @@ export default {
   'Yanıt çok büyük': 'The response is too large',
   'Bilinmeyen yöntem: {0}': 'Unknown method: {0}',
   'Geçersiz satır: {0}': 'Invalid line: {0}',
-  "require('{0}'): Node.js/Electron modülleri Defter'de desteklenmiyor (eklentiler arayüz sürecinde, Node erişimi olmadan çalışır)":
-    "require('{0}'): Node.js/Electron modules are not supported in Defter (plugins run in the renderer process without Node access)",
-  "require('{0}'): Defter bu CodeMirror/Lezer paketini içermiyor": "require('{0}'): Defter does not include this CodeMirror/Lezer package",
-  "require('{0}'): modül bulunamadı (Defter'de desteklenmiyor; eklenti paketine gömülmüş olmalıydı)":
-    "require('{0}'): module not found (not supported in Defter; it should have been bundled with the plugin)",
+  "require('{0}'): Node.js/Electron modülleri Onedaisy Note'ta desteklenmiyor (eklentiler arayüz sürecinde, Node erişimi olmadan çalışır)":
+    "require('{0}'): Node.js/Electron modules are not supported in Onedaisy Note (plugins run in the renderer process without Node access)",
+  "require('{0}'): Onedaisy Note bu CodeMirror/Lezer paketini içermiyor": "require('{0}'): Onedaisy Note does not include this CodeMirror/Lezer package",
+  "require('{0}'): modül bulunamadı (Onedaisy Note'ta desteklenmiyor; eklenti paketine gömülmüş olmalıydı)":
+    "require('{0}'): module not found (not supported in Onedaisy Note; it should have been bundled with the plugin)",
   'komut {0}': 'command {0}',
-  'Plugin yalnız Defter tarafından oluşturulabilir': 'Plugin can only be created by Defter',
+  'Plugin yalnız Onedaisy Note tarafından oluşturulabilir': 'Plugin can only be created by Onedaisy Note',
   'şerit düğmesi {0}': 'ribbon button {0}',
   'Bu komut açık bir not ister.': 'This command needs an open note.',
   'olay {0}': 'event {0}',

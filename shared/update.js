@@ -105,7 +105,7 @@ export function describe(status) {
     case 'ready':
       return L`Sürüm${v} indirildi; yeniden başlatınca kurulur.`;
     case 'none':
-      return L('Defter güncel.');
+      return L('Onedaisy Note güncel.');
     case 'error':
       return L`Denetlenemedi: ${status.message || L('Bilinmeyen hata')}`;
     default:

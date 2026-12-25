@@ -45,7 +45,7 @@ test('saklanan metinler ve dosya adları dile bağlı değildir', async () => {
   setLang('en');
   const en = await sealed();
   assert.equal(tr, en);
-  assert.match(en, /Bu not Defter ile parola korumalı/);
+  assert.match(en, /Bu not Onedaisy Note ile parola korumalı/);
 });
 
 test('son eşitleme sonucu dil değişince yeni dilde okunur; eski kayıt olduğu gibi kalır', async (t) => {
@@ -60,7 +60,7 @@ test('son eşitleme sonucu dil değişince yeni dilde okunur; eski kayıt olduğ
   const { lastResult } = await git.status();
   assert.equal(lastResult.message, 'No remote repository URL is set. 1 file committed locally.');
   assert.deepEqual(Object.keys(lastResult), ['outcome', 'message', 'at']);
-  assert.match(execFileSync('git', ['log', '--format=%s'], { cwd: root, encoding: 'utf8' }), /\(1 dosya\)\nDefter: ilk kayıt/);
+  assert.match(execFileSync('git', ['log', '--format=%s'], { cwd: root, encoding: 'utf8' }), /\(1 dosya\)\nOnedaisy Note: ilk kayıt/);
   const file = path.join(root, '.git', 'defter-sync.json');
   await fs.writeFile(file, JSON.stringify({ lastSync: null, lastResult: { outcome: 'synced', message: 'Eşitlendi.', at: 'x' } }));
   assert.equal((await git.status()).lastResult.message, 'Eşitlendi.');

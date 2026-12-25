@@ -79,7 +79,7 @@ export function initReminders({ ipcMain, Notification, powerMonitor, shell, getV
     return n;
   }
 
-  /** Kullanıcı şu anda Defter'e mi bakıyor? O zaman uygulama içi kart yeter. */
+  /** Kullanıcı şu anda Onedaisy Note'a mi bakıyor? O zaman uygulama içi kart yeter. */
   function watching() {
     const w = getWindow();
     try {
@@ -163,7 +163,7 @@ export function initReminders({ ipcMain, Notification, powerMonitor, shell, getV
 /** Birkaç saniye sonra gerçek bir bildirim gösterir; gösterilemezse nedenini söyler. */
 export function testNotification({ notify, supported, click, delay = 3000, timeout = 5000 }) {
   if (!supported()) return Promise.resolve({ ok: false, hint: L('Bu sistemde masaüstü bildirimi desteklenmiyor. Hatırlatmalar yalnız pencerede kart olarak gösterilir.') });
-  const look = L('Bildirimi görmediysen: Windows Ayarları → Sistem → Bildirimler bölümünde bildirimlerin ve Defter\'in açık, “Rahatsız etmeyin”in kapalı olduğuna bak.');
+  const look = L('Bildirimi görmediysen: Windows Ayarları → Sistem → Bildirimler bölümünde bildirimlerin ve Onedaisy Note\'un açık, “Rahatsız etmeyin”in kapalı olduğuna bak.');
   return new Promise((resolve) => {
     setTimeout(() => {
       const done = (ok, hint) => (clearTimeout(limit), resolve({ ok, hint }));

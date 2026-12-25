@@ -1,4 +1,4 @@
-// Defter ile dışa aktarılan sitenin betiği (assets/site.js): tema düğmesi, arama, gezinme ağacının durumu
+// Onedaisy Note ile dışa aktarılan sitenin betiği (assets/site.js): tema düğmesi, arama, gezinme ağacının durumu
 // ve graf sayfasında kaydırma/yakınlaştırma. Site bu betik olmadan da okunur ve gezilir; ağdan hiçbir şey yüklenmez.
 (function () {
   'use strict';

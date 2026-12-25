@@ -33,7 +33,7 @@ async function install() {
 
 function readyToast() {
   const { version } = info.status;
-  const el = h('div', { className: 'toast toast-action update-toast' }, h('span', {}, L`Defter ${version ?? ''} indirildi. Kapatınca ya da yeniden başlatınca kurulur.`));
+  const el = h('div', { className: 'toast toast-action update-toast' }, h('span', {}, L`Onedaisy Note ${version ?? ''} indirildi. Kapatınca ya da yeniden başlatınca kurulur.`));
   el.append(
     h(
       'button',
@@ -119,7 +119,7 @@ export function updateSection(): HTMLElement[] {
   function draw() {
     if (!version.isConnected && drawn) return void listeners.delete(draw);
     const s = info.status;
-    version.textContent = info.version ? `Defter ${info.version}` : 'Defter';
+    version.textContent = info.version ? `Onedaisy Note ${info.version}` : 'Onedaisy Note';
     unsupported.hidden = info.supported;
     status.textContent = info.supported ? describe(s) || L('Açılışta ve birkaç saatte bir kendiliğinden denetlenir.') : L('Bu çalıştırmada kullanılamaz.');
     status.classList.toggle('bad', info.supported && s.state === 'error');
@@ -135,7 +135,7 @@ export function updateSection(): HTMLElement[] {
   listeners.add(draw);
 
   return [
-    row(L('Sürüm'), L('Bu bilgisayarda çalışan Defter sürümü.'), version),
+    row(L('Sürüm'), L('Bu bilgisayarda çalışan Onedaisy Note sürümü.'), version),
     unsupported,
     row(L('Güncellemeler'), status, checkBtn, downloadBtn, installBtn),
     row(L('Güncellemeleri kendiliğinden indir'), L('Yeni sürüm arka planda iner ve uygulama kapanırken kurulur. Kapalıysa yalnızca haber verilir.'), auto),

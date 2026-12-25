@@ -13,6 +13,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fa
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['Pixel 7'], acceptDownloads: true });
+  await ctx.addInitScript(() => localStorage.getItem('language') ?? localStorage.setItem('language', 'tr')); // Sınama Türkçe metinlere bakar.
   const p = await ctx.newPage();
   const cdp = await ctx.newCDPSession(p);
   const errors = [];

@@ -1,4 +1,4 @@
-// TFile / TFolder ağacı, Vault ve DataAdapter: Defter'in kasa anlık görüntüsü ve doğrulanmış IPC'si üstünde.
+// TFile / TFolder ağacı, Vault ve DataAdapter: Onedaisy Note'un kasa anlık görüntüsü ve doğrulanmış IPC'si üstünde.
 import { isNotePath } from '../../shared/links.js';
 import { normalizePath, vaultPath } from '../../shared/obsidian/util.js';
 import { L } from '../i18n';
@@ -16,7 +16,7 @@ export class TAbstractFile {
 export class TFile extends TAbstractFile {
   basename = '';
   extension = '';
-  /** size: Defter anlık görüntüsü dosya boyutunu taşımaz; adapter.stat gerçek değeri verir. */
+  /** size: Onedaisy Note anlık görüntüsü dosya boyutunu taşımaz; adapter.stat gerçek değeri verir. */
   stat = { ctime: 0, mtime: 0, size: 0 };
 }
 export class TFolder extends TAbstractFile {
@@ -150,7 +150,7 @@ export class Vault extends Events {
   }
 
   /**
-   * Ağacı Defter'in anlık görüntüsüyle eşitler ve farkları olay olarak duyurur
+   * Ağacı Onedaisy Note'un anlık görüntüsüyle eşitler ve farkları olay olarak duyurur
    * (ilk eşitleme sessizdir). Aynı yoldaki nesneler korunur.
    */
   sync() {
@@ -302,7 +302,7 @@ export class Vault extends Events {
     this.sync();
     const f = this.map.get(path);
     if (f) return f;
-    // Defter'in ağacında listelenmeyen bir tür (ör. .json): nesne yine de oluşturulur.
+    // Onedaisy Note'un ağacında listelenmeyen bir tür (ör. .json): nesne yine de oluşturulur.
     const file = new TFile();
     file.vault = this;
     setPath(file, path);
@@ -347,7 +347,7 @@ export class Vault extends Events {
   trash(file: TAbstractFile, _system?: boolean): Promise<void> {
     return this.delete(file);
   }
-  /** Taşır / yeniden adlandırır. Defter bu dosyaya giden bağlantıları da günceller (fileManager.renameFile gibi). */
+  /** Taşır / yeniden adlandırır. Onedaisy Note bu dosyaya giden bağlantıları da günceller (fileManager.renameFile gibi). */
   async rename(file: TAbstractFile, newPath: string): Promise<void> {
     const to = vaultPath(newPath);
     if (!file || !this.map.has(file.path) || !to) throw new Error(L('Dosya bulunamadı'));

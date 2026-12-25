@@ -242,7 +242,7 @@ export function initSite(host: SiteHost) {
           toast(
             picked.state === 'vault'
               ? L('Site kasanın içine yazılamaz; kasanın dışında bir klasör seç.')
-              : L('Bu klasör boş değil ve Defter ile oluşturulmuş bir site içermiyor. Boş bir klasör seç.'),
+              : L('Bu klasör boş değil ve Onedaisy Note ile oluşturulmuş bir site içermiyor. Boş bir klasör seç.'),
             'error',
           );
           continue; // Seçenekler korunarak pencere yeniden açılır.

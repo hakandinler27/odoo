@@ -397,7 +397,7 @@ function markFocus() {
   if (bookmarks.star.parentElement !== focused.head) focused.splitBtn.before(bookmarks.star);
   if (POPOUT && vault) {
     const path = tabOf(focused).path;
-    document.title = `${path ? noteName(path) + ' — ' : ''}${vault.name} — Defter`;
+    document.title = `${path ? noteName(path) + ' — ' : ''}${vault.name} — Onedaisy Note`;
   }
 }
 /** Etkin bölmeye bağlı her şeyi yeniden çizer. */
@@ -457,7 +457,7 @@ const plugins = createPlugins({
 });
 /**
  * Obsidian eklentileri için uyumluluk katmanı (src/obsidian). Uygulamaya yalnız bu dar arayüzden dokunur;
- * komut, kod bloğu ve olay kayıtlarını Defter'in kendi eklenti yöneticisi (`plugins`) üzerinden yapar.
+ * komut, kod bloğu ve olay kayıtlarını Onedaisy Note'un kendi eklenti yöneticisi (`plugins`) üzerinden yapar.
  */
 const obsidian = createObsidian(plugins, {
   vaultRoot: () => vault?.root ?? null,
@@ -2761,7 +2761,7 @@ async function start(info: VaultInfo | null) {
   if (!vault) return;
   $('vault-name').textContent = vault.name;
   $('vault-btn').title = L`${vault.root}\nKasayı değiştirmek için tıkla`;
-  document.title = `${vault.name} — Defter`;
+  document.title = `${vault.name} — Onedaisy Note`;
   recent = store.get<string[]>('recent:' + vault.root, []);
   // Ek pencere yalnız kendisine verilen dosyayla açılır.
   const saved = withStartMode(POPOUT ? (legacyLayout({ paths: [POPOUT.note], active: 0 }) as SavedLayout) : savedSession(vault.root));

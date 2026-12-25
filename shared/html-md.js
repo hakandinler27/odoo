@@ -1,4 +1,4 @@
-// HTML ağacını (shared/html.js) Defter'in Markdown'ına çevirir. Web sayfası kaydetme, biçimli yapıştırma,
+// HTML ağacını (shared/html.js) Onedaisy Note'un Markdown'ına çevirir. Web sayfası kaydetme, biçimli yapıştırma,
 // Evernote ve HTML içe aktarma ortak kullanır. Çıktıda ham HTML bulunmaz; Markdown'da anlamı olan karakterler
 // kaçışlanır ki sayfadaki düz metin bağlantıya, etikete, formüle ya da yoruma dönüşmesin.
 import { L } from './i18n.js';
@@ -404,7 +404,7 @@ function preText(node) {
 }
 
 /**
- * Kod bloğunda bırakılan diller. Eklentiler (dataviewjs, templater, js-engine…) ve Defter'in tablo bloğu kod
+ * Kod bloğunda bırakılan diller. Eklentiler (dataviewjs, templater, js-engine…) ve Onedaisy Note'un tablo bloğu kod
  * bloklarını dil adına göre çalıştırır; web'den gelen bir sayfa bunları tetikleyemesin diye yalnız bilinen
  * programlama dilleri geçer, gerisi dilsiz yazılır.
  */

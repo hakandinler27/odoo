@@ -1,5 +1,5 @@
 'use strict';
-/* Defter uyumluluk testi: rollup çıktısı biçiminde (CommonJS) örnek eklenti. */
+/* Onedaisy Note uyumluluk testi: rollup çıktısı biçiminde (CommonJS) örnek eklenti. */
 
 var obsidian = require('obsidian');
 

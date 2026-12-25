@@ -43,10 +43,10 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4"
   },
-  "author": "Defter",
+  "author": "Onedaisy Note",
   "build": {
     "appId": "local.defter.app",
-    "productName": "Defter",
+    "productName": "Onedaisy Note",
     "directories": {
       "output": "release"
     },
@@ -58,7 +58,7 @@
     ],
     "protocols": [
       {
-        "name": "Defter",
+        "name": "Onedaisy Note",
         "schemes": [
           "defter"
         ]
@@ -82,7 +82,7 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "artifactName": "Defter-Kurulum-${version}.${ext}"
+      "artifactName": "Onedaisy-Note-Setup-${version}.${ext}"
     }
   }
 }

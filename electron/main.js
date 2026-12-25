@@ -361,7 +361,7 @@ function createWindow(popout = null, { hidden = false } = {}) {
     minWidth: isPopout ? 420 : 720,
     minHeight: isPopout ? 320 : 480,
     backgroundColor: '#1e1f22',
-    title: 'Defter',
+    title: 'Onedaisy Note',
     show: !hidden,
     autoHideMenuBar: true,
     webPreferences: {

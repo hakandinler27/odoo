@@ -37,7 +37,7 @@ export interface ObsidianHost {
   store: { get<T>(key: string, fallback: T): T; set(key: string, value: unknown): void };
 }
 
-/** Defter'in kendi eklenti yöneticisinden alınan kayıt API'si (src/plugins.ts `external`). */
+/** Onedaisy Note'un kendi eklenti yöneticisinden alınan kayıt API'si (src/plugins.ts `external`). */
 export interface DefterApi {
   addCommand(cmd: { id: string; name: string; keys?: string; run: () => unknown; available?: () => boolean }): void;
   addStatusItem(text?: string): HTMLElement;

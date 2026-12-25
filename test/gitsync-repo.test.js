@@ -99,8 +99,8 @@ test('başlatma: depo, .gitignore, ilk kayıt, yerel kimlik', opts, async () => 
   assert.deepEqual([st.repo, st.branch, st.changed, st.remote, st.merging], [true, 'main', 0, null, false]);
   assert.match(await read(root, '.gitignore'), /^\.defter\/history\/$/m);
   assert.deepEqual(git(root, 'ls-files').split('\n').sort(), ['.defter/bookmarks.json', '.defter/plugins/x/main.js', '.gitignore', 'Ana.md']);
-  assert.equal(git(root, 'log', '-1', '--format=%an <%ae> %s'), 'Defter <defter@localhost> Defter: ilk kayıt');
-  assert.equal(git(root, 'config', '--local', 'user.name'), 'Defter');
+  assert.equal(git(root, 'log', '-1', '--format=%an <%ae> %s'), 'Onedaisy Note <defter@localhost> Onedaisy Note: ilk kayıt');
+  assert.equal(git(root, 'config', '--local', 'user.name'), 'Onedaisy Note');
   // İkinci kez başlatmak hiçbir şeyi değiştirmez; uzak depo yokken eşitleme yalnız yerelde kaydeder.
   const head = git(root, 'rev-parse', 'HEAD');
   assert.equal((await g.init()).ok, true);
@@ -110,7 +110,7 @@ test('başlatma: depo, .gitignore, ilk kayıt, yerel kimlik', opts, async () => 
   assert.equal((await g.status()).changed, 2);
   const sync = await g.sync();
   assert.deepEqual([sync.outcome, sync.committed, sync.ok], ['no-remote', 2, false]);
-  assert.equal(git(root, 'log', '-1', '--format=%s'), 'Defter: 2026-12-21 14:32 (2 dosya)');
+  assert.equal(git(root, 'log', '-1', '--format=%s'), 'Onedaisy Note: 2026-12-21 14:32 (2 dosya)');
 });
 
 test('var olan .gitignore ve kullanıcının kimliği korunur', opts, async () => {
@@ -215,7 +215,7 @@ test('çakışma: hiçbir şey birleştirilmez, kasa ve HEAD eşitleme öncesind
   assert.deepEqual([res.outcome, res.ok, res.committed], ['conflict', false, 2]);
   assert.deepEqual(res.conflicts, [{ path: 'Ana.md', kind: 'both-modified' }]);
   // Yerel değişiklikler kaydedildi (HEAD = yerel kayıt), birleştirme geri alındı.
-  assert.equal(git(rootA, 'log', '-1', '--format=%s'), 'Defter: 2026-12-21 14:32 (2 dosya)');
+  assert.equal(git(rootA, 'log', '-1', '--format=%s'), 'Onedaisy Note: 2026-12-21 14:32 (2 dosya)');
   const head = git(rootA, 'rev-parse', 'HEAD');
   assert.deepEqual(await tree(rootA), before);
   assert.equal(git(rootA, 'status', '--porcelain'), '');

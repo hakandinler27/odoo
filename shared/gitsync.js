@@ -116,9 +116,9 @@ export function parseStatus(out) {
   return res;
 }
 
-/** Otomatik kayıt iletisi: "Defter: 2026-12-21 14:32 (3 dosya)". Depoda saklandığı için her dilde aynıdır. */
+/** Otomatik kayıt iletisi: "Onedaisy Note: 2026-12-21 14:32 (3 dosya)". Depoda saklandığı için her dilde aynıdır. */
 export function commitMessage(count, now = new Date()) {
-  return `Defter: ${day(now)} ${two(now.getHours())}:${two(now.getMinutes())} (${count} dosya)`;
+  return `Onedaisy Note: ${day(now)} ${two(now.getHours())}:${two(now.getMinutes())} (${count} dosya)`;
 }
 
 /**

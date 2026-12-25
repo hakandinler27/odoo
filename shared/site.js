@@ -307,7 +307,7 @@ export const markerLine = (rel) => JSON.stringify(rel) + '\n';
 /**
  * İşaret dosyasını okur. Biçim satır tabanlıdır ki dışa aktarma yarıda kesilse bile o ana dek yazılan
  * dosyalar listede olsun. Güvenli olmayan yollar (`..`, mutlak yol…) listeye alınmaz.
- * @returns {{meta: Record<string, unknown>, files: string[]} | null} dosya bir Defter işareti değilse null
+ * @returns {{meta: Record<string, unknown>, files: string[]} | null} dosya bir Onedaisy Note işareti değilse null
  */
 export function parseMarker(text) {
   const lines = String(text ?? '').split(/\r?\n/);
@@ -337,7 +337,7 @@ export function parseMarker(text) {
  * Hedef klasöre yazılabilir mi?
  * @param {string[]} entries klasördeki adlar
  * @param {boolean} hasMarker geçerli bir işaret dosyası var mı
- * @returns {'empty' | 'site' | 'blocked'} blocked: boş değil ve Defter'in yazdığı bir site de değil
+ * @returns {'empty' | 'site' | 'blocked'} blocked: boş değil ve Onedaisy Note'un yazdığı bir site de değil
  */
 export function folderState(entries, hasMarker) {
   if (hasMarker) return 'site';

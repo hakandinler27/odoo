@@ -1,6 +1,6 @@
 // Kasa genelindeki görevler: `- [ ] iş 📅 2026-12-24 ⏫ 🔁 every week` satırlarının ayrıştırılması, tekrar kuralları,
 // tamamlama, gruplama ve süzme. Yan etkisizdir; ana süreç (indeks), arayüz ve site dışa aktarma ortak kullanır.
-// Yazım Obsidian Tasks eklentisinin emoji biçimiyle uyumludur; ⏰ (hatırlatma) Defter'in kendi ekidir.
+// Yazım Obsidian Tasks eklentisinin emoji biçimiyle uyumludur; ⏰ (hatırlatma) Onedaisy Note'un kendi ekidir.
 import { perLang, shortMonths, weekdayNames } from './daily.js';
 import { commentRanges } from './extras.js';
 import { L, lang } from './i18n.js';

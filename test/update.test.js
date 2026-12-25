@@ -21,10 +21,10 @@ test('checkTag: etiket v + sürüm olmalı', () => {
 });
 
 test('isSafeAssetName: boşluk ve özel karakter GitHub\'da değişir', () => {
-  assert.ok(isSafeAssetName('Defter-Kurulum-0.1.0.exe'));
-  assert.ok(!isSafeAssetName('Defter Kurulum 0.1.0.exe'));
-  assert.ok(!isSafeAssetName('Defter-Kurulum-ç.exe'));
-  assert.ok(!isSafeAssetName('Defter(1).exe'));
+  assert.ok(isSafeAssetName('Onedaisy-Note-Setup-0.1.0.exe'));
+  assert.ok(!isSafeAssetName('Onedaisy Note Kurulum 0.1.0.exe'));
+  assert.ok(!isSafeAssetName('Onedaisy-Note-Setup-ç.exe'));
+  assert.ok(!isSafeAssetName('Onedaisy Note(1).exe'));
 });
 
 test('paket ayarı: güncelleme için gerekenler yerinde', () => {
@@ -38,7 +38,7 @@ test('paket ayarı: güncelleme için gerekenler yerinde', () => {
 
 test('check-tag betiği: uyuşmayan etikette hata verir', () => {
   const script = fileURLToPath(new URL('scripts/check-tag.js', root));
-  assert.match(execFileSync(process.execPath, [script, 'v' + pkg.version], { encoding: 'utf8' }), /Defter-Kurulum-/);
+  assert.match(execFileSync(process.execPath, [script, 'v' + pkg.version], { encoding: 'utf8' }), /Onedaisy-Note-Setup-/);
   const bad = spawnSync(process.execPath, [script, 'v999.0.0'], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /::error::.*uyuşmuyor/);
@@ -103,7 +103,7 @@ test('errorMessage: bilinen hatalar kısa Türkçe iletiye çevrilir', () => {
 test('describe: her durumun metni', () => {
   assert.equal(describe(IDLE), '');
   assert.equal(describe({ state: 'checking' }), 'Denetleniyor…');
-  assert.equal(describe({ state: 'none' }), 'Defter güncel.');
+  assert.equal(describe({ state: 'none' }), 'Onedaisy Note güncel.');
   assert.equal(describe({ state: 'available', version: '0.2.0' }), 'Yeni sürüm 0.2.0 var.');
   assert.equal(describe({ state: 'downloading', version: '0.2.0', percent: 37 }), 'Sürüm 0.2.0 indiriliyor… %37');
   assert.match(describe({ state: 'ready', version: '0.2.0' }), /0\.2\.0 indirildi/);

@@ -47,7 +47,7 @@ export function parseTime(text) {
   return Number.isFinite(ms) ? ms : null;
 }
 
-/** Etiket adını Defter'in etiket sözdizimine uydurur ("iş listesi" -> "iş-listesi"); olmuyorsa ''. */
+/** Etiket adını Onedaisy Note'un etiket sözdizimine uydurur ("iş listesi" -> "iş-listesi"); olmuyorsa ''. */
 export function cleanTag(tag) {
   return String(tag ?? '')
     .normalize('NFC')

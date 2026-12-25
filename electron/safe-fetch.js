@@ -86,7 +86,7 @@ function request(url, { maxBytes, accept, acceptType, signal, allowHost, lookup 
         lookup: guardedLookup,
         signal,
         maxHeaderSize: 64 * 1024,
-        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Defter)', accept, 'accept-language': lang() === 'en' ? 'en,tr;q=0.8' : 'tr,en;q=0.8', 'accept-encoding': 'gzip, deflate, br' },
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Onedaisy Note)', accept, 'accept-language': lang() === 'en' ? 'en,tr;q=0.8' : 'tr,en;q=0.8', 'accept-encoding': 'gzip, deflate, br' },
       },
       (res) => {
         const fail = (err) => (req.destroy(), reject(err));

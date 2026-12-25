@@ -115,8 +115,8 @@ test('durum: ilk kayıttan önce, ayrık HEAD, boş çıktı', () => {
 });
 
 test('kayıt iletisi', () => {
-  assert.equal(commitMessage(3, new Date(2026, 11, 21, 14, 32)), 'Defter: 2026-12-21 14:32 (3 dosya)');
-  assert.equal(commitMessage(1, new Date(2027, 0, 5, 9, 4)), 'Defter: 2027-01-05 09:04 (1 dosya)');
+  assert.equal(commitMessage(3, new Date(2026, 11, 21, 14, 32)), 'Onedaisy Note: 2026-12-21 14:32 (3 dosya)');
+  assert.equal(commitMessage(1, new Date(2027, 0, 5, 9, 4)), 'Onedaisy Note: 2027-01-05 09:04 (1 dosya)');
 });
 
 test('çakışma kopyasının adı', () => {

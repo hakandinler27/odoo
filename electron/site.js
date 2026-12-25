@@ -58,7 +58,7 @@ export class SiteWriter {
     await fs.mkdir(this.root, { recursive: true });
     this.realRoot = await fs.realpath(this.root);
     const { state, marker } = await inspectFolder(this.root);
-    if (state === 'blocked') throw new Error(L('Klasör boş değil ve daha önce Defter ile oluşturulmuş bir site içermiyor'));
+    if (state === 'blocked') throw new Error(L('Klasör boş değil ve daha önce Onedaisy Note ile oluşturulmuş bir site içermiyor'));
     let removed = 0;
     const emptied = new Set();
     for (const rel of marker?.files ?? []) {

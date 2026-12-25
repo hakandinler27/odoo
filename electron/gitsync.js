@@ -250,7 +250,7 @@ export class GitSync {
       await this.#ensureIdentity();
       res = await this.git(['add', '-A']);
       if (res.code !== 0) return this.#failure(res);
-      res = await this.git(['commit', '--allow-empty', '-m', 'Defter: ilk kayıt']); // i18n-ignore (depoda saklanır)
+      res = await this.git(['commit', '--allow-empty', '-m', 'Onedaisy Note: ilk kayıt']); // i18n-ignore (depoda saklanır)
       if (res.code !== 0) return this.#failure(res);
       return this.#result({ outcome: 'done', message: L('Depo başlatıldı ve ilk kayıt yapıldı.') });
     });
@@ -258,7 +258,7 @@ export class GitSync {
 
   /** user.name / user.email hiç ayarlı değilse yalnız bu depo için varsayılan yazar. */
   async #ensureIdentity() {
-    if (!(await this.#out(['config', '--get', 'user.name']))) await this.git(['config', 'user.name', 'Defter']);
+    if (!(await this.#out(['config', '--get', 'user.name']))) await this.git(['config', 'user.name', 'Onedaisy Note']);
     if (!(await this.#out(['config', '--get', 'user.email']))) await this.git(['config', 'user.email', 'defter@localhost']);
   }
 

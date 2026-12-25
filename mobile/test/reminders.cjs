@@ -35,6 +35,7 @@ function fake() {
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  await ctx.addInitScript(() => localStorage.getItem('language') ?? localStorage.setItem('language', 'tr')); // Sınama Türkçe metinlere bakar.
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push('pageerror ' + e));

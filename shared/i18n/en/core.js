@@ -264,7 +264,7 @@ export default {
   'Güncellemeler yalnızca kurulu Windows uygulamasında çalışır.': 'Updates only work in the installed Windows app.',
   'Kurulacak bir güncelleme yok.': 'There is no update to install.',
   'Güncelleme kurulamadı: {0}': 'Could not install the update: {0}',
-  'Defter {0} indirildi. Kapatınca ya da yeniden başlatınca kurulur.': 'Defter {0} has been downloaded. It will be installed when you quit or restart.',
+  'Onedaisy Note {0} indirildi. Kapatınca ya da yeniden başlatınca kurulur.': 'Onedaisy Note {0} has been downloaded. It will be installed when you quit or restart.',
   'Şimdi yeniden başlat': 'Restart now',
   'Güncellemeler denetleniyor…': 'Checking for updates…',
   'Denetlendi.': 'Checked.',
@@ -278,7 +278,7 @@ export default {
   'Açılışta ve birkaç saatte bir kendiliğinden denetlenir.': 'Checked automatically at startup and every few hours.',
   'Bu çalıştırmada kullanılamaz.': 'Not available in this build.',
   Sürüm: 'Version',
-  'Bu bilgisayarda çalışan Defter sürümü.': 'The version of Defter running on this computer.',
+  'Bu bilgisayarda çalışan Onedaisy Note sürümü.': 'The version of Onedaisy Note running on this computer.',
   Güncellemeler: 'Updates',
   'Yeni sürüm arka planda iner ve uygulama kapanırken kurulur. Kapalıysa yalnızca haber verilir.':
     'New versions download in the background and are installed when the app closes. When off, you are only notified.',
@@ -294,7 +294,7 @@ export default {
   'Yeni sürüm{0} var.': 'New version{0} is available.',
   'Sürüm{0} indiriliyor… %{1}': 'Downloading version{0}… {1}%',
   'Sürüm{0} indirildi; yeniden başlatınca kurulur.': 'Version{0} has been downloaded; it will be installed on restart.',
-  'Defter güncel.': 'Defter is up to date.',
+  'Onedaisy Note güncel.': 'Onedaisy Note is up to date.',
 
   // compare.ts
   'Karşılaştırmak için en az iki not gerekir.': 'You need at least two notes to compare.',
