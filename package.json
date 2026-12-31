@@ -1,6 +1,6 @@
 {
   "name": "defter",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "description": "Kişisel kullanım için Markdown tabanlı, bağlantılı not uygulaması",
   "private": true,
   "type": "module",
@@ -75,7 +75,13 @@
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "signtoolOptions": {
+        "sign": "./build/sign-ms.cjs",
+        "signingHashAlgorithms": [
+          "sha256"
+        ]
+      }
     },
     "nsis": {
       "oneClick": false,

@@ -144,7 +144,7 @@ export function updateSection(): HTMLElement[] {
       { className: 'settings-note' },
       L('Güncellemeler projenin herkese açık GitHub sürümlerinden alınır: '),
       link,
-      L('. Kurulum dosyası imzalı değildir; Windows SmartScreen ilk kurulumda uyarı gösterebilir.'),
+      L('. Kurulum dosyası Veritem Technology Ltd tarafından imzalanmıştır.'),
     ),
   ];
 }

@@ -283,8 +283,8 @@ export default {
   'Yeni sürüm arka planda iner ve uygulama kapanırken kurulur. Kapalıysa yalnızca haber verilir.':
     'New versions download in the background and are installed when the app closes. When off, you are only notified.',
   'Güncellemeler projenin herkese açık GitHub sürümlerinden alınır: ': "Updates come from the project's public GitHub releases: ",
-  '. Kurulum dosyası imzalı değildir; Windows SmartScreen ilk kurulumda uyarı gösterebilir.':
-    '. The installer is not signed; Windows SmartScreen may show a warning on first install.',
+  '. Kurulum dosyası Veritem Technology Ltd tarafından imzalanmıştır.':
+    '. The installer is signed by Veritem Technology Ltd.',
   'Sunucuya ulaşılamadı (internet bağlantısını denetle).': 'Could not reach the server (check your internet connection).',
   'İndirilen sürümün imzası doğrulanamadı.': 'The signature of the downloaded version could not be verified.',
   'İndirilen dosya bozuk (sağlama uyuşmadı).': 'The downloaded file is corrupted (checksum mismatch).',

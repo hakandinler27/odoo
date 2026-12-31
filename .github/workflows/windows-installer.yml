@@ -1,17 +1,10 @@
 name: Windows kurulum paketi
 
-# Elle çalıştırma: yalnız derler, kurulum dosyasını "Onedaisy-Note-Setup" çıktısı olarak yükler.
-# v* etiketi ya da elle çalıştırırken "yayinla" işaretliyse: ayrıca GitHub sürümü (Release) oluşturur;
-# uygulama güncellemeleri oradan alır. Elle yayında etiket package.json sürümünden (v<sürüm>) türetilir.
+# Yalnız elle çalışır ve yalnız derler: çıkan dosya İMZASIZDIR, denemek içindir.
+# Yayınlanan kurulum, imza aracının bulunduğu bilgisayarda derlenir (README: "Yeni sürüm yayınlamak için").
+# Etiketle çalışmaz; yoksa imzasız dosya, yayınlanan imzalı dosyanın üstüne yazılırdı.
 on:
   workflow_dispatch:
-    inputs:
-      yayinla:
-        description: 'Derlemeyi v<sürüm> etiketiyle Release olarak yayınla'
-        type: boolean
-        default: false
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read
@@ -19,23 +12,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      # Etiket package.json sürümüyle aynı olmalı; yoksa latest.yml yanlış sürümü duyurur.
-      - name: Etiket ile sürümü karşılaştır
-        id: tag
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.yayinla
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"; else tag="v$(node -p "require('./package.json').version")"; fi
-          node scripts/check-tag.js "$tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm test
       # --publish never: burada hiçbir şey yayınlanmaz; latest.yml ve .blockmap yine de üretilir.
@@ -47,47 +29,3 @@ jobs:
           name: Onedaisy-Note-Setup
           path: release/*.exe
           if-no-files-found: error
-      - name: Sürüm dosyalarını sakla
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.yayinla
-        uses: actions/upload-artifact@v4
-        with:
-          name: surum-dosyalari
-          path: |
-            release/*.exe
-            release/*.exe.blockmap
-            release/latest.yml
-          if-no-files-found: error
-
-  # Yazma izni yalnız bu işte; bağımlılık kurmaz, kod çalıştırmaz, yalnız derlenen dosyaları yayınlar.
-  release:
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.yayinla
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: surum-dosyalari
-          path: release
-      - name: Dosyaları denetle
-        run: |
-          ls -l release
-          test -f release/latest.yml
-          # latest.yml içindeki dosya adı gerçekten yüklenecek dosyalardan biri olmalı.
-          name=$(sed -n 's/^path: //p' release/latest.yml | tr -d '\r')
-          test -n "$name" && test -f "release/$name" && test -f "release/$name.blockmap"
-      # Taslak değil, yayınlanmış sürüm: electron-updater taslakları ve ön sürümleri görmez.
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.build.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          draft: false
-          prerelease: false
-          make_latest: 'true'
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-          files: |
-            release/*.exe
-            release/*.exe.blockmap
-            release/latest.yml

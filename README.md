@@ -36,8 +36,8 @@ ile derleyip çıkan `Onedaisy-Note-Setup` dosyasını indirebilirsin (bu yol hi
 Yayınlanmış sürümlerin kurulum dosyası şuradadır:
 <https://github.com/hakandinler27/odoo/releases/latest>
 
-Paket imzasızdır; Windows SmartScreen ilk çalıştırmada uyarı gösterebilir ("Ek bilgi → Yine de
-çalıştır"). Linux/macOS'tan Windows paketi derlemek wine gerektirir.
+Yayınlanan paket 0.3.2'den beri imzalıdır (Veritem Technology Ltd). Yeni bir sürümde Windows SmartScreen
+bir süre yine uyarabilir. GitHub Actions'ta ya da imza aracı olmayan bir bilgisayarda derlenen paket imzasızdır. Linux/macOS'tan Windows paketi derlemek wine gerektirir.
 
 ## Güncellemeler ve sürüm yayınlama
 
@@ -50,8 +50,8 @@ Hakkında / Güncelleme** bölümünde geçerli sürüm, "Güncellemeleri denetl
 elle başlatılır). Komut paletinde de "Güncellemeleri denetle" bulunur. Bağlantı yokken ya da henüz
 sürüm yayınlanmamışken yalnızca durum satırı değişir; pencere açılmaz.
 
-Sınırı bilmekte yarar var: paket imzasız olduğundan indirilen güncellemenin yayıncı imzası
-denetlenmez. Doğrulama, dosyanın `latest.yml` içindeki SHA-512 özetiyle karşılaştırılmasından
+Sınırı bilmekte yarar var: uygulama, indirilen güncellemenin yayıncı imzasını
+denetlemez. Doğrulama, dosyanın `latest.yml` içindeki SHA-512 özetiyle karşılaştırılmasından
 ibarettir; ikisi de HTTPS üzerinden GitHub'dan gelir. Yani güvenlik, bu GitHub deposuna kimin
 sürüm yükleyebildiğine bağlıdır. `npm start` / `npm run dev` ile ve Windows dışında güncelleme
 denetimi yapılmaz.
@@ -60,12 +60,14 @@ Yeni sürüm yayınlamak için:
 
 1. `package.json` içindeki `version` alanını yükselt (ör. `0.1.0` → `0.2.0`), `npm install` ile
    `package-lock.json`'ı eşitle ve değişikliği ana dala işle.
-2. Aynı sürümün etiketini gönder: `git tag v0.2.0 && git push origin v0.2.0`
+2. İmza aracının bulunduğu bilgisayarda derle: `NOTE_MUST_SIGN=1 npm run dist:win`
+   (`NOTE_SIGN_SCRIPT` imza betiğini gösterir). Program, kaldırıcı ve
+   kurulum derleme sırasında imzalanır (`build/sign-ms.cjs`).
+3. Üç dosyayı birlikte yayınla:
+   `gh release create v0.2.0 release/Onedaisy-Note-Setup-0.2.0.exe release/Onedaisy-Note-Setup-0.2.0.exe.blockmap release/latest.yml --title v0.2.0`
 
-Etiket gelince **Windows kurulum paketi** iş akışı derler ve o etiket için bir GitHub sürümü
-oluşturup `Onedaisy-Note-Setup-<sürüm>.exe`, `.exe.blockmap` ve `latest.yml` dosyalarını ekler. Etiket
-`package.json` sürümüyle aynı değilse (`v` + sürüm) iş akışı açık bir hatayla durur
-(`node scripts/check-tag.js v0.2.0` ile önceden denenebilir). Güncelleme yalnızca daha yüksek
+Kurulum dosyası sonradan imzalanmaz ya da değiştirilmez: `latest.yml` içindeki özet tutmaz ve güncelleme
+durur. **Android APK** iş akışı yeni etikette kendiliğinden çalışır ve APK'yı bu sürüme ekler. Güncelleme yalnızca daha yüksek
 sürüm numarasına yapılır; taslak ve ön sürüm (pre-release) olarak işaretlenen sürümler görülmez.
 
 ## Özellikler
